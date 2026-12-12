@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <VintageStoryPath Condition="'$(VintageStoryPath)' == ''">$(VINTAGE_STORY)</VintageStoryPath>
+    <PlayerModelLibPath Condition="'$(PlayerModelLibPath)' == ''">$(MSBuildThisFileDirectory)../PlayerModelLib.dll</PlayerModelLibPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="VintagestoryAPI" HintPath="$(VintageStoryPath)/VintagestoryAPI.dll" Private="false" />
+    <Reference Include="protobuf-net" HintPath="$(VintageStoryPath)/Lib/protobuf-net.dll" Private="false" />
+    <Reference Include="PlayerModelLib" HintPath="$(PlayerModelLibPath)" Private="false" />
+  </ItemGroup>
+</Project>

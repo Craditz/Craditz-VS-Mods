@@ -202,49 +202,54 @@ internal static class PetAiGrowthCompatibility
         return false;
     }
 
-    private static void Prefix(EntityBehaviorGrow __instance, ref Entity adult)
+    private static void Prefix(EntityBehaviorGrow __instance, ref Entity adult, out bool __state)
     {
+        __state = false;
         Entity? child = __instance?.entity;
         if (child == null
             || adult == null
-            || !FeralKinshipSystem.IsMarkedBabyTamingTarget(child))
-        {
-            return;
-        }
-
-        EntityBehaviorTameable? tameable = child.GetBehavior<EntityBehaviorTameable>();
-        if (tameable == null
-            || tameable.DomesticationLevel != DomesticationLevel.DOMESTICATED
-            || string.IsNullOrWhiteSpace(tameable.OwnerId)
+            || IsCompanionGrowthChild(child)
+            || child.WatchedAttributes.GetTreeAttribute("domesticationstatus") is not ITreeAttribute status
+            || !status.GetBool(FeralKinshipSystem.BabyTamingMarkerKey)
+            || status.GetString("domesticationLevel") != nameof(DomesticationLevel.DOMESTICATED)
+            || string.IsNullOrWhiteSpace(status.GetString("owner"))
             || !FeralKinshipSystem.TryGetTamedAdultCode(adult, out AssetLocation adultCode))
         {
             return;
         }
 
-        EntityProperties? adultType = child.Api.World.GetEntityType(adultCode);
-        Entity? replacement = adultType == null
-            ? null
-            : child.Api.World.ClassRegistry.CreateEntity(adultType);
-        if (replacement == null) return;
+        var world = child.Api.World;
+        EntityProperties? adultType = null;
+        if (adultCode.Path.StartsWith("tamewolf-", StringComparison.Ordinal)
+            && child.Api.ModLoader.IsModEnabled("wolftaming"))
+        {
+            string sex = adultCode.Path[(adultCode.Path.LastIndexOf('-') + 1)..];
+            adultType = world.GetEntityType(new AssetLocation("wolftaming", $"dog-wolf-{sex}"));
+        }
+        adultType ??= world.GetEntityType(adultCode);
+
+        if (adultType == null) return;
+        Entity replacement = world.ClassRegistry.CreateEntity(adultType);
 
         replacement.Pos.SetFrom(adult.Pos);
         replacement.PositionBeforeFalling.Set(replacement.Pos.X, replacement.Pos.Y, replacement.Pos.Z);
-        if (child.WatchedAttributes.GetTreeAttribute("domesticationstatus") is ITreeAttribute status)
-        {
-            replacement.WatchedAttributes["domesticationstatus"] = status.Clone();
-        }
+        replacement.Attributes.SetBool("wasFedToAdulthood", adult.Attributes.GetBool("wasFedToAdulthood"));
+        ITreeAttribute adultStatus = status.Clone();
+        adultStatus.RemoveAttribute(FeralKinshipSystem.BabyTamingMarkerKey);
+        replacement.WatchedAttributes["domesticationstatus"] = adultStatus;
         if (child.WatchedAttributes.GetTreeAttribute("nametag") is ITreeAttribute nameTag)
         {
             replacement.WatchedAttributes["nametag"] = nameTag.Clone();
         }
 
         adult = replacement;
+        __state = true;
     }
 
-    private static void Postfix(EntityBehaviorGrow __instance, Entity adult)
+    private static void Postfix(EntityBehaviorGrow __instance, Entity adult, bool __state)
     {
         Entity? entity = __instance?.entity;
-        if (entity == null || adult == null) return;
+        if (__state || entity == null || adult == null) return;
 
         EntityBehaviorTameable? adultTameable =
             adult.GetBehavior<EntityBehaviorTameable>();

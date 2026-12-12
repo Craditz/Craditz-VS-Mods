@@ -1,0 +1,4 @@
+Animalica Compatibility Pack 2 FotSA 0.5.6
+
+- Refit clothing and equipment across the supported Fauna of the Stone Age models.
+- Add playable adult musk deer and adult steppe bison with the appropriate companion mods installed.

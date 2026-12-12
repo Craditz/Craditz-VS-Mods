@@ -116,7 +116,13 @@ public sealed class PlayerModelAccessModSystem : ModSystem
         {
             if (!availableModels.Contains(configuredCode))
             {
-                api.Logger.Warning("[playermodelaccess] Configured model was not found: {0}", configuredCode);
+                generatedEntries.Add(new ModelAccessEntry
+                {
+                    InternalName = configuredCode,
+                    Enabled = configuredEntries.TryGetValue(configuredCode, out var entry) && entry.Enabled
+                });
+                if (config.DiagnosticLogging)
+                    api.Logger.Notification("[playermodelaccess] Retained settings for unavailable model: {0}", configuredCode);
             }
         }
 

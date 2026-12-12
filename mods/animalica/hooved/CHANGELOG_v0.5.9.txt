@@ -1,0 +1,4 @@
+Animalica Hooved Animals 0.5.9
+
+- Refit capes, shirts, pants, sashes, neckwear and bags for hooved bodies.
+- Boot and glove shafts follow the moving hoof joints, and headwear leaves horns and antlers visible.

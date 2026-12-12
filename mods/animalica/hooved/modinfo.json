@@ -1,9 +1,9 @@
 {
-  "type": "content",
+  "type": "code",
   "name": "Animalica - Hooved Animals",
   "modid": "animalicahooved",
-  "version": "0.5.5",
-  "description": "i borrowed the computer for five minutes. the character selector grew hooves. playable deer, goats, gazelles, pigs and sheep, with clothing and Animalica integration. version 0.5.4 brings the accepted original-texture and bleat integration changes.",
+  "version": "0.5.9",
+  "description": "Playable deer, gazelles, goats, pigs and sheep with natural/custom coat controls and animal voices.",
   "authors": [
     "Craditz"
   ],

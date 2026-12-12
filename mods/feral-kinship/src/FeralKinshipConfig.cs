@@ -4,6 +4,7 @@ namespace FeralKinship;
 
 public sealed class FeralKinshipConfig
 {
+    public bool PacificationOnly { get; set; }
     public bool AllowAdultTaming { get; set; } = true;
 
     public bool AllowBabyTaming { get; set; } = false;

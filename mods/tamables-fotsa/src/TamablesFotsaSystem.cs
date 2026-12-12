@@ -916,6 +916,22 @@ public sealed class TamablesFotsaSystem : ModSystem
         JObject multiply = (JObject)sourceObject.DeepClone();
         multiply["code"] = EntityBehaviorTamablesFotsaMultiply.BehaviorCode;
 
+        // Some source variants resolve an array from requiresNearbyEntityCodeByType.
+        // The engine's singular property accepts only one asset location.
+        if (multiply["requiresNearbyEntityCode"] is JArray mateCodes)
+        {
+            var normalized = multiply["requiresNearbyEntityCodes"]?.DeepClone() as JArray ?? new JArray();
+            foreach (JToken code in mateCodes)
+            {
+                if (!normalized.Any(existing => JToken.DeepEquals(existing, code)))
+                {
+                    normalized.Add(code.DeepClone());
+                }
+            }
+            multiply["requiresNearbyEntityCodes"] = normalized;
+            multiply.Remove("requiresNearbyEntityCode");
+        }
+
         RewriteTamedEntityCodeMap(multiply, "spawnEntityCodesByType");
         RewriteTamedEntityCodeMap(multiply, "requiresNearbyEntityCodeByType");
         RewriteTamedEntityCodeArray(multiply, "spawnEntityCodes");

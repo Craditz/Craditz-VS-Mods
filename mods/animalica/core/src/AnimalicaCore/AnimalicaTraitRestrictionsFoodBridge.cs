@@ -224,7 +224,8 @@ internal sealed class AnimalicaTraitRestrictionsFoodBridge
             return allowed;
         }
 
-        foreach (AnimalicaFoodDefinition food in diets.Foods.Where(entry => entry.StackAttributeAtMost == null))
+        foreach (AnimalicaFoodDefinition food in diets.Foods.Where(entry => entry.StackAttributeAtMost == null
+            && !entry.OnlyWhenNormallyInedible))
         {
             decimal affinity = GetAffinity(modules, food.Tag);
 

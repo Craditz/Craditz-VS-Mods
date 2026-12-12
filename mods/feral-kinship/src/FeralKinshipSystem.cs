@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Datastructures;
@@ -15,6 +16,7 @@ namespace FeralKinship
 public sealed partial class FeralKinshipSystem : ModSystem
 {
     private const string ConfigFileName = "FeralKinship.json";
+    private const string PacificationOnlyWorldKey = "feralKinshipPacificationOnly";
     internal const float KinTamingProgressMultiplier = 3f;
 
     private static readonly string[] SupportedTamingAnimals =
@@ -133,6 +135,26 @@ public sealed partial class FeralKinshipSystem : ModSystem
         return forSide == EnumAppSide.Server;
     }
 
+    // Configure the server's patch assets before the vanilla JSON loader (0.05).
+    public override double ExecuteOrder() => 0.04;
+
+    internal static bool IsPacificationOnly(ICoreAPI? api) =>
+        api?.World?.Config?.GetBool(PacificationOnlyWorldKey) == true;
+
+    public override void AssetsLoaded(ICoreAPI api)
+    {
+        enabledTamingAnimals = LoadTamingConfig(api, out bool pacificationOnly);
+        // Clients receive the server's world configuration with entity definitions.
+        api.World.Config.SetBool(PacificationOnlyWorldKey, pacificationOnly);
+        if (!pacificationOnly) return;
+
+        byte[] emptyPatchList = Encoding.UTF8.GetBytes("[]");
+        foreach (IAsset asset in api.Assets.GetMany("patches/taming/", "feralkinship", loadAsset: false))
+        {
+            asset.Data = emptyPatchList;
+        }
+    }
+
     public override void Start(ICoreAPI api)
     {
         api.RegisterEntityBehaviorClass(
@@ -145,26 +167,25 @@ public sealed partial class FeralKinshipSystem : ModSystem
     {
         serverApi = api;
         RegisterKinshipCommands(api);
-        enabledTamingAnimals = LoadTamingConfig(api);
-        // PetAI installs its BecomeAdult postfix from its common Start phase.
-        // Install our replacement after that phase so PetAI cannot add the
-        // unsafe postfix back after we remove it.
+        // Keep the null-safe growth handoff for legacy owned juveniles and PetAI.
         PetAiGrowthCompatibility.Install(api);
-        PetAiTamingCompatibility.Install(api);
-        string enabledList = string.Join(
-            ", ",
-            SupportedTamingAnimals.Where(enabledTamingAnimals.Contains)
-        );
-        api.Logger.Notification(
-            "[feralkinship] Taming enabled for: {0}.",
-            string.IsNullOrEmpty(enabledList) ? "none" : enabledList
-        );
         AiTaskRegistry.Register<AiTaskFeralKinshipFlee>("feralkinshipfleeentity");
         AiTaskRegistry.Register<AiTaskFeralKinshipSeek>("feralkinshipseekentity");
         AiTaskRegistry.Register<AiTaskFeralKinshipMelee>("feralkinshipmeleeattack");
         AiTaskRegistry.Register<AiTaskFeralKinshipBasicFollow>("feralkinshipbasicfollow");
         AiTaskRegistry.Register<AiTaskFeralKinshipBasicPetSeek>("feralkinshipbasicpetseek");
         AiTaskRegistry.Register<AiTaskFeralKinshipBasicPetMelee>("feralkinshipbasicpetmelee");
+
+        if (IsPacificationOnly(api))
+        {
+            api.Logger.Notification("[feralkinship] Pacification only is enabled.");
+            return;
+        }
+
+        PetAiTamingCompatibility.Install(api);
+        string enabledList = string.Join(", ", SupportedTamingAnimals.Where(enabledTamingAnimals.Contains));
+        api.Logger.Notification("[feralkinship] Taming enabled for: {0}.",
+            string.IsNullOrEmpty(enabledList) ? "none" : enabledList);
         api.Event.OnPlayerInteractEntity += OnPlayerInteractEntity;
     }
 
@@ -185,8 +206,19 @@ public sealed partial class FeralKinshipSystem : ModSystem
         int mode,
         ref EnumHandling handling)
     {
+        // Adult pets and owned juveniles still use PetAI's native feeding.
+        // Taming gates only apply while the animal can gain taming progress.
+        if (mode != (int)EnumInteractMode.Interact
+            || slot == null
+            || !entity.Alive
+            || entity.GetBehavior<EntityBehaviorTameable>()?.DomesticationLevel
+                is not (DomesticationLevel.WILD or DomesticationLevel.TAMING))
+        {
+            return;
+        }
+
         SpeciesRule? rule = GetTamingSpeciesRule(entity);
-        if (rule == null || mode != (int)EnumInteractMode.Interact || slot == null)
+        if (rule == null)
         {
             return;
         }
@@ -403,6 +435,8 @@ public sealed partial class FeralKinshipSystem : ModSystem
 
     private static SpeciesRule? GetTamingSpeciesRule(Entity entity)
     {
+        if (IsPacificationOnly(entity.Api)) return null;
+
         return GetWildSpeciesRule(entity) ?? GetCatsSpeciesRule(entity);
     }
 
@@ -434,6 +468,20 @@ public sealed partial class FeralKinshipSystem : ModSystem
             ? "deer"
             : parts.ElementAtOrDefault(0) ?? string.Empty;
         if (parts.Length != 4 || !SpeciesRules.TryGetValue(speciesId, out SpeciesRule? rule))
+        {
+            return null;
+        }
+
+        // These providers own the same vanilla entity definitions at the
+        // specified ages. Their PetAI treats and settings apply to those animals.
+        string? provider = speciesId switch
+        {
+            "hare" => "bunnypet",
+            "fox" when IsBabyEntity(entity) => "foxtaming",
+            "wolf" when IsBabyEntity(entity) => "wolftaming",
+            _ => null
+        };
+        if (provider != null && entity.Api?.ModLoader.IsModEnabled(provider) == true)
         {
             return null;
         }
@@ -473,7 +521,7 @@ public sealed partial class FeralKinshipSystem : ModSystem
                 || string.Equals(parts[1], "kitten", StringComparison.OrdinalIgnoreCase));
     }
 
-    private static HashSet<string> LoadTamingConfig(ICoreAPI api)
+    private static HashSet<string> LoadTamingConfig(ICoreAPI api, out bool pacificationOnly)
     {
         FeralKinshipConfig config;
         JsonObject? rawConfig = null;
@@ -485,6 +533,9 @@ public sealed partial class FeralKinshipSystem : ModSystem
                 : null;
             config = new FeralKinshipConfig
             {
+                PacificationOnly = rawConfig?.KeyExists(nameof(FeralKinshipConfig.PacificationOnly)) == true
+                    ? rawConfig[nameof(FeralKinshipConfig.PacificationOnly)].AsBool(false)
+                    : rawConfig?["WolfPacificationOnly"].AsBool(false) == true,
                 AllowAdultTaming = rawConfig?.KeyExists("AllowAdultTaming") == true
                     ? rawConfig["AllowAdultTaming"].AsBool(true)
                     : true,
@@ -539,6 +590,7 @@ public sealed partial class FeralKinshipSystem : ModSystem
             .ToList();
         allowAdultTaming = config.AllowAdultTaming;
         allowBabyTaming = config.AllowBabyTaming;
+        pacificationOnly = config.PacificationOnly;
         ConfigDefaults.EnsureDefaults(api, ConfigFileName, rawConfig, config);
         return enabled;
     }

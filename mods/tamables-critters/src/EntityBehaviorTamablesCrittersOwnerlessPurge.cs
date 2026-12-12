@@ -67,10 +67,10 @@ internal sealed class EntityBehaviorTamablesCrittersOwnerlessPurge : EntityBehav
             return;
         }
 
-        string ownerUid = entity.WatchedAttributes
-            .GetTreeAttribute("domesticationstatus")?
-            .GetString("owner", string.Empty) ?? string.Empty;
-        if (!string.IsNullOrWhiteSpace(ownerUid))
+        var status = entity.WatchedAttributes.GetTreeAttribute("domesticationstatus");
+        // A saved pet can lose its owner while retaining its domestication state.
+        if (!string.IsNullOrWhiteSpace(status?.GetString("owner"))
+            || string.Equals(status?.GetString("domesticationLevel"), "DOMESTICATED", StringComparison.OrdinalIgnoreCase))
         {
             return;
         }

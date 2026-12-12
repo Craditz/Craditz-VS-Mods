@@ -1,0 +1,4 @@
+Animalica Bears 0.5.6
+
+- Refit capes, collars, pawwear and trousers on all five bears.
+- Backpacks and quivers sit against the back. Plate armor and paw coverage follow the bear’s shape.

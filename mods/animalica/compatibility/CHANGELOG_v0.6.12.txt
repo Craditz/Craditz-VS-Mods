@@ -1,0 +1,4 @@
+Animalica Compatibility Pack 1 0.6.12
+
+- Refit clothes and gear on supported animals, including birds, reptiles, aquatic forms and horses.
+- Improve the Ferus Hunter backpack fit and add adult Griffon skins 8 and 9.

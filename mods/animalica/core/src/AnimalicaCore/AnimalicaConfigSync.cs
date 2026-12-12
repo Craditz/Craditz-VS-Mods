@@ -38,6 +38,8 @@ public sealed class AnimalicaConfigPacket
     public bool CapCollisionToSeraph { get; set; }
     [ProtoMember(13)]
     public bool RaiseCollisionToSeraph { get; set; }
+    [ProtoMember(14)]
+    public bool AllowAnimalCrueltyRiding { get; set; }
 
     public static AnimalicaConfigPacket FromConfig(AnimalicaCoreConfig config)
     {
@@ -55,6 +57,7 @@ public sealed class AnimalicaConfigPacket
             MuzzleMode = config.MuzzleMode,
             CapCollisionToSeraph = config.CapCollisionToSeraph,
             RaiseCollisionToSeraph = config.RaiseCollisionToSeraph,
+            AllowAnimalCrueltyRiding = config.AllowAnimalCrueltyRiding,
             OldSit = config.OldSit
         };
     }
@@ -75,6 +78,7 @@ public sealed class AnimalicaConfigPacket
             MuzzleMode = MuzzleMode,
             CapCollisionToSeraph = CapCollisionToSeraph,
             RaiseCollisionToSeraph = RaiseCollisionToSeraph,
+            AllowAnimalCrueltyRiding = AllowAnimalCrueltyRiding,
             OldSit = OldSit
         };
     }

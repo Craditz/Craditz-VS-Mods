@@ -1,0 +1,4 @@
+Animalica Enemies 0.2.4
+
+- Refit clothes and equipment for Drifters, Shivers, Bowtorn and Locusts.
+- Packs sit flatter, Bowtorn gear clears the crossbow, and Locust cuffs and armor fit around their chassis.

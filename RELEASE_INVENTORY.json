@@ -1,6 +1,6 @@
 {
-  "date": "2026-11-16",
-  "note": "The Animalica icon update records twelve exact installers. Other entries retain their existing release records.",
+  "date": "2026-12-11",
+  "note": "Released installers and source locations. Preview entries are marked separately.",
   "packages": [
     {
       "modid": "animalicaabilities",
@@ -19,96 +19,105 @@
     {
       "modid": "animalicabears",
       "name": "Animalica - Bears",
-      "version": "0.5.5",
-      "file": "Animalica_Bears_v0.5.5.zip",
-      "sha256": "daa75a74d03f41699c6ed3d0eb427cce428811b429dd074fbb428aee714a9a1a",
-      "bytes": 3686715,
+      "version": "0.5.6",
+      "file": "Animalica_Bears_v0.5.6.zip",
+      "sha256": "2ba7f712562bdeeaf0cc0238498246b00b39056e6df99e5e3928b613b8ef568e",
+      "bytes": 3700502,
       "dependencies": {
         "game": "1.22.0-pre.1",
         "playermodellib": "1.22.4",
         "animalicacore": "1.1.43"
       },
-      "source": "Exact approved icon-update installer",
-      "sourcePath": "mods/animalica/bears"
+      "source": "Release installer and corresponding project",
+      "sourcePath": "mods/animalica/bears",
+      "tag": "release-2026-12-11",
+      "channel": "stable"
     },
     {
       "modid": "animalicabodytools",
       "name": "Animalica Body Tools",
-      "version": "1.6.20",
-      "file": "AnimalicaBodyTools_v1.6.20.zip",
-      "sha256": "3163154a72f25091edda9b71b3b3401194a649fffa5150d1b73943a853078574",
-      "bytes": 3814012,
+      "version": "1.7.1",
+      "file": "AnimalicaBodyTools_v1.7.1.zip",
+      "sha256": "7bdb480dce24648bedfe5d39ea3dc207caac6164b67a33fd79be824541c04409",
+      "bytes": 2178466,
       "dependencies": {
         "game": "1.22.0-pre.1",
         "playermodellib": "1.20.4",
         "animalicacore": "1.1.4",
         "traitrestrictions": "1.0.0"
       },
-      "source": "approved local shelf; retained without rebuild or repack",
-      "sourcePath": "mods/animalica-body-tools"
+      "source": "Release installer and corresponding project",
+      "sourcePath": "mods/animalica-body-tools",
+      "tag": "release-2026-12-11",
+      "channel": "stable"
     },
     {
       "modid": "animalicacompatibility",
       "name": "Animalica - Compatibility Pack 1",
-      "version": "0.6.10",
-      "file": "Animalica_Compatibility_Pack_1_v0.6.10.zip",
-      "sha256": "a93812782db6ae9fc55abd625dbb59dad21d5caf0a60b51d5b8f30d439d9b7b1",
-      "bytes": 4525443,
+      "version": "0.6.12",
+      "file": "Animalica_Compatibility_Pack_1_v0.6.12.zip",
+      "sha256": "feffaea8d4d6d3eaeffa219af1dcf8cf34109c0231eaea0fc84b7c7e6b5a5c8a",
+      "bytes": 6594643,
       "dependencies": {
         "game": "1.22.0-pre.1",
         "playermodellib": "1.22.4",
         "animalicacore": "1.1.43"
       },
-      "source": "Exact approved icon-update installer",
-      "sourcePath": "mods/animalica/compatibility"
+      "source": "Release installer and corresponding project",
+      "sourcePath": "mods/animalica/compatibility",
+      "tag": "release-2026-12-11",
+      "channel": "stable"
     },
     {
       "modid": "animalicacompatibility2",
       "name": "Animalica - Compatibility Pack 2 (FotSA)",
-      "version": "0.5.5",
-      "file": "Animalica_Compatibility_Pack_2_FotSA_v0.5.5.zip",
-      "sha256": "19e80889f1b15c4108035292cf8537c478fd5a84e8c56b0d0c0557e9b90e1801",
-      "bytes": 15751572,
+      "version": "0.5.6",
+      "file": "Animalica_Compatibility_Pack_2_FotSA_v0.5.6.zip",
+      "sha256": "edce5fd04d9394ccfe491958ba9e45cd7b6a5fcc1f10cfc4141d162270f2af55",
+      "bytes": 16477988,
       "dependencies": {
         "game": "1.22.0-pre.1",
-        "playermodellib": "1.22.4",
+        "playermodellib": "1.25.0",
         "animalicacore": "1.1.43"
       },
-      "source": "Exact approved icon-update installer",
-      "sourcePath": "mods/animalica/compatibility-fotsa"
+      "source": "Release installer and corresponding project",
+      "sourcePath": "mods/animalica/compatibility-fotsa",
+      "tag": "release-2026-12-11",
+      "channel": "stable"
     },
     {
       "modid": "animalicacompatibility3",
       "name": "Animalica - Compatibility Pack 3 (Dinosaurs)",
-      "version": "0.4.5",
-      "file": "Animalica_Dinosaurs_v0.4.5.zip",
-      "sha256": "6fcca6e14de7369ae650644841b2b23d9210f243e11e434c8206d0c341cb6b97",
-      "bytes": 5758420,
+      "version": "0.4.6",
+      "file": "Animalica_Dinosaurs_v0.4.6.zip",
+      "sha256": "86dd5d20180a11930245c2558a2c3bee9f42bc1313013e1ce4c0ece3a25dfe78",
+      "bytes": 5773753,
       "dependencies": {
         "game": "1.22.0",
-        "playermodellib": "1.22.4",
+        "playermodellib": "1.25.0",
         "animalicacore": "1.1.43"
       },
-      "source": "Exact approved icon-update installer",
+      "source": "Release installer and corresponding project",
       "sourcePath": "mods/animalica/compatibility-dinosaurs",
-      "releaseTag": "release-2026-11-06-compat122",
-      "sourceArchive": "Animalica_Dinosaurs_v0.4.4_source.zip",
-      "sourceSha256": "b8949d4ca405634bfb42b1b8c9a939c565b5b431a93ae05917633dd797445ba7"
+      "tag": "release-2026-12-11",
+      "channel": "stable"
     },
     {
       "modid": "animalicacore",
       "name": "Animalica Core",
-      "version": "1.2.41",
-      "file": "Animalica_Core_v1.2.41.zip",
-      "sha256": "5c6561ed61fe4aa5f160da339f9e788dd416ceffcbd8638a4122cdd190fdfa9f",
-      "bytes": 1753467,
+      "version": "1.2.46",
+      "file": "Animalica_Core_v1.2.46.zip",
+      "sha256": "8c489798cf9acc7ca36842ed829670c83e40146dd27e00984de7bf9dd42dd38f",
+      "bytes": 1875365,
       "dependencies": {
         "game": "1.22.0-pre.1",
         "playermodellib": "*",
         "traitrestrictions": "1.0.0"
       },
-      "source": "Exact approved icon-update installer",
-      "sourcePath": "mods/animalica/core"
+      "source": "Release installer and corresponding project",
+      "sourcePath": "mods/animalica/core",
+      "tag": "release-2026-12-11",
+      "channel": "stable"
     },
     {
       "modid": "animalicaemotes",
@@ -128,76 +137,86 @@
     {
       "modid": "animalicaenemies",
       "name": "Animalica - Enemies",
-      "version": "0.2.3",
-      "file": "Animalica_Enemies_v0.2.3.zip",
-      "sha256": "1532c04836c3cf84d0d5103f23dc411810c5159bd6bc300b0bb1591235986f0d",
-      "bytes": 3318260,
+      "version": "0.2.4",
+      "file": "Animalica_Enemies_v0.2.4.zip",
+      "sha256": "3774d64efe182859380e08a355b1656739fab7f05a4281e361040451acc3edf9",
+      "bytes": 3333296,
       "dependencies": {
         "game": "1.22.0-pre.1",
         "playermodellib": "1.20.4",
         "animalicacore": "1.1.28"
       },
-      "source": "Exact approved icon-update installer",
-      "sourcePath": "mods/animalica/enemies"
+      "source": "Release installer and corresponding project",
+      "sourcePath": "mods/animalica/enemies",
+      "tag": "release-2026-12-11",
+      "channel": "stable"
     },
     {
       "modid": "animalicafoxwolfhyena",
       "name": "Animalica - Foxes, Wolves & Hyenas",
-      "version": "0.6.9",
-      "file": "Animalica_Foxes_Wolves_Hyenas_v0.6.9.zip",
-      "sha256": "47a98618a0bf25d08f4ea6852818ab1d5ffd1593635c3933c6c86ea2c6daccee",
-      "bytes": 1127371,
+      "version": "0.6.11",
+      "file": "Animalica_Foxes_Wolves_Hyenas_v0.6.11.zip",
+      "sha256": "701360f94c0a5f9050913c061b4facfee2d3c7f453676885d90979b2d89648a6",
+      "bytes": 1668596,
       "dependencies": {
         "game": "1.22.0-pre.1",
         "playermodellib": "1.22.4",
-        "animalicacore": "1.1.4"
+        "animalicacore": "1.1.46"
       },
-      "source": "Exact approved icon-update installer",
-      "sourcePath": "mods/animalica/canids"
+      "source": "Release installer and corresponding project",
+      "sourcePath": "mods/animalica/canids",
+      "tag": "release-2026-12-11",
+      "channel": "stable"
     },
     {
       "modid": "animalicahooved",
       "name": "Animalica - Hooved Animals",
-      "version": "0.5.5",
-      "file": "Animalica_Hooved_Animals_v0.5.5.zip",
-      "sha256": "871cc2583f154518cbfdc0482ce3e40a5d4089d711254a304c54841a221b1644",
-      "bytes": 8711915,
+      "version": "0.5.9",
+      "file": "Animalica_Hooved_Animals_v0.5.9.zip",
+      "sha256": "7e571fab7cef73d894834fb479c3cf0298e90c842e17a42e2b00b9f485caade0",
+      "bytes": 8671445,
       "dependencies": {
         "game": "1.22.0-pre.1",
         "playermodellib": "1.22.4",
         "animalicacore": "1.1.43"
       },
-      "source": "Exact approved icon-update installer",
-      "sourcePath": "mods/animalica/hooved"
+      "source": "Release installer and corresponding project",
+      "sourcePath": "mods/animalica/hooved",
+      "tag": "release-2026-12-11",
+      "channel": "stable"
     },
     {
       "modid": "animalicarequests",
       "name": "Animalica Requests",
-      "version": "0.3.17",
-      "file": "Animalica_Requests_v0.3.17.zip",
-      "sha256": "efda20a637731c106b1b1a2d9e927d7bdb37fc6102f7cd83df9ac911e02a4941",
-      "bytes": 2463188,
+      "version": "0.3.20",
+      "file": "Animalica_Requests_v0.3.20.zip",
+      "sha256": "093f58f158d34705d384f14a2796f5e3680167feaaa28545644c835295fd5fc7",
+      "bytes": 2464094,
       "dependencies": {
         "game": "1.22.0-pre.1",
         "playermodellib": "1.23.8"
       },
-      "source": "Exact approved icon-update installer",
-      "sourcePath": "mods/animalica/requests"
+      "source": "Release installer and corresponding project",
+      "sourcePath": "mods/animalica/requests",
+      "tag": "release-2026-12-11",
+      "channel": "stable"
     },
     {
       "modid": "animalicasmallodd",
       "name": "Animalica - Small & Odd",
-      "version": "0.5.6",
-      "file": "Animalica_Small_n_Odd_v0.5.6.zip",
-      "sha256": "5d063bbeda6a17eac1de95e9475e9740e01b2bcabb6bf75b4e1752e431d7a164",
-      "bytes": 3208661,
+      "version": "0.5.7",
+      "file": "Animalica_Small_n_Odd_v0.5.7.zip",
+      "sha256": "07a5495559f903f464c4a237a44388fe5388b9a8524a8b696450a13c6d7ec881",
+      "bytes": 3224625,
       "dependencies": {
         "game": "1.22.0-pre.1",
         "playermodellib": "1.22.4",
         "animalicacore": "1.2.34"
       },
-      "source": "Exact approved icon-update installer",
-      "sourcePath": "mods/animalica/small-odd"
+      "source": "Release installer and corresponding project",
+      "sourcePath": "mods/animalica/small-odd",
+      "tag": "release-2026-12-11",
+      "channel": "stable"
     },
     {
       "modid": "animalicatoolsmith",
@@ -253,16 +272,18 @@
     {
       "modid": "feralkinship",
       "name": "Feral Kinship",
-      "version": "0.5.7",
-      "file": "FeralKinship_v0.5.7.zip",
-      "sha256": "abef3548c67c27e09ef477ae6ae180e6a532d01e267e2dc076c5b5a896d7475a",
-      "bytes": 394327,
+      "version": "0.5.11",
+      "file": "FeralKinship_v0.5.11.zip",
+      "sha256": "51112fc32ef7db7762d8763065e89f3828a492a9737852e2fa6d0a8f2fec4fd3",
+      "bytes": 118411,
       "dependencies": {
         "game": "1.22.0",
         "petai": "5.1.1"
       },
-      "source": "approved local shelf; retained without rebuild or repack",
-      "sourcePath": "mods/feral-kinship"
+      "source": "Release installer and corresponding project",
+      "sourcePath": "mods/feral-kinship",
+      "tag": "release-2026-12-11",
+      "channel": "stable"
     },
     {
       "modid": "feralkinshipcompanions",
@@ -284,44 +305,65 @@
     {
       "modid": "playermodelaccess",
       "name": "Player Model Access",
-      "version": "0.2.2",
-      "file": "PlayerModelAccess_v0.2.2.zip",
-      "sha256": "0f216780a8abcfbb2bf7bf20117d714f3d22cc260e48520d077d1e38ed098e02",
-      "bytes": 6192,
+      "version": "0.2.3",
+      "file": "PlayerModelAccess_v0.2.3.zip",
+      "sha256": "f7f51a9074c413e8203dfbd0c34c25216ce8440397bf6f71949e0638d19ada0e",
+      "bytes": 6182,
       "dependencies": {
         "game": "1.22.0-pre.1",
         "playermodellib": "1.23.8"
       },
-      "source": "approved local shelf; retained without rebuild or repack",
-      "sourcePath": "mods/player-model-access"
+      "source": "Release installer and corresponding project",
+      "sourcePath": "mods/player-model-access",
+      "tag": "release-2026-12-11",
+      "channel": "stable"
+    },
+    {
+      "modid": "squeezesalve",
+      "name": "Squeeze Salve",
+      "version": "0.1.1",
+      "file": "SqueezeSalve_v0.1.1.zip",
+      "sha256": "8b3c94b145befba8590fdb5caabeefb0acdd5ff26383c5d93366085e31d7a5ba",
+      "bytes": 14449,
+      "dependencies": {
+        "game": "1.22.0"
+      },
+      "source": "Release installer and corresponding project",
+      "sourcePath": "mods/squeeze-salve",
+      "tag": "release-2026-12-11",
+      "channel": "stable"
     },
     {
       "modid": "tamablescritters",
       "name": "Tamables: Critters",
-      "version": "0.2.5",
-      "file": "TamablesCritters_v0.2.5.zip",
-      "sha256": "6427da1be06e9ec660d08098ab99eb9037392a27513e03e3be3960214cf2da55",
-      "bytes": 23499,
+      "version": "0.2.6",
+      "file": "TamablesCritters_v0.2.6.zip",
+      "sha256": "007e069fca45234b4835edf5a16760eb0746e530662e0e31f1c2604c4d1d00b1",
+      "bytes": 23417,
       "dependencies": {
         "game": "1.22.0",
         "petai": "5.1.1"
       },
-      "source": "approved local shelf; retained without rebuild or repack",
-      "sourcePath": "mods/tamables-critters"
+      "source": "Release installer and corresponding project",
+      "sourcePath": "mods/tamables-critters",
+      "tag": "release-2026-12-11",
+      "channel": "stable"
     },
     {
       "modid": "tamablesfotsa",
       "name": "Tamables: FOTSA",
-      "version": "0.9.1",
-      "file": "TamablesFOTSA_v0.9.1-native-forms-render-preview.zip",
-      "sha256": "d90b2f91964e7a734cf32ead2e2d2717e12aa8123a839ab0baa1ee425d5ce0af",
-      "bytes": 46434,
+      "version": "0.9.3",
+      "file": "TamablesFOTSA_v0.9.3.zip",
+      "sha256": "95e501bfb7bfb757ed93174fc9790f384d7025f52dced8f7dff8ac21025d1bd1",
+      "bytes": 103854,
       "dependencies": {
         "game": "1.22.0",
         "petai": "5.1.1"
       },
-      "source": "approved local shelf; retained without rebuild or repack",
-      "sourcePath": "mods/tamables-fotsa"
+      "source": "Release installer and corresponding project",
+      "sourcePath": "mods/tamables-fotsa",
+      "tag": "release-2026-12-11",
+      "channel": "stable"
     }
   ],
   "sourceOnly": [

@@ -1,0 +1,37 @@
+{
+  "code": "salve",
+  "class": "SqueezeSalveItem",
+  "shape": {
+    "base": "squeezesalve:item/salve/rendered-fat-pad"
+  },
+  "guiTransform": {
+    "translation": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "rotation": {
+      "x": 120,
+      "y": 41,
+      "z": 7
+    },
+    "origin": {
+      "x": 0.5,
+      "y": 0.11,
+      "z": 0.5
+    },
+    "scale": 2.06
+  },
+  "attributes": {
+    "durationMinutes": 3
+  },
+  "maxstacksize": 16,
+  "creativeinventory": {
+    "general": [
+      "*"
+    ],
+    "items": [
+      "*"
+    ]
+  }
+}

@@ -1,9 +1,9 @@
 {
-  "type": "content",
+  "type": "code",
   "name": "Animalica - Enemies",
   "modid": "animalicaenemies",
-  "version": "0.2.3",
-  "description": "the human said these were enemies. i have given them a place in the character selector. this seems diplomatic. playable enemy models with Animalica integration. version 0.2.2 includes the accepted carry revisions. model support depends on the installed source content and the individual body.",
+  "version": "0.2.4",
+  "description": "Playable Vintage Story enemy forms with clothing, carry selectors and corrected Drifter tool poses.",
   "authors": [
     "Craditz"
   ],

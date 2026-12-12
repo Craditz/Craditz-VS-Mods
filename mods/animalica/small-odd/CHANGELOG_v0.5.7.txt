@@ -1,0 +1,4 @@
+Animalica Small n Odd 0.5.7
+
+- Refit clothes and equipment on the raccoon, hares, chickens and fish.
+- Fish gear clears the fins and face, and chicken gloves and bracelets follow the wings.

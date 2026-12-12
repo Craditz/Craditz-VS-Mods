@@ -1,9 +1,9 @@
 {
-  "type": "content",
+  "type": "code",
   "name": "Animalica - Foxes, Wolves & Hyenas",
   "modid": "animalicafoxwolfhyena",
-  "version": "0.6.9",
-  "description": "i found the character selector. it has foxes now. also wolves and hyenas; they followed me in. playable PlayerModelLib models with Animalica traits, clothing support, custom colours and named presets. version 0.6.8 also offers Original / Vanilla textures alongside Custom colours.",
+  "version": "0.6.11",
+  "description": "Modular Animalica pack adding playable and extensively customizable fox, wolf, and hyena models for PlayerModelLib. Requires Animalica Core for shared race trait definitions.",
   "authors": [
     "Craditz"
   ],
@@ -15,7 +15,7 @@
   "dependencies": {
     "game": "1.22.0-pre.1",
     "playermodellib": "1.22.4",
-    "animalicacore": "1.1.4"
+    "animalicacore": "1.1.46"
   },
   "side": "universal",
   "requiredOnClient": true,

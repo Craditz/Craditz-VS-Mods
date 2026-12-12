@@ -1,0 +1,13 @@
+{
+  "item-salve": "Squeeze Salve I",
+  "item-salve-linseed": "Squeeze Salve II",
+  "item-salve-olivewax": "Squeeze Salve III",
+  "itemdesc-salve": "A reed pad greased with rendered fat.",
+  "itemdesc-salve-linseed": "A reed pad soaked in linseed oil.",
+  "itemdesc-salve-olivewax": "A linen pad dressed with linseed oil and beeswax.",
+  "item-use-info": "Reduces movement collision for {0} minutes. Hold right-click to apply to yourself, or hold Ctrl and right-click while aiming at another player.",
+  "apply-self": "Apply salve to yourself",
+  "apply-other": "Apply salve to another player",
+  "applied": "Squeeze Salve is active for {0} minutes.",
+  "longer-active": "A longer-lasting salve is already active."
+}

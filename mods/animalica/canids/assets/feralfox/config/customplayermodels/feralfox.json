@@ -326,11 +326,11 @@
         "variants": [
           {
             "code": "custom",
-            "texture": "game:block/transparent"
+            "texture": "feralfox:entity/animal/mammal/fox/editable/clear-mask"
           },
           {
             "code": "original",
-            "texture": "game:entity/animal/mammal/fox/red-male",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/original-resized",
             "category": null
           }
         ]
@@ -360,6 +360,18 @@
           },
           {
             "code": "melanisticfox"
+          },
+          {
+            "code": "redfox-classic"
+          },
+          {
+            "code": "arcticfox-classic"
+          },
+          {
+            "code": "silverfox-classic"
+          },
+          {
+            "code": "melanisticfox-classic"
           }
         ]
       },
@@ -374,8 +386,8 @@
         "overlayMode": "MultiplyPreserveAlpha",
         "solidColor": true,
         "size": [
-          64,
-          64
+          256,
+          256
         ],
         "FixedAlpha": 1.0,
         "variants": [
@@ -412,8 +424,8 @@
         "overlayMode": "MultiplyPreserveAlpha",
         "solidColor": true,
         "size": [
-          64,
-          64
+          256,
+          256
         ],
         "priority": 5.0,
         "FixedAlpha": 1.0,
@@ -445,8 +457,8 @@
         "overlayMode": "MultiplyPreserveAlpha",
         "solidColor": true,
         "size": [
-          64,
-          64
+          256,
+          256
         ],
         "priority": 10.0,
         "FixedAlpha": 1.0,
@@ -484,8 +496,8 @@
         "overlayMode": "MultiplyPreserveAlpha",
         "solidColor": true,
         "size": [
-          64,
-          64
+          256,
+          256
         ],
         "priority": 15.0,
         "FixedAlpha": 1.0,
@@ -520,8 +532,8 @@
         "overlayMode": "MultiplyPreserveAlpha",
         "solidColor": true,
         "size": [
-          64,
-          64
+          256,
+          256
         ],
         "priority": 20.0,
         "FixedAlpha": 1.0,
@@ -562,8 +574,8 @@
         "overlayMode": "NormalPreserveAlpha",
         "solidColor": true,
         "size": [
-          64,
-          64
+          256,
+          256
         ],
         "priority": 30.0,
         "FixedAlpha": 1.0,
@@ -604,8 +616,8 @@
         "overlayMode": "NormalPreserveAlpha",
         "solidColor": true,
         "size": [
-          64,
-          64
+          256,
+          256
         ],
         "priority": 35.0,
         "FixedAlpha": 1.0,
@@ -634,6 +646,90 @@
         ]
       },
       {
+        "code": "feralfox-outer-ear-left",
+        "type": "texture",
+        "useDropDown": true,
+        "textureTarget": "skin",
+        "targetSkinParts": [
+          "feralfox-furcolor"
+        ],
+        "overlayTexture": true,
+        "overlayMode": "Normal",
+        "priority": 39.0,
+        "variants": [
+          {
+            "code": "off",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/clear-mask"
+          },
+          {
+            "code": "red",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/outer-ear-left-red"
+          },
+          {
+            "code": "white",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/outer-ear-left-white"
+          },
+          {
+            "code": "silver",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/outer-ear-left-silver"
+          },
+          {
+            "code": "brown",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/outer-ear-left-brown"
+          },
+          {
+            "code": "gold",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/outer-ear-left-gold"
+          },
+          {
+            "code": "black",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/outer-ear-left-black"
+          }
+        ]
+      },
+      {
+        "code": "feralfox-outer-ear-right",
+        "type": "texture",
+        "useDropDown": true,
+        "textureTarget": "skin",
+        "targetSkinParts": [
+          "feralfox-furcolor"
+        ],
+        "overlayTexture": true,
+        "overlayMode": "Normal",
+        "priority": 39.0,
+        "variants": [
+          {
+            "code": "off",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/clear-mask"
+          },
+          {
+            "code": "red",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/outer-ear-right-red"
+          },
+          {
+            "code": "white",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/outer-ear-right-white"
+          },
+          {
+            "code": "silver",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/outer-ear-right-silver"
+          },
+          {
+            "code": "brown",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/outer-ear-right-brown"
+          },
+          {
+            "code": "gold",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/outer-ear-right-gold"
+          },
+          {
+            "code": "black",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/outer-ear-right-black"
+          }
+        ]
+      },
+      {
         "code": "feralfox-earcolor",
         "type": "texture",
         "textureTarget": "skin",
@@ -643,8 +739,8 @@
         "overlayMode": "MultiplyPreserveAlpha",
         "solidColor": true,
         "size": [
-          64,
-          64
+          256,
+          256
         ],
         "priority": 40.0,
         "FixedAlpha": 1.0,
@@ -679,8 +775,8 @@
         "overlayMode": "MultiplyPreserveAlpha",
         "solidColor": true,
         "size": [
-          64,
-          64
+          256,
+          256
         ],
         "priority": 50.0,
         "FixedAlpha": 1.0,
@@ -702,6 +798,44 @@
           },
           {
             "code": "#FF282828"
+          }
+        ]
+      },
+      {
+        "code": "feralfox-tail-stripe",
+        "type": "texture",
+        "useDropDown": true,
+        "textureTarget": "skin",
+        "targetSkinParts": [
+          "feralfox-furcolor"
+        ],
+        "overlayTexture": true,
+        "overlayMode": "Normal",
+        "priority": 55.0,
+        "variants": [
+          {
+            "code": "off",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/clear-mask"
+          },
+          {
+            "code": "white",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/tail-stripe-white"
+          },
+          {
+            "code": "cream",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/tail-stripe-cream"
+          },
+          {
+            "code": "red",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/tail-stripe-red"
+          },
+          {
+            "code": "silver",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/tail-stripe-silver"
+          },
+          {
+            "code": "black",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/tail-stripe-black"
           }
         ]
       },
@@ -863,6 +997,30 @@
           },
           {
             "code": "coat-saddle-mask"
+          },
+          {
+            "code": "coat-split-left-mask"
+          },
+          {
+            "code": "coat-split-right-mask"
+          },
+          {
+            "code": "coat-silver-mask"
+          },
+          {
+            "code": "coat-cross-natural-mask"
+          },
+          {
+            "code": "coat-silver-grizzled-mask"
+          },
+          {
+            "code": "coat-red-russet-mask"
+          },
+          {
+            "code": "coat-arctic-winter-mask"
+          },
+          {
+            "code": "coat-melanistic-warm-mask"
           }
         ]
       },
@@ -1052,6 +1210,9 @@
             "code": "tail-tip-flat-mask"
           },
           {
+            "code": "tail-tip-flat-dipstick-mask"
+          },
+          {
             "code": "tail-tip-inverted-spiky-mask"
           },
           {
@@ -1065,6 +1226,39 @@
           },
           {
             "code": "clear-mask"
+          },
+          {
+            "code": "tail-tip-spiky-shaded-mask"
+          }
+        ]
+      },
+      {
+        "code": "feralfox-vixenfur",
+        "type": "texture",
+        "tabCode": "default",
+        "useDropDown": true,
+        "textureTarget": "skin",
+        "targetSkinParts": [
+          "feralfox-furcolor"
+        ],
+        "overlayTexture": true,
+        "overlayMode": "LuminosityBlend",
+        "priority": 9.0,
+        "variants": [
+          {
+            "code": "fox-layered",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/layered-fur",
+            "category": null
+          },
+          {
+            "code": "none",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/clear-mask",
+            "category": null
+          },
+          {
+            "code": "defined-tufts",
+            "texture": "feralfox:entity/animal/mammal/fox/editable/defined-tufts",
+            "category": null
           }
         ]
       }

@@ -1,0 +1,5 @@
+Animalica Core 1.2.46
+
+- Added optional ConfigKit support. Open Escape > Mods settings to find Core and supported mods in one menu.
+- Server admins can change gameplay rules, and players can change personal settings like Night Sight, Scent, and Bramble's hints.
+- The menu uses your existing settings files. Keep them where they are when updating.

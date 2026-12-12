@@ -1,0 +1,16 @@
+{
+  "type": "code",
+  "modid": "squeezesalve",
+  "name": "Squeeze Salve",
+  "authors": [
+    "Camper"
+  ],
+  "description": "Rub on salve to squeeze through narrow passages for 3, 8, or 20 minutes.",
+  "version": "0.1.1",
+  "side": "universal",
+  "requiredOnClient": true,
+  "requiredOnServer": true,
+  "dependencies": {
+    "game": "1.22.0"
+  }
+}

@@ -44,6 +44,7 @@ public sealed class AnimalicaCoreSystem : ModSystem
         : receivedServerConfig?.EnableAnimalFoodNutrition ?? config.EnableAnimalFoodNutrition;
 
     internal AnimalicaCoreConfig? CollisionBoundsConfig => serverApi != null ? config : receivedServerConfig;
+    internal bool AllowAnimalCrueltyRiding => (serverApi != null ? config : receivedServerConfig)?.AllowAnimalCrueltyRiding == true;
 
     internal bool IsAnimalicaModelCode(string modelCode) => modelBaselines.ContainsKey(modelCode);
 
@@ -609,6 +610,7 @@ public sealed class AnimalicaCoreSystem : ModSystem
             && left.MuzzleMode == right.MuzzleMode
             && left.CapCollisionToSeraph == right.CapCollisionToSeraph
             && left.RaiseCollisionToSeraph == right.RaiseCollisionToSeraph
+            && left.AllowAnimalCrueltyRiding == right.AllowAnimalCrueltyRiding
             && left.OldSit == right.OldSit
             && left.KeepSeraphEyeHeight == right.KeepSeraphEyeHeight;
     }

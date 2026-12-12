@@ -641,12 +641,21 @@ public sealed class AnimalicaDietSystem : ModSystem
         string fullCode = code.Domain + ":" + code.Path;
         if (exactFoods.TryGetValue(fullCode, out definition) && definition.MatchesStack(itemstack))
         {
-            return true;
+            if (CanSupplyOptionalNutrition(definition, instance, itemstack))
+            {
+                return true;
+            }
+
+            // An explicit optional rule that declines a normally edible or
+            // harmful food must not fall through to a broader legacy wildcard.
+            definition = null;
+            return false;
         }
 
         foreach (AnimalicaFoodDefinition wildcard in wildcardFoods)
         {
-            if (wildcard.Matches(fullCode) && wildcard.MatchesStack(itemstack))
+            if (wildcard.Matches(fullCode) && wildcard.MatchesStack(itemstack)
+                && CanSupplyOptionalNutrition(wildcard, instance, itemstack))
             {
                 definition = wildcard;
                 return true;
@@ -655,6 +664,49 @@ public sealed class AnimalicaDietSystem : ModSystem
 
         definition = null;
         return false;
+    }
+
+    private bool CanSupplyOptionalNutrition(
+        AnimalicaFoodDefinition definition, CollectibleObject? instance, ItemStack? stack)
+    {
+        if (!definition.OnlyWhenNormallyInedible)
+        {
+            return true;
+        }
+
+        if (instance == null || stack == null)
+        {
+            return false;
+        }
+
+        // A null eater asks the collectible for its ordinary nutrition. Our
+        // postfix deliberately leaves this query alone, so this cannot recurse
+        // into the animal diet lookup. Never replace an existing food (including
+        // poisonous food or stack-specific preparations) with a harmless copy.
+        if (instance.GetNutritionProperties(api!.World, stack, null) != null
+            || instance.NutritionProps != null)
+        {
+            return false;
+        }
+
+        // Mash may not carry the source fruit's poison metadata. Check the
+        // explicitly audited source as well, rather than relying on its name.
+        if (!string.IsNullOrEmpty(definition.NutritionSafetySource))
+        {
+            Item? source = api.World.GetItem(new AssetLocation(definition.NutritionSafetySource));
+            FoodNutritionProperties? sourceNutrition = source?.GetNutritionProperties(api.World, new ItemStack(source), null);
+            if (sourceNutrition == null || sourceNutrition.Health < 0f
+                || sourceNutrition.Intoxication != 0f || sourceNutrition.Psychedelic != 0f)
+            {
+                return false;
+            }
+        }
+
+        Vintagestory.API.Datastructures.JsonObject? meal = instance.Attributes?["nutritionPropsWhenInMeal"];
+        return meal == null || !meal.Exists
+            || meal["health"].AsFloat() >= 0f
+                && meal["intoxication"].AsFloat() == 0f
+                && meal["psychedelic"].AsFloat() == 0f;
     }
 
     private bool TryResolvePlayerDiet(EntityPlayer player, out AnimalicaResolvedDiet? profile)
@@ -823,6 +875,12 @@ internal sealed class AnimalicaFoodDefinition
 
     [JsonProperty("foodCategory")]
     public string FoodCategory { get; set; } = string.Empty;
+
+    [JsonProperty("onlyWhenNormallyInedible")]
+    public bool OnlyWhenNormallyInedible { get; set; }
+
+    [JsonProperty("nutritionSafetySource")]
+    public string? NutritionSafetySource { get; set; }
 
     [JsonProperty("stackAttributeAtMost")]
     public AnimalicaStackAttributeLimit? StackAttributeAtMost { get; set; }

@@ -1,0 +1,4 @@
+Animalica Dinosaurs 0.4.6
+
+- Refit capes, neckwear and bags across the 14 supported Ruleless families.
+- Give sails, plates and feathers room, mount packs clear of spinosaur hips, and fit mosasaur gear to the flippers.

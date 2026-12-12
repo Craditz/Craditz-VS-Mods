@@ -33,6 +33,7 @@ public sealed class AnimalicaCarriedFoxSystem : ModSystem
     [ThreadStatic] private static Entity? consentRequiredFor;
     private static MethodInfo? executeCarry;
     private static MethodInfo? floorPenalty;
+    private static MethodInfo? deniesType;
     private static bool penaltyWarningLogged;
 
     private sealed class ConsentState
@@ -63,10 +64,12 @@ public sealed class AnimalicaCarriedFoxSystem : ModSystem
         Type? modSystem = AccessTools.TypeByName("Carried.CarriedModSystem");
         Type? seat = AccessTools.TypeByName("Carried.CarrySeat");
         MethodInfo? canBegin = behavior == null ? null : AccessTools.Method(behavior, "CanBeginCarry");
+        MethodInfo? denies = behavior == null ? null : AccessTools.Method(behavior, "DeniesType");
         MethodInfo? switchType = behavior == null ? null : AccessTools.Method(behavior, "SwitchType");
         MethodInfo? updateCarry = behavior == null ? null : AccessTools.Method(behavior, "UpdateCarry");
         MethodInfo? entries = picker == null ? null : AccessTools.Method(picker, "Entries");
         MethodInfo? tryOpen = picker == null ? null : AccessTools.Method(picker, "TryOpen");
+        MethodInfo? resolveContext = picker == null ? null : AccessTools.Method(picker, "ResolveContext");
         FieldInfo? menuBuilt = picker == null ? null : AccessTools.Field(picker, "built");
         MethodInfo? startCarry = modSystem == null ? null : AccessTools.Method(modSystem, "StartCarry");
         MethodInfo? execute = modSystem == null ? null : AccessTools.Method(modSystem, "ExecuteCarry");
@@ -74,7 +77,8 @@ public sealed class AnimalicaCarriedFoxSystem : ModSystem
         MethodInfo? floor = behavior == null ? null : AccessTools.Method(behavior, "FloorPenalty");
         MethodInfo? skipConsent = behavior == null ? null : AccessTools.PropertyGetter(behavior, "SkipsConsent");
         MethodInfo? seatPosition = seat == null ? null : AccessTools.PropertyGetter(seat, "SeatPosition");
-        if (canBegin == null || switchType == null || updateCarry == null || entries == null || tryOpen == null || menuBuilt == null ||
+        if (canBegin == null || denies == null || switchType == null || updateCarry == null || entries == null || tryOpen == null ||
+            resolveContext == null || menuBuilt == null ||
             startCarry == null || execute == null || applyPenalty == null || floor == null ||
             skipConsent == null || seatPosition == null)
         {
@@ -86,6 +90,7 @@ public sealed class AnimalicaCarriedFoxSystem : ModSystem
         {
             executeCarry = execute;
             floorPenalty = floor;
+            deniesType = denies;
             harmony = new Harmony(HarmonyId);
             harmony.Patch(canBegin, prefix: new HarmonyMethod(typeof(AnimalicaCarriedFoxSystem), nameof(CanBeginPrefix)));
             harmony.Patch(switchType, prefix: new HarmonyMethod(typeof(AnimalicaCarriedFoxSystem), nameof(SwitchTypePrefix)));
@@ -101,6 +106,9 @@ public sealed class AnimalicaCarriedFoxSystem : ModSystem
             {
                 if (api.ModLoader.GetMod("carried")?.Info?.Version == "2.1.0")
                     harmony.Patch(tryOpen, prefix: new HarmonyMethod(typeof(AnimalicaCarriedFoxSystem), nameof(TryOpenPrefix)));
+                else
+                    harmony.Patch(tryOpen, prefix: new HarmonyMethod(typeof(AnimalicaCarriedFoxSystem), nameof(RefreshRideEntries)));
+                harmony.Patch(resolveContext, postfix: new HarmonyMethod(typeof(AnimalicaCarriedFoxSystem), nameof(ShowActiveRideMode)));
                 harmony.Patch(entries, postfix: new HarmonyMethod(typeof(AnimalicaCarriedFoxSystem), nameof(EntriesPostfix)));
             }
             api.Logger.Notification("[AnimalicaCore] Carried Animalica style rules enabled for Carried 2.1.0.");
@@ -119,6 +127,7 @@ public sealed class AnimalicaCarriedFoxSystem : ModSystem
         harmony = null;
         executeCarry = null;
         floorPenalty = null;
+        deniesType = null;
         penaltyWarningLogged = false;
         consentRequiredFor = null;
         bodyCenters.Clear();
@@ -183,7 +192,18 @@ public sealed class AnimalicaCarriedFoxSystem : ModSystem
     {
         Entity? carrier = Carrier(__instance);
         Entity? passenger = Target(carrier);
-        if (!Denied(carrier, passenger, TypeCode(__0)))
+        string code = TypeCode(__0);
+        if (AnimalicaCarriedRidingSystem.IsRideMode(code))
+        {
+            // A wheel selection can change an existing ride, but only a fresh offer can start one.
+            bool passengerDenies = passenger?.GetBehavior("carriedcarry") is EntityBehavior passengerCarry &&
+                deniesType?.Invoke(passengerCarry, [code]) is true;
+            __result = !passengerDenies && AnimalicaCarriedRidingSystem.SelectSteering(carrier, code)
+                ? null : "carried:type-denied";
+            return false;
+        }
+
+        if (!Denied(carrier, passenger, code))
         {
             return true;
         }
@@ -204,8 +224,9 @@ public sealed class AnimalicaCarriedFoxSystem : ModSystem
             return false;
         }
 
+        bool ride = AnimalicaCarriedRidingSystem.IsRideMode(style);
         if (carrier == null || __1 is not EntityPlayer passenger ||
-            !AnimalicaCarriedHumanoidPolicy.Supports(carrier))
+            (!ride && !AnimalicaCarriedHumanoidPolicy.Supports(carrier)))
         {
             return true;
         }
@@ -233,8 +254,8 @@ public sealed class AnimalicaCarriedFoxSystem : ModSystem
             return false;
         }
 
-        if (!AnimalicaCoreSystem.IsKnownAnimalicaModelCode(model) ||
-            style is not (FoxWalk or AnimalicaWalk or AnimalicaCradle or AnimalicaBabyCradle) ||
+        if ((!ride && (!AnimalicaCoreSystem.IsKnownAnimalicaModelCode(model) ||
+            style is not (FoxWalk or AnimalicaWalk or AnimalicaCradle or AnimalicaBabyCradle))) ||
             passenger.Player is not IServerPlayer targetPlayer)
         {
             return true;
@@ -481,6 +502,26 @@ public sealed class AnimalicaCarriedFoxSystem : ModSystem
         AccessTools.Field(__instance.GetType(), "built")?.SetValue(__instance, false);
     }
 
+    private static void RefreshRideEntries(object __instance)
+    {
+        if (AccessTools.Field(__instance.GetType(), "capi")?.GetValue(__instance) is ICoreClientAPI api &&
+            AnimalicaCarriedRidingSystem.CanOfferRide(api.World.Player?.Entity))
+        {
+            // The native wheel cache omits PML size. Rebuilding on open
+            // lets a changed size affect the same two players' next offer.
+            TryOpenPrefix(__instance);
+        }
+    }
+
+    private static void ShowActiveRideMode(EntityPlayer __0, bool __result, ref string ___activeCode)
+    {
+        if (__result && __0.WatchedAttributes.GetBool("carrying") &&
+            AnimalicaCarriedRidingSystem.IsRideMode(___activeCode))
+        {
+            ___activeCode = AnimalicaCarriedRidingSystem.CurrentRideMode(__0);
+        }
+    }
+
     private static void EntriesPostfix(object __instance, object __result)
     {
         if (__result is not IList entries ||
@@ -502,7 +543,10 @@ public sealed class AnimalicaCarriedFoxSystem : ModSystem
                 continue;
             }
 
-            if (Denied(carrier, passenger, code))
+            bool wouldSkipConsent = AnimalicaCarriedRidingSystem.IsRideMode(code) &&
+                carrier?.WatchedAttributes.GetBool("carrying") == true &&
+                !AnimalicaCarriedRidingSystem.IsRideMode(carrier.WatchedAttributes.GetString("carryTypeCode"));
+            if (wouldSkipConsent || Denied(carrier, passenger, code))
             {
                 entries.RemoveAt(index);
             }
@@ -529,6 +573,11 @@ public sealed class AnimalicaCarriedFoxSystem : ModSystem
 
     private static bool Denied(Entity? carrier, Entity? passenger, string code)
     {
+        if (AnimalicaCarriedRidingSystem.IsRideMode(code))
+        {
+            return !AnimalicaCarriedRidingSystem.Allows(carrier, passenger);
+        }
+
         bool custom = code is FoxScruff or FoxWalk or LegacyFoxUnderarm or
             AnimalicaWalk or AnimalicaCradle or AnimalicaBabyCradle;
         if (carrier == null || passenger == null)

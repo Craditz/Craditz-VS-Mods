@@ -3721,7 +3721,7 @@
       {
         "code": "smithingwide",
         "animation": "smithingwide",
-        "animationSpeed": 2.22,
+        "animationSpeed": 1.33,
         "holdEyePosAfterEasein": 0.0,
         "blendMode": "Add",
         "elementWeight": {
@@ -3745,7 +3745,7 @@
       {
         "code": "smithingwide-fp",
         "animation": "smithingwide-fp",
-        "animationSpeed": 2.22,
+        "animationSpeed": 1.33,
         "holdEyePosAfterEasein": 0.0,
         "blendMode": "Add",
         "elementWeight": {
@@ -8213,7 +8213,7 @@
       {
         "code": "smithingwide",
         "animation": "smithingwide",
-        "animationSpeed": 2.22,
+        "animationSpeed": 1.33,
         "holdEyePosAfterEasein": 0.0,
         "blendMode": "Add",
         "elementWeight": {
@@ -8237,7 +8237,7 @@
       {
         "code": "smithingwide-fp",
         "animation": "smithingwide-fp",
-        "animationSpeed": 2.22,
+        "animationSpeed": 1.33,
         "holdEyePosAfterEasein": 0.0,
         "blendMode": "Add",
         "elementWeight": {
@@ -10481,7 +10481,7 @@
       {
         "code": "smithingwide",
         "animation": "smithingwide",
-        "animationSpeed": 3.33,
+        "animationSpeed": 1.33,
         "holdEyePosAfterEasein": 0.0,
         "blendMode": "Add",
         "elementWeight": {
@@ -10505,7 +10505,7 @@
       {
         "code": "smithingwide-fp",
         "animation": "smithingwide-fp",
-        "animationSpeed": 3.33,
+        "animationSpeed": 1.33,
         "holdEyePosAfterEasein": 0.0,
         "blendMode": "Add",
         "elementWeight": {
@@ -13529,7 +13529,7 @@
       {
         "code": "smithingwide",
         "animation": "smithingwide",
-        "animationSpeed": 3.33,
+        "animationSpeed": 1.33,
         "holdEyePosAfterEasein": 0.0,
         "blendMode": "Add",
         "elementWeight": {
@@ -13553,7 +13553,7 @@
       {
         "code": "smithingwide-fp",
         "animation": "smithingwide-fp",
-        "animationSpeed": 3.33,
+        "animationSpeed": 1.33,
         "holdEyePosAfterEasein": 0.0,
         "blendMode": "Add",
         "elementWeight": {
@@ -19588,6 +19588,9 @@
           },
           {
             "code": "melanistic"
+          },
+          {
+            "code": "chocolate-spotted"
           }
         ]
       },
@@ -19620,6 +19623,9 @@
           },
           {
             "code": "#FF252524"
+          },
+          {
+            "code": "#FFA1856A"
           }
         ]
       },
@@ -19655,6 +19661,9 @@
           },
           {
             "code": "#FF101010"
+          },
+          {
+            "code": "#FF483326"
           }
         ],
         "priority": 5.0
@@ -19688,6 +19697,9 @@
           },
           {
             "code": "#FF474643"
+          },
+          {
+            "code": "#FFECE0D2"
           }
         ],
         "priority": 10.0
@@ -19721,6 +19733,9 @@
           },
           {
             "code": "#FF171717"
+          },
+          {
+            "code": "#FF413023"
           }
         ],
         "priority": 20.0
@@ -19757,6 +19772,9 @@
           },
           {
             "code": "#FF090909"
+          },
+          {
+            "code": "#FFAA9580"
           }
         ],
         "priority": 25.0
@@ -19862,6 +19880,9 @@
           },
           {
             "code": "#FF181818"
+          },
+          {
+            "code": "#FF413023"
           }
         ],
         "priority": 40.0
@@ -19980,6 +20001,9 @@
           },
           {
             "code": "face-blaze-mask"
+          },
+          {
+            "code": "chocolate-spotted-mask"
           }
         ]
       },
@@ -20009,6 +20033,9 @@
           },
           {
             "code": "clear-mask"
+          },
+          {
+            "code": "chocolate-cream-mask"
           }
         ]
       },
@@ -20038,6 +20065,9 @@
           },
           {
             "code": "clear-mask"
+          },
+          {
+            "code": "chocolate-front-stockings-mask"
           }
         ]
       },
@@ -20170,6 +20200,27 @@
             "code": "fixed-details-mask"
           }
         ]
+      },
+      {
+        "code": "animalicarequests-bighorn-horns",
+        "type": "shape",
+        "useDropDown": true,
+        "tabCode": "features",
+        "shapeTemplate": {
+          "base": "feralpack:entity/animalica-expansion/sheep-bighorn-horns-{code}"
+        },
+        "variants": [
+          {
+            "code": "normal"
+          },
+          {
+            "code": "large"
+          },
+          {
+            "code": "none",
+            "category": "legacy"
+          }
+        ]
       }
     ],
     "CollisionBox": [
@@ -20183,7 +20234,7 @@
       {
         "code": "smithingwide",
         "animation": "smithingwide",
-        "animationSpeed": 2.66,
+        "animationSpeed": 1.33,
         "holdEyePosAfterEasein": 0.0,
         "blendMode": "Add",
         "elementWeight": {
@@ -20207,7 +20258,7 @@
       {
         "code": "smithingwide-fp",
         "animation": "smithingwide-fp",
-        "animationSpeed": 2.66,
+        "animationSpeed": 1.33,
         "holdEyePosAfterEasein": 0.0,
         "blendMode": "Add",
         "elementWeight": {
@@ -20221,6 +20272,86 @@
           "LowerArmR": "AddAverage",
           "UpperArmL": "AddAverage",
           "LowerArmL": "AddAverage"
+        }
+      },
+      {
+        "code": "saw",
+        "animation": "saw",
+        "animationSpeed": 1.5,
+        "easeInSpeed": 7,
+        "weight": 0,
+        "blendMode": "Add",
+        "elementWeight": {
+          "Neck": 40,
+          "Neck2": 40,
+          "Head": 40
+        },
+        "elementBlendMode": {
+          "Neck": "AddAverage",
+          "Neck2": "AddAverage",
+          "Head": "AddAverage"
+        },
+        "animationSound": {
+          "frame": 10,
+          "location": "block/chop*",
+          "range": 16
+        }
+      },
+      {
+        "code": "saw-fp",
+        "animation": "saw-fp",
+        "animationSpeed": 1.5,
+        "easeInSpeed": 7,
+        "weight": 0,
+        "blendMode": "Add",
+        "elementWeight": {
+          "Neck": 40,
+          "Neck2": 40,
+          "Head": 40
+        },
+        "elementBlendMode": {
+          "Neck": "AddAverage",
+          "Neck2": "AddAverage",
+          "Head": "AddAverage"
+        },
+        "weightCapFactor": 0.85
+      },
+      {
+        "code": "squeezehoneycomb",
+        "animation": "squeezehoneycomb",
+        "animationSpeed": 1.5,
+        "blendMode": "Add",
+        "easeInSpeed": 7,
+        "weightCapFactor": 0.85,
+        "weight": 0,
+        "elementWeight": {
+          "Neck": 40,
+          "Neck2": 40,
+          "Head": 40
+        },
+        "elementBlendMode": {
+          "Neck": "AddAverage",
+          "Neck2": "AddAverage",
+          "Head": "AddAverage"
+        }
+      },
+      {
+        "code": "squeezehoneycomb-fp",
+        "animation": "squeezehoneycomb-fp",
+        "animationSpeed": 1.5,
+        "blendMode": "Add",
+        "easeInSpeed": 7,
+        "weightCapFactor": 0.85,
+        "weight": 0,
+        "elementWeight": {
+          "Neck": 40,
+          "Neck2": 40,
+          "Head": 40
+        },
+        "elementBlendMode": {
+          "Neck": "AddAverage",
+          "Neck2": "AddAverage",
+          "Head": "AddAverage"
         }
       }
     ]

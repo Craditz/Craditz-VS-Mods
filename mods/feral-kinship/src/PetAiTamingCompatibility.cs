@@ -3,11 +3,25 @@ using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using PetAI;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.GameContent;
 
 namespace FeralKinship;
+
+public sealed class FeralKinshipBunnyFeedingSystem : ModSystem
+{
+    public override bool ShouldLoad(EnumAppSide forSide) => forSide == EnumAppSide.Client;
+
+    public override void StartClientSide(ICoreClientAPI api)
+    {
+        if (api.ModLoader.IsModEnabled("bunnypet"))
+        {
+            PetAiTamingCompatibility.InstallBunnyFeedingRoute();
+        }
+    }
+}
 
 /// <summary>
 /// Applies the player-specific Kinship taming advantage without changing the
@@ -69,6 +83,7 @@ internal static class PetAiTamingCompatibility
             }
 
             InstallHeldFoodForwardGuard(heldForwardPrefix, heldForwardPostfix);
+            InstallNativeFeedCompatibility();
 
             api.Logger.Notification(
                 "[feralkinship] Installed the optional PetAI Kinship taming bonus."
@@ -235,6 +250,91 @@ internal static class PetAiTamingCompatibility
                 prefix: prefixInstalled ? null : new HarmonyMethod(heldForwardPrefix),
                 postfix: postfixInstalled ? null : new HarmonyMethod(heldForwardPostfix)
             );
+        }
+    }
+
+    private static void InstallNativeFeedCompatibility()
+    {
+        MethodInfo? method = AccessTools.DeclaredMethod(typeof(EntityBehaviorTameable), "CheckTamingSuccess");
+        if (method == null || Harmony.GetPatchInfo(method)?.Prefixes.Any(p => p.owner == HarmonyId) == true)
+        {
+            return;
+        }
+
+        Harmony.Patch(method,
+            prefix: new HarmonyMethod(typeof(PetAiTamingCompatibility), nameof(BeforeRaccoonHandFeed)),
+            postfix: new HarmonyMethod(typeof(PetAiTamingCompatibility), nameof(SyncSuccessfulFeed)),
+            finalizer: new HarmonyMethod(typeof(PetAiTamingCompatibility), nameof(RestoreRaccoonMouth)));
+    }
+
+    private static void SyncSuccessfulFeed(EntityBehaviorTameable __instance, ItemSlot __1, bool __result)
+    {
+        if (__result && __instance.entity.Api.Side == EnumAppSide.Server
+            && !FeralKinshipSystem.IsPacificationOnly(__instance.entity.Api))
+        {
+            // Let the active-slot interaction finish before pushing its final count.
+            __instance.entity.World.RegisterCallback(_ => __1.MarkDirty(), 0);
+        }
+    }
+
+    internal static void InstallBunnyFeedingRoute()
+    {
+        MethodInfo? method = AccessTools.Method(typeof(CollectibleObject), nameof(CollectibleObject.OnHeldUseStart));
+        if (method == null || Harmony.GetPatchInfo(method)?.Prefixes.Any(p => p.owner == HarmonyId) == true)
+        {
+            return;
+        }
+
+        Harmony.Patch(method, prefix: new HarmonyMethod(typeof(PetAiTamingCompatibility), nameof(BeforeBunnyHeldUse)));
+    }
+
+    private static bool BeforeBunnyHeldUse(ItemSlot __0, EntityAgent __1, BlockSelection? __2,
+        EntitySelection? __3, EnumHandInteract __4, ref EnumHandHandling __6)
+    {
+        if (__1 is not EntityPlayer player || player.Api.Side != EnumAppSide.Client
+            || FeralKinshipSystem.IsPacificationOnly(player.Api)
+            || __4 != EnumHandInteract.HeldItemInteract || __2 != null || player.Controls.Sneak
+            || __3?.Entity is not EntityAgent target || !target.Alive || target.Code is not { } code
+            || (code.Domain != "bunnypet"
+                && !(code.Domain == "game" && code.Path.StartsWith("hare-", StringComparison.Ordinal)))
+            || player.Pos.Dimension != target.Pos.Dimension || player.Pos.SquareDistanceTo(target.Pos) > 64
+            || target.GetBehavior<EntityBehaviorTameable>() is not { } tameable
+            || (!string.IsNullOrEmpty(tameable.OwnerId) && tameable.OwnerId != player.PlayerUID)
+            || FindTamingItem(tameable, __0) == null)
+        {
+            return true;
+        }
+
+        // Use the native entity click for feeding instead of starting to use the food.
+        __6 = EnumHandHandling.NotHandled;
+        return false;
+    }
+
+    private static void BeforeRaccoonHandFeed(EntityBehaviorTameable __instance, ItemSlot __1, out ItemSlot? __state)
+    {
+        __state = null;
+        if (__instance.entity is not EntityAgent animal
+            || animal.Code?.Domain != "game"
+            || !animal.Code.Path.StartsWith("raccoon-", StringComparison.Ordinal)
+            || animal.LeftHandItemSlot is not ItemSlotMouth { Empty: true } mouth
+            || __instance.DomesticationLevel is not (DomesticationLevel.WILD or DomesticationLevel.TAMING)
+            || !FeralKinshipSystem.IsAcceptedTamingTreat(animal, __1))
+        {
+            return;
+        }
+
+        // PetAI's ordinary hand-feed transaction consumes the treat directly
+        // when there is no mouth slot. Keep the raccoon's honey and berry
+        // pickup rules and restore its inventory as soon as the feed returns.
+        __state = mouth;
+        animal.LeftHandItemSlot = new DummySlot();
+    }
+
+    private static void RestoreRaccoonMouth(EntityBehaviorTameable __instance, ItemSlot? __state)
+    {
+        if (__state != null && __instance.entity is EntityAgent animal)
+        {
+            animal.LeftHandItemSlot = __state;
         }
     }
 

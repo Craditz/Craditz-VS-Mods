@@ -1,0 +1,8 @@
+0.6.11 - November 30, 2026
+
+Clothes got a proper fitting pass on the fox, wolf, and spotted hyena.
+
+- Pants, skirts, belts, and tied sashes sit at the hips now. Shirts, coats, capes, and aprons follow the body better, and the hooded cape has separate fabric panels.
+- Scarves and necklaces sit around the neck, pendants hang at the chest, and brooches show over clothes. Hats and hoods still let the ears poke through.
+- Boots and gloves fit the paws. The wolf's toe pieces follow its separate paw joints, and sandals keep their open toes.
+- Backpacks sit on the wolf and hyena's backs, quivers ride higher on the flank, and folded gliders lie lengthwise.
