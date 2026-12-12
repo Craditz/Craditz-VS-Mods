@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-11",
+  "date": "2026-12-12",
   "note": "Released installers and source locations. Preview entries are marked separately.",
   "packages": [
     {
@@ -379,6 +379,22 @@
       "sourcePath": "mods/tamables-fotsa",
       "tag": "release-2026-12-11",
       "channel": "stable"
+    },
+    {
+      "modid": "wildlifestatues",
+      "name": "Wildlife Statues",
+      "version": "0.3.0-pre.1",
+      "file": "WildlifeStatues_v0.3.0-pre.1.zip",
+      "sha256": "569f27d4951b45b58805d67d89654d893d6da3fb7c80cf858550ba5307ba26aa",
+      "bytes": 9523625,
+      "dependencies": {
+        "game": "1.22.2",
+        "statueshaper": "1.5.0"
+      },
+      "source": "Release installer and corresponding project",
+      "sourcePath": "mods/wildlife-statues",
+      "tag": "wildlife-statues-v0.3.0-pre.1",
+      "channel": "preview"
     }
   ],
   "sourceOnly": [

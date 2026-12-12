@@ -1,0 +1,12 @@
+{
+  "type": "content",
+  "modid": "wildlifestatues",
+  "name": "Wildlife Statues",
+  "authors": ["Craditz"],
+  "description": "The Sacred Grove. Animal shrines and ruins, forest spirits, paw trails, wildlife, garden sculptures and flowers. Includes the Stone Garden collection.",
+  "version": "0.3.0-pre.1",
+  "dependencies": {
+    "game": "1.22.2",
+    "statueshaper": "1.5.0"
+  }
+}

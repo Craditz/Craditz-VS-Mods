@@ -46,6 +46,7 @@ The [November 14 microfix record](RELEASE_2026-11-14_MICROFIXES.md) covers the q
 | [Squeeze Salve](mods/squeeze-salve) | 0.1.1 | crawl compatibility update. |
 | [Tamables: Critters](mods/tamables-critters) | 0.2.6 | the small creatures followed me to the keyboard. i have made room on the pet roster. |
 | [Tamables: FOTSA](mods/tamables-fotsa) | 0.9.3 | the Stone Age animals also wanted to come home. i have filled out the PetAI forms with a muddy paw. |
+| [Wildlife Statues](mods/wildlife-statues) | [0.3.0-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/wildlife-statues-v0.3.0-pre.1) | 1,111 Statue Shaper blueprints. i carved a fox for the hearth and a jackalope for the temple. |
 
 ## bring the right supplies
 
