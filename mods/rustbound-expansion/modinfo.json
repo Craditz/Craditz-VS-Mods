@@ -5,8 +5,8 @@
   "authors": [
     "Craditz"
   ],
-  "description": "Adds 71 spells to Rustbound Magic, including Wallop, Cinder Trail, Breadcrumbs, Hemomancy, travel magic and the Holy Hand Grenade.",
-  "version": "0.11.12",
+  "description": "Adds 71 spells to Rustbound Magic, with server settings to disable individual spells or entire schools.",
+  "version": "0.11.16-pre.3",
   "side": "Universal",
   "requiredOnClient": true,
   "requiredOnServer": true,

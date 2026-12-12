@@ -81,6 +81,7 @@ public sealed partial class ExpansionRuntime
 {
     internal bool ChannelStep(EntityPlayer caster, BacklogSpell spell)
     {
+        if (!SpellAvailabilitySystem.Allows(caster.World, spell.Id)) return false;
         if (Channels.TryGetValue(caster.EntityId, out var active)) { active.LastStep = Now; return active.Spell.Id == spell.Id; }
         var center = spell.Definition.Kind == "blizzard" ? spell.Ground(caster) : caster.Pos.XYZ;
         if (center == null || center.DistanceTo(caster.Pos.XYZ) > spell.Range + 2 || !Mana(caster, spell.GetModifiedManaCost(caster, spell.Id), spell)) return false;

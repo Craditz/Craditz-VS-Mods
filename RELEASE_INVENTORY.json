@@ -318,6 +318,22 @@
       "channel": "stable"
     },
     {
+      "modid": "rustboundexpansion",
+      "name": "Rustbound Magic: Craditz's Crooked Codex",
+      "version": "0.11.16-pre.3",
+      "file": "Craditzs_Crooked_Codex_v0.11.16-pre.3.zip",
+      "sha256": "08ed888f82a1614bf30472afe9463e14c0dd05b04878bac691c08880ffbe2ffd",
+      "bytes": 1111239,
+      "dependencies": {
+        "game": "1.22.0",
+        "rustboundmagic": "4.0.7"
+      },
+      "source": "Release installer and corresponding project",
+      "sourcePath": "mods/rustbound-expansion",
+      "tag": "crooked-codex-v0.11.16-pre.3",
+      "channel": "preview"
+    },
+    {
       "modid": "squeezesalve",
       "name": "Squeeze Salve",
       "version": "0.1.1",

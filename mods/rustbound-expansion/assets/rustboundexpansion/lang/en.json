@@ -536,7 +536,7 @@
   "rustboundmagic:msg-world-startspelleffect-rbxbulwark3": "Bulwark III is active.",
   "rustboundmagic:msg-world-stopspelleffect-rbxbulwark3": "Bulwark III has ended.",
   "rustboundmagic:spell-name-rbxholyhandgrenade1": "Holy Hand Grenade",
-  "rustboundmagic:spell-description-rbxholyhandgrenade1": "Conjures one Holy Hand Grenade. Right-click to pull its pin, release, then hold right-click to aim and release to throw. Bounces before settling, then explodes after an unpredictable 0-3 second delay. Movement restarts the wait. Deals 30 base physical damage at the center, falling off over 6 blocks, and can hurt its thrower. Does not damage terrain. Only one grenade per caster may exist, including stored, transferred and thrown grenades. Vanishes when its creator logs out. Requires a bound Conjuration core.",
+  "rustboundmagic:spell-description-rbxholyhandgrenade1": "Conjures one Holy Hand Grenade. Right-click to pull its pin, release, then hold right-click to aim and release to throw. Bounces before settling, then explodes after an unpredictable 0-3 second delay. Movement restarts the wait. Deals 30 base physical damage at the center, falling off over 6 blocks, and can hurt its thrower. Does not damage terrain. All grenades conjured by a caster vanish when they log out. Requires a bound Conjuration core.",
   "rustboundmagic:item-grimoire-rbxholyhandgrenade1": "Holy Hand Grenade",
   "rustboundmagic:item-spellcipher-rbxholyhandgrenade1": "Holy Hand Grenade Spell Cipher",
   "rustboundmagic:item-spellicon-rbxholyhandgrenade1": "Holy Hand Grenade",

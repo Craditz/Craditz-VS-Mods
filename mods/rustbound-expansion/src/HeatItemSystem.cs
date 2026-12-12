@@ -198,11 +198,14 @@ public sealed class HeatItemSystem : ModSystem
 
     private static void ScrollDamage(CollectibleObject item, IWorldAccessor world, Entity player, ItemSlot slot, int amount, bool dispose)
     {
-        if (player is EntityPlayer caster && item is ItemToolSpellScrollRM scroll
-            && scroll.SpellName == HeatItemSpell.SpellId)
+        if (player is EntityPlayer caster && item is ItemToolSpellScrollRM scroll)
         {
-            For(world)?.ArmScroll(caster, slot, () => item.DamageItem(world, player, slot, amount, dispose));
-            return;
+            if (!SpellAvailabilitySystem.Allows(world, scroll.SpellName)) return;
+            if (scroll.SpellName == HeatItemSpell.SpellId)
+            {
+                For(world)?.ArmScroll(caster, slot, () => item.DamageItem(world, player, slot, amount, dispose));
+                return;
+            }
         }
         item.DamageItem(world, player, slot, amount, dispose);
     }

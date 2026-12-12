@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <GameDir Condition="'$(GameDir)' == ''">$(VINTAGE_STORY)</GameDir>
+    <GameDir Condition="'$(GameDir)' == ''">$(VintageStoryPath)</GameDir>
     <RustboundDll Condition="'$(RustboundDll)' == ''">$(MSBuildProjectDirectory)\obj\references\rustboundmagic.dll</RustboundDll>
   </PropertyGroup>
   <ItemGroup>

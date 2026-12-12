@@ -25,6 +25,7 @@ public sealed class NextSpell : ExpansionSpell
     {
         Definition = d; Tier = d.Tier; ManaCost = d.Mana; CastTime = d.Cast;
         Duration = d.Duration; Range = d.Range; Damage = d.Damage; Stats = d.Stats; Element = d.Element;
+        MoveWhileCasting = d.Kind == "buckshot";
         if (d.School == "general") SoundAssetLocationSpellCastingSuccessful = new("rustboundmagic:sounds/effects/castcomplete-" + (d.Damage > 0 ? "evocation" : "buff") + ".ogg");
         BuffType = NextCatalog.Stance(d.Kind) || d.Kind is "prayer" or "wisps" ? EnumBuffType.buff
             : d.Kind == "party" ? EnumBuffType.debuff : EnumBuffType.none;

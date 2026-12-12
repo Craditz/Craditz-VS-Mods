@@ -158,6 +158,7 @@ internal static class ChargeHooks
         sessions[p] = new() { Spell = spell, Started = p.World.ElapsedMilliseconds, Dimension = p.Pos.Dimension, FullTime = Math.Max(.05f, fullTime), Damage = spell.ModifiedDamage(p), Rate = spell.GetModifiedManaCost(p, spell.Id) };
     }
     private static bool Valid(EntityPlayer p, Session s) => p.Alive && !p.ShouldDespawn && NextModifiers.Selected(p)?.Id == s.Spell.Id
+        && SpellAvailabilitySystem.Allows(p.World, s.Spell.Id)
         && p.Pos.Dimension == s.Dimension && !ControlEffects.Frozen(p) && !p.Controls.TriesToMove && !p.Controls.Jump && !p.Controls.FloorSitting
         && !ExpansionRuntime.Active(p, "silence") && !ExpansionRuntime.Active(p, "stasis") && !ExpansionRuntime.Active(p, "globalcooldown");
     internal static bool Advance(EntityPlayer p, float seconds)

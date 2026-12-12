@@ -3,6 +3,7 @@ using HarmonyLib;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
+using Vintagestory.API.Config;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
@@ -47,17 +48,34 @@ public sealed class HolyGrenadeSpell : ExpansionSpell
 
 internal sealed class GrenadeLedger
 {
-    internal sealed record Claim(string Token,string Stage,long EntityId=0);
+    internal sealed record Claim(string Token,string Stage,long EntityId=0,string Owner="");
     internal Dictionary<string,Claim> Claims=new();
-    internal bool Valid(string owner,string token)=>Claims.TryGetValue(owner,out var c) && c.Token==token;
+    internal Claim? Find(string owner,string token)=>
+        Claims.TryGetValue(token,out var claim) && claim.Owner==owner ? claim : null;
+    internal bool Valid(string owner,string token)=>Find(owner,token)!=null;
     internal bool Reserve(string owner,string token)
-    {if(string.IsNullOrEmpty(owner)||string.IsNullOrEmpty(token)||Claims.ContainsKey(owner))return false;Claims[owner]=new(token,"item");return true;}
+        => !string.IsNullOrEmpty(owner) && !string.IsNullOrEmpty(token)
+            && Claims.TryAdd(token,new(token,"item",Owner:owner));
     internal bool Release(string owner,string token)
-    {if(!Valid(owner,token))return false;Claims.Remove(owner);return true;}
+        => Valid(owner,token) && Claims.Remove(token);
     internal bool Set(string owner,string token,string stage,long id=0)
-    {if(!Valid(owner,token))return false;Claims[owner]=new(token,stage,id);return true;}
+    {
+        if(!Valid(owner,token))return false;
+        Claims[token]=new(token,stage,id,owner);
+        return true;
+    }
     internal byte[] Serialize()=>JsonSerializer.SerializeToUtf8Bytes(Claims);
-    internal void Restore(byte[] bytes)=>Claims=JsonSerializer.Deserialize<Dictionary<string,Claim>>(bytes)??new();
+    internal void Restore(byte[] bytes)
+    {
+        var saved=JsonSerializer.Deserialize<Dictionary<string,Claim>>(bytes)??new();
+        Claims.Clear();
+        foreach(var (key,claim) in saved)
+        {
+            // Previous releases keyed the save data by creator rather than token.
+            string owner=string.IsNullOrEmpty(claim.Owner) ? key : claim.Owner;
+            Claims[claim.Token]=claim with { Owner=owner };
+        }
+    }
 }
 
 // The countdown is serialized as seconds remaining, never an old world's clock.
@@ -84,7 +102,7 @@ public sealed class HolyGrenadeSystem : ModSystem
     private readonly Dictionary<EntityItem,List<(string Owner,string Token)>> drops=new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<HolyGrenadeEntity> flights=new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<ItemSlot> cleaning=new(ReferenceEqualityComparer.Instance);
-    private readonly Dictionary<string,long> absentSince=new();
+    private readonly Dictionary<(string Owner,string Token),long> absentSince=new();
     internal IWorldAccessor World=null!;
     private ICoreServerAPI? server;
     private long listener;
@@ -104,7 +122,11 @@ public sealed class HolyGrenadeSystem : ModSystem
         // No creator's previous login session survives a server restart/crash.
         ResetSession();
     }
-    internal void ResetSession(){foreach(var owner in Ledger.Claims.Keys.ToArray())ExpireOwner(owner);}
+    internal void ResetSession()
+    {
+        foreach(var owner in Ledger.Claims.Values.Select(claim=>claim.Owner).Distinct().ToArray())
+            ExpireOwner(owner);
+    }
     internal void Save()=>server?.WorldManager.SaveGame?.StoreData(SaveKey,Ledger.Serialize());
     internal static bool Identity(ItemStack? stack,out string owner,out string token)
     {
@@ -118,7 +140,15 @@ public sealed class HolyGrenadeSystem : ModSystem
         var ids=Identities(slot.Itemstack).Where(id=>Ledger.Valid(id.Owner,id.Token)).ToList();
         if(ids.Count==0)return;
         slots[slot]=ids;
-        foreach(var id in ids){absentSince.Remove(id.Owner);if(Ledger.Claims[id.Owner].Stage=="unloaded")Ledger.Set(id.Owner,id.Token,"item");}
+        MarkPresent(ids);
+    }
+    private void MarkPresent(IEnumerable<(string Owner,string Token)> ids)
+    {
+        foreach(var id in ids)
+        {
+            absentSince.Remove(id);
+            if(Ledger.Find(id.Owner,id.Token)?.Stage=="unloaded")Ledger.Set(id.Owner,id.Token,"item");
+        }
     }
     private (ItemStack? Stack,bool Changed) PruneStack(ItemStack? stack,InventoryBase? inventory,int depth=0)
     {
@@ -162,7 +192,8 @@ public sealed class HolyGrenadeSystem : ModSystem
         var affectedFlights=flights.Where(e=>e.WatchedAttributes.GetString(Owner,"")==owner).ToArray();
         // Invalidating first prevents cleanup callbacks or a fast rejoin from
         // resurrecting a hidden grenade or releasing a newly created replacement.
-        if(Ledger.Claims.TryGetValue(owner,out var claim))Release(owner,claim.Token);
+        foreach(var claim in Ledger.Claims.Values.Where(claim=>claim.Owner==owner).ToArray())
+            Release(owner,claim.Token);
         foreach(var slot in affectedSlots)CleanupSlot(slot);
         foreach(var item in affectedDrops)CleanupDrop(item);
         foreach(var grenade in affectedFlights)grenade.Dissolve();
@@ -176,7 +207,18 @@ public sealed class HolyGrenadeSystem : ModSystem
             foreach(var id in Identities(child,depth+1))yield return id;
     }
     private void PlayerLoaded(IServerPlayer p)
-    {foreach(var inv in p.InventoryManager.Inventories.Values)foreach(var slot in inv)Observe(slot);}
+    {
+        foreach (var inventory in p.InventoryManager.Inventories.Values)
+        {
+            ObserveInventory(inventory);
+        }
+    }
+    private void ObserveInventory(IInventory inventory)
+    {
+        // The virtual Creative catalog has no active tab on the server.
+        if(inventory.ClassName==GlobalConstants.creativeInvClassName)return;
+        foreach(var slot in inventory)Observe(slot);
+    }
     private void Loaded(Entity e)
     {
         if(e is HolyGrenadeEntity grenade){TrackFlight(grenade);return;}
@@ -184,7 +226,7 @@ public sealed class HolyGrenadeSystem : ModSystem
         CleanupDrop(item);if(item.ShouldDespawn || item.Itemstack==null)return;
         var ids=Identities(item.Itemstack).Where(id=>Ledger.Valid(id.Owner,id.Token)).ToList();if(ids.Count==0)return;
         drops[item]=ids;
-        foreach(var id in ids){absentSince.Remove(id.Owner);if(Ledger.Claims[id.Owner].Stage=="unloaded")Ledger.Set(id.Owner,id.Token,"item");}
+        MarkPresent(ids);
     }
     private void Despawned(Entity e,EntityDespawnData data)
     {
@@ -192,13 +234,13 @@ public sealed class HolyGrenadeSystem : ModSystem
         if(e is HolyGrenadeEntity && data.Reason!=EnumDespawnReason.Unload)
         {
             string owner=e.WatchedAttributes.GetString(Owner,"");string token=e.WatchedAttributes.GetString(Token,"");
-            if(Ledger.Claims.GetValueOrDefault(owner) is {Stage:"flight"} claim && claim.EntityId==e.EntityId)Release(owner,token);
+            if(Ledger.Find(owner,token) is {Stage:"flight"} claim && claim.EntityId==e.EntityId)Release(owner,token);
         }
         if(e is not EntityItem item || !drops.Remove(item,out var ids))return;
         // Chunk unload is not destruction. An unloaded item's claim must survive.
         foreach(var id in ids)
-            if(data.Reason==EnumDespawnReason.Unload){Ledger.Set(id.Owner,id.Token,"unloaded");absentSince.Remove(id.Owner);}
-            else absentSince.TryAdd(id.Owner,World.ElapsedMilliseconds);
+            if(data.Reason==EnumDespawnReason.Unload){Ledger.Set(id.Owner,id.Token,"unloaded");absentSince.Remove(id);}
+            else absentSince.TryAdd(id,World.ElapsedMilliseconds);
         Save();
     }
     internal void Sweep()
@@ -208,16 +250,17 @@ public sealed class HolyGrenadeSystem : ModSystem
         foreach(var grenade in flights.ToArray())
             if(grenade.ShouldDespawn)flights.Remove(grenade);
             else if(!Ledger.Valid(grenade.WatchedAttributes.GetString(Owner,""),grenade.WatchedAttributes.GetString(Token,"")))grenade.Dissolve();
-        var observed=slots.Values.SelectMany(s=>s).Select(s=>s.Owner).Concat(drops.Values.SelectMany(s=>s).Select(s=>s.Owner)).Concat(absentSince.Keys).Distinct().ToArray();
-        foreach(var owner in observed)
+        var present=slots.Keys.SelectMany(slot=>Identities(slot.Itemstack))
+            .Concat(drops.Keys.Where(item=>!item.ShouldDespawn).SelectMany(item=>Identities(item.Itemstack))).ToHashSet();
+        var observed=slots.Values.SelectMany(ids=>ids).Concat(drops.Values.SelectMany(ids=>ids))
+            .Concat(absentSince.Keys).Distinct().ToArray();
+        foreach(var id in observed)
         {
-            if(!Ledger.Claims.TryGetValue(owner,out var claim)||claim.Stage!="item")continue;
-            bool present=slots.Any(pair=>pair.Value.Any(id=>id.Owner==owner) && Identities(pair.Key.Itemstack).Any(id=>id.Owner==owner && id.Token==claim.Token))
-                || drops.Any(pair=>pair.Value.Any(id=>id.Owner==owner) && !pair.Key.ShouldDespawn && Identities(pair.Key.Itemstack).Any(id=>id.Owner==owner && id.Token==claim.Token));
-            if(present){absentSince.Remove(owner);continue;}
-            if(!absentSince.TryGetValue(owner,out var since)){absentSince[owner]=World.ElapsedMilliseconds;continue;}
+            if(Ledger.Find(id.Owner,id.Token)?.Stage!="item")continue;
+            if(present.Contains(id)){absentSince.Remove(id);continue;}
+            if(!absentSince.TryGetValue(id,out var since)){absentSince[id]=World.ElapsedMilliseconds;continue;}
             // Transfers and entity pickup finish before this deferred destruction check.
-            if(World.ElapsedMilliseconds-since>=1000){Release(owner,claim.Token);}
+            if(World.ElapsedMilliseconds-since>=1000)Release(id.Owner,id.Token);
         }
         foreach(var slot in slots.Keys.Where(s=>!Identities(s.Itemstack).Any()).ToArray())slots.Remove(slot);
         foreach(var item in drops.Keys.Where(e=>e.ShouldDespawn).ToArray())drops.Remove(item);
@@ -226,20 +269,19 @@ public sealed class HolyGrenadeSystem : ModSystem
     internal void Release(string owner,string token)
     {
         if(!Ledger.Release(owner,token))return;
-        absentSince.Remove(owner);
-        foreach(var ids in slots.Values)ids.RemoveAll(id=>id.Owner==owner);
-        foreach(var ids in drops.Values)ids.RemoveAll(id=>id.Owner==owner);
+        absentSince.Remove((owner,token));
+        foreach(var ids in slots.Values)ids.Remove((owner,token));
+        foreach(var ids in drops.Values)ids.Remove((owner,token));
         Save();
     }
     internal bool Conjure(EntityPlayer p,float power)
     {
-        if(World.Side!=EnumAppSide.Server || !float.IsFinite(power)||power<=0 || Ledger.Claims.ContainsKey(p.PlayerUID))return false;
+        if(World.Side!=EnumAppSide.Server || !float.IsFinite(power)||power<=0)return false;
         var item=World.GetItem(new AssetLocation("rustboundexpansion:holygrenade-sealed"));if(item==null)return false;
         string token=Guid.NewGuid().ToString("N");if(!Ledger.Reserve(p.PlayerUID,token))return false;
         var stack=new ItemStack(item);stack.Attributes.SetString(Owner,p.PlayerUID);stack.Attributes.SetString(Token,token);stack.Attributes.SetFloat(Power,power);
+        // A successful grant notifies the destination slot through InventoryChanging.
         if(!p.Player.InventoryManager.TryGiveItemstack(stack)){Ledger.Release(p.PlayerUID,token);return false;}
-        foreach(var inventory in p.Player.InventoryManager.Inventories.Values)
-            foreach(var slot in inventory)Observe(slot);
         Save();return true;
     }
     internal static void Install(Harmony harmony)
@@ -255,7 +297,7 @@ public sealed class HolyGrenadeSystem : ModSystem
     private static bool CanStart(EntityAgent e,string id,ref EnumHandHandling handling)
     {
         if(id!=HolyGrenadeSpell.SpellId || e is not EntityPlayer p)return true;
-        if(HolyGrenadeSpell.Allows(p) && (p.World.Side!=EnumAppSide.Server || For(p.World)?.Ledger.Claims.ContainsKey(p.PlayerUID)==false))return true;
+        if(HolyGrenadeSpell.Allows(p) && (p.World.Side!=EnumAppSide.Server || For(p.World)!=null))return true;
         handling=EnumHandHandling.NotHandled;if(p.World.Side==EnumAppSide.Server)ExpansionSpell.NotifyFailure(p);return false;
     }
     private static bool StaffStart(EntityAgent byEntity,ref EnumHandHandling handling)
@@ -268,7 +310,7 @@ public sealed class HolyGrenadeSystem : ModSystem
     {if(__instance.Inventory?.Api?.World is {} w && w.Side==EnumAppSide.Server)For(w)?.Observe(__instance,false);}
     private static void InventoryChanging(InventoryBase __instance,ItemSlot slot)=>SlotChanging(slot);
     private static void InventoryLoaded(InventoryBase __instance)
-    {if(__instance.Api?.World is {} w && w.Side==EnumAppSide.Server && For(w) is {} system)foreach(var slot in __instance)system.Observe(slot);}
+    {if(__instance.Api?.World is {} w && w.Side==EnumAppSide.Server)For(w)?.ObserveInventory(__instance);}
     public override void Dispose()
     {
         if(server!=null){Save();server.Event.SaveGameLoaded-=Load;server.Event.GameWorldSave-=Save;server.Event.OnEntityLoaded-=Loaded;
@@ -291,7 +333,7 @@ public sealed class HolyGrenadeItem : Item
         if(e.ShouldDespawn || !Armed(e.Itemstack))return;
         // An armed grenade dropped instead of thrown is still live once released.
         if(system==null || !HolyGrenadeSystem.Identity(e.Itemstack,out var owner,out var token)||!system.Ledger.Valid(owner,token)
-            || system.Ledger.Claims[owner].Stage is not ("item" or "unloaded"))return;
+            || system.Ledger.Find(owner,token)?.Stage is not ("item" or "unloaded"))return;
         var grenade=Create(e.World,e.Itemstack,e.Pos.XYZ,e.Pos.Motion,owner);
         if(grenade==null)return;
         system.Ledger.Set(owner,token,"flight");system.Save();
@@ -363,7 +405,8 @@ public sealed class HolyGrenadeItem : Item
         // is now observed; an existing flight claim still cannot be reclaimed.
         system.Observe(slot);
         if(slot.Empty || !system.Ledger.Valid(owner,token))return RejectThrow(p,"item expired during reconciliation");
-        if(system.Ledger.Claims[owner].Stage!="item")return RejectThrow(p,"claim stage "+system.Ledger.Claims[owner].Stage);
+        var claim=system.Ledger.Find(owner,token);
+        if(claim?.Stage!="item")return RejectThrow(p,"claim stage "+claim?.Stage);
         if(!float.IsFinite(seconds))return RejectThrow(p,"invalid aim time");
         var direction=p.Pos.GetViewVector();float speed=.22f+.36f*Math.Clamp(seconds/1.5f,0,1);
         var from=p.Pos.XYZ.AddCopy(direction.X*.35,p.LocalEyePos.Y-.2,direction.Z*.35);
@@ -402,8 +445,8 @@ public class HolyGrenadeEntity : Entity
         rest.Quiet=Attributes.GetFloat("rbx-quiet");rest.Remaining=Attributes.GetFloat("rbx-wait",-1);
         if(api.Side==EnumAppSide.Server && HolyGrenadeSystem.For(World) is {} system)
         {
-            if(!system.Ledger.Valid(Owner,Token) || system.Ledger.Claims[Owner].Stage!="flight"
-                || system.Ledger.Claims[Owner].EntityId is var id && id!=0 && id!=EntityId)
+            if(system.Ledger.Find(Owner,Token) is not {Stage:"flight"} claim
+                || claim.EntityId!=0 && claim.EntityId!=EntityId)
             {finished=true;Die(EnumDespawnReason.Removed);return;}
             system.Ledger.Set(Owner,Token,"flight",EntityId);system.Save();
             system.TrackFlight(this);
@@ -510,7 +553,7 @@ public class HolyGrenadeEntity : Entity
         if(World?.Side==EnumAppSide.Server && reason!=EnumDespawnReason.Unload && !finished)
         {
             var system=HolyGrenadeSystem.For(World);
-            if(system?.Ledger.Claims.GetValueOrDefault(Owner)?.EntityId==EntityId)system.Release(Owner,Token);
+            if(system?.Ledger.Find(Owner,Token)?.EntityId==EntityId)system.Release(Owner,Token);
         }
         base.Die(reason,source);
     }

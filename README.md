@@ -36,7 +36,7 @@ The [November 14 microfix record](RELEASE_2026-11-14_MICROFIXES.md) covers the q
 | [Animalica Body Tools](mods/animalica-body-tools) | 1.7.1 | thumbs were taking too long. i fitted the tools to the paws instead. |
 | [Animalica Emotes](mods/animalica-emotes) | 0.2.15 | i found the animation buttons. the fox can now lie down on purpose, which is a considerable improvement over debugging. |
 | [Animalica: Toolsmith](mods/animalica-toolsmith) | 1.1.1 | i took a tool head, an animal fitting and somebody else’s binding. the result is a tool a fox can actually wear. |
-| [Craditz's Crooked Codex](mods/rustbound-expansion) | 0.11.12 | optional Trait Restrictions tooltip compatibility; 71 spells, with Rustbound Magic installed separately. |
+| [Craditz's Crooked Codex](mods/rustbound-expansion) | 0.11.16-pre.3 | optional Trait Restrictions tooltip compatibility; 71 spells, with Rustbound Magic installed separately. |
 | [Custom Music Radio](mods/custom-music-radio) | 1.2.4 | the stolen computer had music on it. i built a radio so the den could hear it too. |
 | [Druidry](mods/druidry) | 0.1.1 | one fox was apparently not enough. i borrowed the ritual altar and acquired options. |
 | [Feral Kinship](mods/feral-kinship) | 0.5.11 | the fox has filed a formal complaint about being treated as an ordinary stranger by other foxes. |

@@ -47,8 +47,8 @@ public sealed class ExpansionSystem : ModSystem
 
     public override void StartPre(ICoreAPI api)
     {
-        if (api.ModLoader.GetMod("rustboundmagic")?.Info.Version != "4.0.7")
-            throw new InvalidOperationException("Rustbound Expansion requires Rustbound Magic 4.0.7; its integration patches have not been checked against other versions.");
+        if (api.ModLoader.GetMod("rustboundmagic")?.Info.Version is not ("4.0.7" or "4.0.8" or "4.0.9"))
+            throw new InvalidOperationException("Crooked Codex requires Rustbound Magic 4.0.7, 4.0.8, or 4.0.9.");
         InstallPatches();
     }
 
@@ -75,6 +75,7 @@ public sealed class ExpansionSystem : ModSystem
         BloodMessages.Install(harmony);
         Bulwark.Install(harmony);
         HolyGrenadeSystem.Install(harmony);
+        SpellAvailabilitySystem.Install(harmony);
         harmony.Patch(AccessTools.Method(typeof(Entity), nameof(Entity.Die)), prefix: new HarmonyMethod(typeof(ExpansionSystem), nameof(BeforeDeath)));
         harmony.Patch(AccessTools.Method(typeof(EntityBehaviorHealth), "ApplyOnDamageDelegates"),
             prefix: new HarmonyMethod(typeof(ExpansionSystem), nameof(BeforeMitigation)),
@@ -250,7 +251,10 @@ public sealed class ExpansionSystem : ModSystem
         Bulwark.Clear(entity);
         if(entity is BloodGoober blood && ExpansionRuntime.For(entity.World)?.Transients.Contains(entity)!=true)
         {blood.Settle(false);entity.DespawnReason=new EntityDespawnData{Reason=EnumDespawnReason.Removed};}
-        if (entity is MagicProjectile or TravelGate or SummonedSentry && ExpansionRuntime.For(entity.World)?.Transients.Contains(entity) != true)
+        // A gate can reload from disk after its unloaded instance expired.
+        if (entity is TravelGate gate && ExpansionRuntime.For(entity.World)?.Transients.Contains(entity) != true)
+            gate.Retire();
+        if (entity is MagicProjectile or SummonedSentry && ExpansionRuntime.For(entity.World)?.Transients.Contains(entity) != true)
             entity.DespawnReason = new EntityDespawnData { Reason = EnumDespawnReason.Removed };
         ExpansionRuntime.For(entity.World)?.ClearTarget(entity);
         if (entity is NextProjectile && ExpansionRuntime.For(entity.World)?.Transients.Contains(entity) != true)

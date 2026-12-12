@@ -133,3 +133,4 @@ internal static class SpellTargeting
         return block == null;
     }
 }
+

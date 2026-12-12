@@ -61,7 +61,8 @@ public sealed partial class ExpansionRuntime
 {
     internal bool BloodDrainStep(EntityPlayer p,BloodSpell spell)
     {
-        if(World.Side!=EnumAppSide.Server || BloodChannelHooks.Interrupted(p,p.Pos.XYZ))return false;
+        if(World.Side!=EnumAppSide.Server || !SpellAvailabilitySystem.Allows(World,spell.Id)
+            || BloodChannelHooks.Interrupted(p,p.Pos.XYZ))return false;
         if(BloodDrains.TryGetValue(p,out var current)){current.LastStep=Now;return true;}
         var target=spell.Target(p);
         if(target==null || !BloodEnemy(p,target,spell.Range))return false;
