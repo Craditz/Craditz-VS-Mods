@@ -11,6 +11,7 @@ using System.Text.Json;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.GameContent;
+using ModuleProfile = System.Collections.Generic.SortedDictionary<string,System.Collections.Generic.SortedDictionary<string,string>>;
 
 namespace FeralKinshipCompanions;
 
@@ -24,8 +25,9 @@ internal static class NativeOptimumCompatibility
         public SortedDictionary<string,SortedDictionary<string,string>> Modules { get; set; } = new(StringComparer.Ordinal);
     }
     private static NativeChunkContractSnapshot? expectedNative;
+    private static NativeChunkContractSnapshot? expectedScopedNative;
     private static Supplement? expectedSupplement;
-    private static readonly Dictionary<Assembly,bool> moduleResults=new();
+    private static readonly HashSet<Assembly> qualifiedModuleAssemblies = new();
     private static T Read<T>(string name)
     {
         using Stream stream=typeof(NativeOptimumCompatibility).Assembly.GetManifestResourceStream("FeralKinshipCompanions."+name) ?? throw new InvalidOperationException("Optimum contract resource missing");
@@ -33,24 +35,61 @@ internal static class NativeOptimumCompatibility
     }
     internal static NativeChunkContractSnapshot ExpectedNative => expectedNative ??= Read<NativeChunkContractSnapshot>("NativeOptimum1227.json");
     internal static Supplement ExpectedSupplement => expectedSupplement ??= Read<Supplement>("NativeOptimumSupplement1227.json");
+    private static NativeChunkContractSnapshot ExpectedScopedNative =>
+        expectedScopedNative ??= Read<NativeChunkContractSnapshot>("NativeOptimum045_1227.json");
+    // 0.4.5 and 0.4.8 share a save contract, but their entity and AI helpers
+    // differ. Match a single complete profile across all loaded assemblies.
+    private static List<ModuleProfile> ModuleProfiles(bool scoped) => scoped
+        ? new() { Read<ModuleProfile>("NativeOptimumServerModules1227.json"),
+                  Read<ModuleProfile>("NativeOptimum048ServerModules1227.json") }
+        : new() { ExpectedSupplement.Modules };
 
     internal static bool TryQualify(Assembly native,NativeChunkContractSnapshot actual,out string reason)
     {
-        if(!NativeChunkContractReader.Compare(ExpectedNative,actual,out reason))return false;
+        bool scoped = !NativeChunkContractReader.Compare(ExpectedNative, actual, out reason);
+        if (scoped && !NativeChunkContractReader.Compare(ExpectedScopedNative, actual, out reason)) return false;
         Type save=native.GetType("Vintagestory.Server.ServerSystemLoadAndSaveGame",true)!;
         foreach(string name in new[]{"SaveAllDirtyGeneratingChunks","SaveAllDirtyLoadedChunks","SaveAllDirtyMapChunks","SaveAllDirtyMapRegions"})
         {
             MethodInfo method=save.GetMethods(All).Single(m=>m.Name==name);
-            if(!BatchProjectionMatchesVanilla(method,out reason))return false;
+            // The reviewed loaded-chunk save clears chunksCopy in a finally.
+            // Its full method shape was checked above. Still check the batch prologue.
+            bool reviewedCleanup = scoped && name == "SaveAllDirtyLoadedChunks";
+            if (!TryProjectBatch(method, out string shape, out reason)) return false;
+            if (!reviewedCleanup && !BatchProjectionMatchesVanilla(method, shape, out reason)) return false;
         }
         MethodInfo generation=native.GetType("Vintagestory.Server.ServerSystemUnloadChunks",true)!.GetMethods(All).Single(m=>m.Name=="UnloadGeneratingChunkColumns");
         if(!TryRequestLocal(generation,out _,out reason))return false;
-        if(!Compare(ExpectedSupplement,Capture(native),out reason))return false;
-        reason="";return true;
+        if (!CompareNativeSupplement(ExpectedSupplement, CaptureNativeSupplement(native), out reason)) return false;
+        var profiles = ModuleProfiles(scoped);
+        var qualifiedModules = new List<Assembly>();
+        foreach (string name in ExpectedSupplement.Modules.Keys)
+        {
+            Assembly module = Assembly.Load(name);
+            var members = ReadModule(module, scoped);
+            profiles.RemoveAll(profile => !profile.TryGetValue(name, out var expected)
+                || !ModuleMatches(expected, members, scoped));
+            if (profiles.Count == 0)
+            {
+                reason = "Unsupported Optimum module patch-coverage contract: " + name;
+                return false;
+            }
+            qualifiedModules.Add(module);
+        }
+        lock (qualifiedModuleAssemblies)
+        {
+            qualifiedModuleAssemblies.UnionWith(qualifiedModules);
+        }
+        reason = "";
+        return true;
     }
 
-    internal static bool BatchProjectionMatchesVanilla(MethodInfo method,out string reason)
+    internal static bool BatchProjectionMatchesVanilla(MethodInfo method, out string reason) =>
+        TryProjectBatch(method, out string shape, out reason) && BatchProjectionMatchesVanilla(method, shape, out reason);
+
+    private static bool TryProjectBatch(MethodInfo method, out string shape, out string reason)
     {
+        shape = "";
         var il=NativeChunkContractReader.Instructions(method);var field=method.DeclaringType!.GetField("optimumSaveBatch",All);
         if(field==null||field.IsStatic||field.FieldType.FullName?.StartsWith("System.Collections.Generic.List`1",StringComparison.Ordinal)!=true
             ||field.FieldType.GetGenericArguments()[0].FullName!="Vintagestory.Common.Database.DbChunk") {reason="Unsupported Optimum batch field";return false;}
@@ -66,7 +105,14 @@ internal static class NativeOptimumCompatibility
         if(il.Where((_,n)=>n<start||n>=start+11).Any(i=>i.Operand is int target&&i.Code.FlowControl is FlowControl.Branch or FlowControl.Cond_Branch&&inside.Contains(target)
             ||i.Operand is int[] targets&&targets.Any(inside.Contains))) {reason="Branch enters Optimum batch prologue";return false;}
         var projected=il.Take(start).Append(il[start+4] with {Offset=il[start].Offset}).Concat(il.Skip(start+11)).ToArray();
-        string id=NativeChunkContractReader.MethodId(method),shape=NativeChunkContractReader.Shape(method,projected);
+        shape = NativeChunkContractReader.Shape(method, projected);
+        reason = "";
+        return true;
+    }
+
+    private static bool BatchProjectionMatchesVanilla(MethodInfo method, string shape, out string reason)
+    {
+        string id = NativeChunkContractReader.MethodId(method);
         // Map-regions is outside the old root set, but shares the exact batch and
         // therefore has its own reviewed reference in the supplement.
         string? expected=NativeChunkCompatibility.Expected.Methods.TryGetValue(id,out string? old)?old:
@@ -116,10 +162,12 @@ internal static class NativeOptimumCompatibility
             if(called.DeclaringType!=null&&follow(called.DeclaringType.Assembly))Add(called);
         foreach(var pair in methods) {result["method:"+pair.Key]=NativeChunkContractReader.Shape(pair.Value);AddFields(pair.Value.DeclaringType!,result);}
     }
-    internal static SortedDictionary<string,string> CaptureModule(Assembly assembly)
+    internal static SortedDictionary<string,string> CaptureModule(Assembly assembly) => ReadModule(assembly, false);
+
+    private static SortedDictionary<string,string> ReadModule(Assembly assembly, bool serverOnly)
     {
         var result=new SortedDictionary<string,string>(StringComparer.Ordinal);var roots=new List<MethodBase>();
-        var names=RetainedNativeSuspension.NativePatchEntries;
+        var names=RetainedNativeSuspension.NativePatchEntries.Where(name => !serverOnly || name != "OnRenderFrame").ToHashSet(StringComparer.Ordinal);
         foreach(Type type in RetainedNativeSuspension.GetLoadableTypes(assembly).Where(t=>!t.ContainsGenericParameters))
         {
             bool relevant=typeof(Entity).IsAssignableFrom(type)||typeof(EntityBehavior).IsAssignableFrom(type)||typeof(IAiTask).IsAssignableFrom(type);
@@ -129,6 +177,20 @@ internal static class NativeOptimumCompatibility
         AddMethods(roots,result,a=>a==assembly||a.GetName().Name=="Optimum.Api.Contracts");return result;
     }
     internal static Supplement Capture(Assembly native)
+    {
+        var result = CaptureNativeSupplement(native);
+        foreach (string module in ExpectedSupplement.Modules.Keys) result.Modules[module] = CaptureModule(Assembly.Load(module));
+        return result;
+    }
+
+    internal static SortedDictionary<string,SortedDictionary<string,string>> CaptureServerModules()
+    {
+        var result = new SortedDictionary<string,SortedDictionary<string,string>>(StringComparer.Ordinal);
+        foreach (string module in ExpectedSupplement.Modules.Keys) result[module] = ReadModule(Assembly.Load(module), true);
+        return result;
+    }
+
+    private static Supplement CaptureNativeSupplement(Assembly native)
     {
         var result=new Supplement();Type save=native.GetType("Vintagestory.Server.ServerSystemLoadAndSaveGame",true)!;
         Type thread=native.GetType("Vintagestory.Server.ChunkServerThread",true)!;Type unload=native.GetType("Vintagestory.Server.ServerSystemUnloadChunks",true)!;
@@ -142,24 +204,35 @@ internal static class NativeOptimumCompatibility
         Assembly contracts=lease.Assembly;
         foreach(Type type in contracts.GetTypes().Where(t=>t.FullName!.Contains("OptimumWorldgenFootprint",StringComparison.Ordinal)||t.FullName!.Contains("OptimumDispatchClaim",StringComparison.Ordinal)))
             AddMethods(type.GetMethods(All).Cast<MethodBase>().Concat(type.GetConstructors(All)),result.Native,a=>a==contracts);
-        foreach(string module in new[]{"VintagestoryAPI","VSEssentials","VSSurvivalMod"})result.Modules[module]=CaptureModule(Assembly.Load(module));
         return result;
     }
     internal static bool Compare(Supplement expected,Supplement actual,out string reason)
     {
-        bool Equal(SortedDictionary<string,string> a,SortedDictionary<string,string> b)=>a.Count==b.Count&&a.All(p=>b.TryGetValue(p.Key,out string? value)&&value==p.Value);
-        // The analysis-only map-region projection is not a native member.
-        var native=new SortedDictionary<string,string>(expected.Native.Where(p=>!p.Key.StartsWith("vanilla-projection:",StringComparison.Ordinal)).ToDictionary(p=>p.Key,p=>p.Value),StringComparer.Ordinal);
-        if(!Equal(native,actual.Native)) {reason="Unsupported Optimum native helper/lock/lease contract";return false;}
-        if(expected.Modules.Count!=actual.Modules.Count||expected.Modules.Any(p=>!actual.Modules.TryGetValue(p.Key,out var module)||!Equal(p.Value,module))) {reason="Unsupported Optimum module patch-coverage contract";return false;}
+        if (!CompareNativeSupplement(expected, actual, out reason)) return false;
+        if(expected.Modules.Count!=actual.Modules.Count||expected.Modules.Any(p=>!actual.Modules.TryGetValue(p.Key,out var module)||!ModuleMatches(p.Value,module,false))) {reason="Unsupported Optimum module patch-coverage contract";return false;}
         reason="";return true;
     }
+
+    private static bool CompareNativeSupplement(Supplement expected, Supplement actual, out string reason)
+    {
+        // The analysis-only map-region projection is not a native member.
+        var native = expected.Native.Where(p => !p.Key.StartsWith("vanilla-projection:", StringComparison.Ordinal));
+        bool matches = native.Count() == actual.Native.Count
+            && native.All(p => actual.Native.TryGetValue(p.Key, out string? value) && value == p.Value);
+        reason = matches ? "" : "Unsupported Optimum native helper/lock/lease contract";
+        return matches;
+    }
+
+    private static bool ModuleMatches(SortedDictionary<string,string> expected, SortedDictionary<string,string> actual, bool scoped)
+    {
+        // Additional fields cannot affect the verified IL without changing its
+        // operands. Existing field signatures and all reachable methods still match.
+        return expected.All(p => actual.TryGetValue(p.Key, out string? value) && value == p.Value)
+            && actual.Keys.All(key => expected.ContainsKey(key) || (scoped && key.StartsWith("field:", StringComparison.Ordinal)));
+    }
+
     internal static bool QualifiesModule(Assembly assembly)
     {
-        lock(moduleResults) {
-            if(moduleResults.TryGetValue(assembly,out bool prior))return prior;
-            if(!ExpectedSupplement.Modules.TryGetValue(assembly.GetName().Name??"",out var expected))return false;
-            var actual=CaptureModule(assembly);return moduleResults[assembly]=expected.Count==actual.Count&&expected.All(p=>actual.TryGetValue(p.Key,out string? value)&&value==p.Value);
-        }
+        lock (qualifiedModuleAssemblies) return qualifiedModuleAssemblies.Contains(assembly);
     }
 }

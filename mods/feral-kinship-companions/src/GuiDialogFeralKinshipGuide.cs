@@ -36,8 +36,8 @@ public sealed class GuiDialogFeralKinshipGuide : GuiDialog
         contentBounds.BothSizing = ElementSizing.Fixed;
         ElementBounds dialogBounds = ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle);
         SingleComposer = capi.Gui.CreateCompo("feralkinship-bramble", dialogBounds)
-            .AddShadedDialogBG(contentBounds)
-            .AddDialogTitleBar("Bramble", () => TryClose())
+            .AddCompanionDialogBG(contentBounds)
+            .AddDialogTitleBar(CompanionLang.Get("ui-bramble"), () => TryClose())
             .BeginChildElements(contentBounds)
             .AddInteractiveElement(Surface, "bramble-surface")
             .EndChildElements()
@@ -56,14 +56,14 @@ internal sealed class GuiElementFeralKinshipGuideSurface : GuiElementFeralKinshi
 {
     private enum GuidePage { Offer, Species, Home, Next, Taming, Topics, Topic, About, Hints, Treatment, Dismissal }
 
-    private static readonly (string Id, string Label)[] GuideTopics =
+    private static readonly (string Id, string LabelKey)[] GuideTopics =
     {
-        ("interaction", "Interaction"), ("follow", "Follow"), ("at_ease", "At Ease"),
-        ("rest", "Rest"), ("return_home", "Return Home"), ("combat_style", "Combat and risk"),
-        ("requests", "Requests"), ("hunger", "Hunger"), ("juveniles", "Juveniles"),
-        ("talents", "Talents"), ("camps_dens", "Camps and dens"), ("pack", "Pack status"),
-        ("duties", "Duties"), ("work_carts", "Work Carts"), ("expeditions", "Expeditions"),
-        ("wounded", "Wounded"), ("mortal", "Mortally wounded"), ("bramble_difference", "How Bramble differs")
+        ("interaction", "ui-interaction"), ("follow", "ui-follow"), ("at_ease", "ui-at-ease"),
+        ("rest", "ui-rest"), ("return_home", "ui-return-home"), ("combat_style", "ui-combat-and-risk"),
+        ("requests", "ui-requests"), ("hunger", "ui-hunger"), ("juveniles", "ui-juveniles"),
+        ("talents", "ui-talents-2"), ("camps_dens", "ui-camps-and-dens"), ("pack", "ui-pack-status"),
+        ("duties", "ui-duties"), ("work_carts", "ui-work-carts"), ("expeditions", "ui-expeditions"),
+        ("wounded", "ui-wounded"), ("mortal", "ui-mortally-wounded"), ("bramble_difference", "ui-how-bramble-differs")
     };
 
     protected override double DesignWidth => 820;
@@ -156,8 +156,14 @@ internal sealed class GuiElementFeralKinshipGuideSurface : GuiElementFeralKinshi
     {
         FoxGuiTheme.DrawJournal(ctx, width, height, FoxGuiSurfaceKind.Companion);
         FoxGuiTheme.DrawWindowControls(ctx, api, width);
-        DrawText(ctx, "Bramble", 28, 42, 27, TextWhite);
-        DrawText(ctx, state.Follow ? "Following" : "Staying", 148, 42, 15, TextMuted);
+        string status = CompanionLang.Get(state.Follow ? "ui-following" : "ui-staying");
+        double headerRight = FoxGuiTheme.ThemeButtonX(width) - 12;
+        double statusWidth = Math.Min(150, FeralKinshipCompanionUiSettings.GetTextWidth(status, 15));
+        string title = FeralKinshipCompanionUiSettings.TrimTextToWidth(
+            CompanionLang.Get("ui-bramble"), headerRight - 28 - 16 - statusWidth, 27);
+        double statusX = Math.Max(148, 28 + FeralKinshipCompanionUiSettings.GetTextWidth(title, 27) + 16);
+        DrawText(ctx, title, 28, 42, 27, TextWhite);
+        DrawText(ctx, FeralKinshipCompanionUiSettings.TrimTextToWidth(status, statusWidth + 1, 15), statusX, 42, 15, TextMuted);
         switch (page)
         {
             case GuidePage.Offer: DrawOffer(ctx, width, height); break;
@@ -176,18 +182,18 @@ internal sealed class GuiElementFeralKinshipGuideSurface : GuiElementFeralKinshi
 
     private void DrawOffer(Context ctx, int width, int height)
     {
-        DrawText(ctx, "Something at the firelight", 30, 92, 22, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-something-at-the-firelight"), 30, 92, 22, TextGold);
         DrawWrapped(ctx, system.BrambleLine("bramble.onboarding.first_offer.01"), 30, 140, width - 60, 22, TextWhite, 6);
         DrawWrapped(ctx, system.BrambleLine("bramble.onboarding.first_offer.02"), 30, 285, width - 60, 22, TextGold, 3);
-        DrawButton(ctx, "Accept help", 30, 400, 230, 46, true);
-        DrawButton(ctx, "Not right now", 295, 400, 230, 46, true);
-        DrawButton(ctx, "Ask later", 560, 400, 230, 46, true);
-        DrawWrapped(ctx, "Your answer is saved for this player in this world. Bramble remains available if you decline.", 30, 505, width - 60, 18, TextMuted, 3);
+        DrawButton(ctx, CompanionLang.Get("ui-accept-help"), 30, 400, 230, 46, true);
+        DrawButton(ctx, CompanionLang.Get("ui-not-right-now"), 295, 400, 230, 46, true);
+        DrawButton(ctx, CompanionLang.Get("ui-ask-later"), 560, 400, 230, 46, true);
+        DrawWrapped(ctx, CompanionLang.Get("ui-your-answer-is-saved-for-this-player-in-this-world-bramble"), 30, 505, width - 60, 18, TextMuted, 3);
     }
 
     private void DrawSpecies(Context ctx, int width, int height)
     {
-        DrawText(ctx, "Choose the first animal to learn", 30, 84, 22, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-choose-the-first-animal-to-learn"), 30, 84, 22, TextGold);
         DrawWrapped(ctx, string.IsNullOrWhiteSpace(state.ResponseLine) ? system.BrambleLine("bramble.onboarding.accept.01") : state.ResponseLine,
             30, 122, width - 60, 19, TextWhite, 3);
         for (int i = 0; i < FeralKinshipCompanionSystem.BrambleTutorialSpeciesIds.Length; i++)
@@ -197,7 +203,7 @@ internal sealed class GuiElementFeralKinshipGuideSurface : GuiElementFeralKinshi
             string id = FeralKinshipCompanionSystem.BrambleTutorialSpeciesIds[i];
             DrawButton(ctx, FeralKinshipCompanionSystem.GetBrambleSpeciesDisplayName(id), 30 + col * 260, 210 + row * 66, 230, 42, true);
         }
-        DrawWrapped(ctx, "This changes Bramble's visible form, not his name, ownership, memories, or helper state.", 30, 520, width - 60, 18, TextMuted, 3);
+        DrawWrapped(ctx, CompanionLang.Get("ui-this-changes-bramble-s-visible-form-not-his-name-ownership"), 30, 520, width - 60, 18, TextMuted, 3);
         DrawFooter(ctx, width, height, false);
     }
 
@@ -205,32 +211,32 @@ internal sealed class GuiElementFeralKinshipGuideSurface : GuiElementFeralKinshi
     {
         DrawWrapped(ctx,
             string.IsNullOrWhiteSpace(state.ResponseLine)
-                ? "I am here to help you understand the others. Ask what to do next, or choose a chapter."
+                ? CompanionLang.Get("ui-i-am-here-to-help-you-understand-the-others-ask-what-to-do")
                 : state.ResponseLine,
             30, 92, width - 60, 20, TextWhite, 4);
-        DrawButton(ctx, "What should I do next?", 30, 205, 360, 44, true);
-        DrawButton(ctx, state.FirstTamingChapter ? "First-taming guide" : "Companion guide", 430, 205, 360, 44, true);
-        DrawButton(ctx, "About Bramble", 30, 270, 360, 44, true);
-        DrawButton(ctx, "Hint preferences", 430, 270, 360, 44, true);
-        DrawButton(ctx, "Choose Bramble's form", 30, 335, 360, 44, true);
-        DrawButton(ctx, "Refresh recommendation", 430, 335, 360, 44, true);
-        DrawButton(ctx, "Let Bramble move on", 30, 400, 360, 44, true);
+        DrawButton(ctx, CompanionLang.Get("ui-what-should-i-do-next"), 30, 205, 360, 44, true);
+        DrawButton(ctx, state.FirstTamingChapter ? CompanionLang.Get("ui-first-taming-guide") : CompanionLang.Get("ui-companion-guide"), 430, 205, 360, 44, true);
+        DrawButton(ctx, CompanionLang.Get("ui-about-bramble"), 30, 270, 360, 44, true);
+        DrawButton(ctx, CompanionLang.Get("ui-hint-preferences"), 430, 270, 360, 44, true);
+        DrawButton(ctx, CompanionLang.Get("ui-choose-bramble-s-form"), 30, 335, 360, 44, true);
+        DrawButton(ctx, CompanionLang.Get("ui-refresh-recommendation"), 430, 335, 360, 44, true);
+        DrawButton(ctx, CompanionLang.Get("ui-let-bramble-move-on"), 30, 400, 360, 44, true);
         DrawWrapped(ctx, system.BrambleLine("bramble.guide.bramble_difference.01"), 30, 490, width - 60, 19, TextGold, 3);
-        DrawWrapped(ctx, "Right-click Bramble with an empty hand for help. Sneak and right-click to toggle Follow and Stay.", 30, 580, width - 60, 18, TextMuted, 3);
+        DrawWrapped(ctx, CompanionLang.Get("ui-right-click-bramble-with-an-empty-hand-for-help-sneak-and"), 30, 580, width - 60, 18, TextMuted, 3);
         DrawFooter(ctx, width, height, true);
     }
 
     private void DrawDismissal(Context ctx, int width, int height)
     {
-        DrawText(ctx, "A gentle farewell", 30, 92, 22, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-a-gentle-farewell"), 30, 92, 22, TextGold);
         DrawWrapped(ctx,
             string.IsNullOrWhiteSpace(state.ResponseLine)
-                ? "I think I can manage from here. Bramble will move on and will not return in this world."
+                ? CompanionLang.Get("ui-i-think-i-can-manage-from-here-bramble-will-move-on-and-wi")
                 : state.ResponseLine,
             30, 140, width - 60, 21, TextWhite, 5);
-        DrawWrapped(ctx, "This is permanent. You can keep Bramble here, or let him go.", 30, 290, width - 60, 18, TextMuted, 3);
-        DrawButton(ctx, "Keep Bramble", 30, 390, 360, 46, true);
-        DrawButton(ctx, "Let Bramble move on", 430, 390, 360, 46, true);
+        DrawWrapped(ctx, CompanionLang.Get("ui-this-is-permanent-you-can-keep-bramble-here-or-let-him-go"), 30, 290, width - 60, 18, TextMuted, 3);
+        DrawButton(ctx, CompanionLang.Get("ui-keep-bramble"), 30, 390, 360, 46, true);
+        DrawButton(ctx, CompanionLang.Get("ui-let-bramble-move-on"), 430, 390, 360, 46, true);
         DrawFooter(ctx, width, height, false);
     }
 
@@ -255,7 +261,7 @@ internal sealed class GuiElementFeralKinshipGuideSurface : GuiElementFeralKinshi
             return;
         }
         string species = FeralKinshipCompanionSystem.GetBrambleSpeciesDisplayName(state.SpeciesId);
-        DrawText(ctx, "First taming: " + species, 30, 84, 22, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-first-taming", species), 30, 84, 22, TextGold);
         if (tamingPage == 0)
         {
             string[] ids = { "bramble.taming.common.start.01", "bramble.taming.common.food.01", "bramble.taming.common.patience.01", "bramble.taming.common.after.01" };
@@ -266,7 +272,7 @@ internal sealed class GuiElementFeralKinshipGuideSurface : GuiElementFeralKinshi
                 "same" => "bramble.taming.same_species.01", "different" => "bramble.taming.different_species.01", _ => "bramble.taming.unknown_species.01"
             };
             DrawWrapped(ctx, system.BrambleLine(relationId), 30, 480, width - 60, 18, TextGold, 3);
-            DrawButton(ctx, "Species details", 30, 590, 230, 36, true);
+            DrawButton(ctx, CompanionLang.Get("ui-species-details"), 30, 590, 230, 36, true);
         }
         else
         {
@@ -278,24 +284,24 @@ internal sealed class GuiElementFeralKinshipGuideSurface : GuiElementFeralKinshi
                     || state.PlayerSpeciesRelationship == "different" && entry.Id.EndsWith(".02", StringComparison.Ordinal)).ToList();
             }
             double y = 128;
-            foreach (BrambleDialogueEntry entry in lines) { DrawWrapped(ctx, entry.Line, 30, y, width - 60, 19, TextWhite, 4); y += 100; }
-            DrawText(ctx, "Accepted taming foods (live rules)", 30, 450, 17, TextGold);
-            DrawWrapped(ctx, state.AcceptedFoods.Count == 0 ? "No accepted-food data is currently loaded." : string.Join("  •  ", state.AcceptedFoods), 30, 482, width - 60, 18, TextMuted, 5);
+            foreach (BrambleDialogueEntry entry in lines) { DrawWrapped(ctx, system.BrambleLine(entry.Id, entry.Line), 30, y, width - 60, 19, TextWhite, 4); y += 100; }
+            DrawText(ctx, CompanionLang.Get("ui-accepted-taming-foods-live-rules"), 30, 450, 17, TextGold);
+            DrawWrapped(ctx, state.AcceptedFoods.Count == 0 ? CompanionLang.Get("ui-no-accepted-food-data-is-currently-loaded") : string.Join("  •  ", state.AcceptedFoods), 30, 482, width - 60, 18, TextMuted, 5);
             if (state.NearbyWildTarget) DrawWrapped(ctx, system.BrambleLine("bramble.next.nearby_target.01").Replace("{species}", species), 30, 580, width - 60, 18, TextGold, 2);
-            DrawButton(ctx, "Common approach", 560, 620, 230, 34, true);
+            DrawButton(ctx, CompanionLang.Get("ui-common-approach"), 560, 620, 230, 34, true);
         }
         DrawFooter(ctx, width, height, false);
     }
 
     private void DrawTopics(Context ctx, int width, int height)
     {
-        DrawText(ctx, "Companion guide", 30, 84, 22, TextGold);
-        DrawWrapped(ctx, "The first-taming chapter retires after your first ordinary Companion. These topics describe the universal systems.", 30, 118, width - 60, 18, TextMuted, 3);
+        DrawText(ctx, CompanionLang.Get("ui-companion-guide"), 30, 84, 22, TextGold);
+        DrawWrapped(ctx, CompanionLang.Get("ui-the-first-taming-chapter-retires-after-your-first-ordinary"), 30, 118, width - 60, 18, TextMuted, 3);
         for (int i = 0; i < GuideTopics.Length; i++)
         {
             int col = i % 2;
             int row = i / 2;
-            DrawButton(ctx, GuideTopics[i].Label, 30 + col * 395, 182 + row * 47, 365, 34, true);
+            DrawButton(ctx, CompanionLang.Get(GuideTopics[i].LabelKey), 30 + col * 395, 182 + row * 47, 365, 34, true);
         }
         DrawFooter(ctx, width, height, false);
     }
@@ -303,50 +309,48 @@ internal sealed class GuiElementFeralKinshipGuideSurface : GuiElementFeralKinshi
     private void DrawTopic(Context ctx, int width, int height)
     {
         var topic = GuideTopics.FirstOrDefault(item => item.Id == selectedTopic);
-        DrawText(ctx, string.IsNullOrWhiteSpace(topic.Label) ? "Companion guide" : topic.Label, 30, 90, 23, TextGold);
-        DrawWrapped(ctx, "Right-click an ordinary Companion with an empty hand to open its character card and use its commands. Bramble has this help menu instead; crouch and right-click him to toggle Follow and Stay.", 30, 122, width - 60, 18, TextMuted, 4);
+        DrawText(ctx, string.IsNullOrWhiteSpace(topic.LabelKey) ? CompanionLang.Get("ui-companion-guide") : CompanionLang.Get(topic.LabelKey), 30, 90, 23, TextGold);
+        DrawWrapped(ctx, CompanionLang.Get("ui-right-click-an-ordinary-companion-with-an-empty-hand-to-op"), 30, 122, width - 60, 18, TextMuted, 4);
         DrawWrapped(ctx, system.BrambleLine("bramble.guide." + selectedTopic + ".01"), 30, 180, width - 60, 23, TextWhite, 8);
-        if (selectedTopic == "wounded" || selectedTopic == "mortal") DrawButton(ctx, "Treatment help", 30, 520, 240, 40, true);
+        if (selectedTopic == "wounded" || selectedTopic == "mortal") DrawButton(ctx, CompanionLang.Get("ui-treatment-help"), 30, 520, 240, 40, true);
         DrawFooter(ctx, width, height, false);
     }
 
     private void DrawAbout(Context ctx, int width, int height)
     {
-        DrawText(ctx, "About Bramble", 30, 84, 22, TextGold);
-        DrawText(ctx, "What I am", 30, 126, 16, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-about-bramble"), 30, 84, 22, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-what-i-am"), 30, 126, 16, TextGold);
         DrawWrapped(ctx,
             system.BrambleLine("bramble.self.what_are_you.01") + " " + system.BrambleLine("bramble.self.what_are_you.02"),
             30, 150, width - 60, 18, TextWhite, 2);
 
-        DrawText(ctx, "My job", 30, 212, 16, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-my-job"), 30, 212, 16, TextGold);
         DrawWrapped(ctx,
-            system.BrambleLine("bramble.self.why_no_work.01") + " " + system.BrambleLine("bramble.self.why_no_work.02")
-                + " I explain the Companion systems; I do not perform their duties.",
+            CompanionLang.Get("ui-i-explain-the-companion-systems-i-do-not-perform-their-dut", system.BrambleLine("bramble.self.why_no_work.01"), system.BrambleLine("bramble.self.why_no_work.02")),
             30, 236, width - 60, 18, TextWhite, 3);
 
-        DrawText(ctx, "What I do not do", 30, 316, 16, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-what-i-do-not-do"), 30, 316, 16, TextGold);
         DrawWrapped(ctx, system.BrambleLine("bramble.self.why_no_fight.01"), 30, 340, width - 60, 18, TextWhite, 3);
 
-        DrawText(ctx, "A few boundaries", 30, 410, 16, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-a-few-boundaries"), 30, 410, 16, TextGold);
         DrawWrapped(ctx,
-            system.BrambleLine("bramble.self.why_no_pack.01") + " " + system.BrambleLine("bramble.self.why_no_pack.02")
-                + " Rename Bramble? " + system.BrambleLine("bramble.self.rename.01"),
+            CompanionLang.Get("ui-rename-bramble", system.BrambleLine("bramble.self.why_no_pack.01"), system.BrambleLine("bramble.self.why_no_pack.02"), system.BrambleLine("bramble.self.rename.01")),
             30, 434, width - 60, 18, TextWhite, 3);
 
-        DrawText(ctx, "Follow or stay", 30, 510, 16, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-follow-or-stay"), 30, 510, 16, TextGold);
         DrawWrapped(ctx,
-            "Stay: " + system.BrambleLine("bramble.ambient.stay.01") + " Follow again: " + system.BrambleLine("bramble.ambient.resume.01"),
+            CompanionLang.Get("ui-stay-follow-again", system.BrambleLine("bramble.ambient.stay.01"), system.BrambleLine("bramble.ambient.resume.01")),
             30, 534, width - 60, 18, TextWhite, 2);
         DrawFooter(ctx, width, height, false);
     }
 
     private void DrawHints(Context ctx, int width, int height)
     {
-        DrawText(ctx, "Unsolicited hints", 30, 84, 22, TextGold);
-        DrawWrapped(ctx, "Bramble is quiet by default. Occasional is the recommended choice if you want contextual interruptions.", 30, 125, width - 60, 20, TextWhite, 4);
-        DrawButton(ctx, "Quiet" + (state.HintMode == "quiet" ? "  • selected" : ""), 30, 240, 230, 44, true);
-        DrawButton(ctx, "Occasional  • recommended" + (state.HintMode == "occasional" ? "  • selected" : ""), 295, 240, 230, 44, true);
-        DrawButton(ctx, "Frequent" + (state.HintMode == "frequent" ? "  • selected" : ""), 560, 240, 230, 44, true);
+        DrawText(ctx, CompanionLang.Get("ui-unsolicited-hints"), 30, 84, 22, TextGold);
+        DrawWrapped(ctx, CompanionLang.Get("ui-bramble-is-quiet-by-default-occasional-is-the-recommended"), 30, 125, width - 60, 20, TextWhite, 4);
+        DrawButton(ctx, CompanionLang.Get("ui-quiet", (state.HintMode == "quiet" ? "  • selected" : "")), 30, 240, 230, 44, true);
+        DrawButton(ctx, CompanionLang.Get("ui-occasional-recommended", (state.HintMode == "occasional" ? "  • selected" : "")), 295, 240, 230, 44, true);
+        DrawButton(ctx, CompanionLang.Get("ui-frequent", (state.HintMode == "frequent" ? "  • selected" : "")), 560, 240, 230, 44, true);
         DrawWrapped(ctx, system.BrambleLine("bramble.hints.quiet.01"), 30, 345, width - 60, 18, TextMuted, 3);
         DrawWrapped(ctx, system.BrambleLine("bramble.hints.occasional.01"), 30, 420, width - 60, 18, TextGold, 3);
         DrawWrapped(ctx, system.BrambleLine("bramble.hints.frequent.01"), 30, 495, width - 60, 18, TextMuted, 3);
@@ -355,13 +359,13 @@ internal sealed class GuiElementFeralKinshipGuideSurface : GuiElementFeralKinshi
 
     private void DrawTreatment(Context ctx, int width, int height)
     {
-        DrawText(ctx, "Treatment help", 30, 84, 22, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-treatment-help"), 30, 84, 22, TextGold);
         DrawWrapped(ctx, system.BrambleLine("bramble.guide.mortal.01"), 30, 130, width - 60, 21, TextGold, 3);
         DrawWrapped(ctx, system.BrambleLine("bramble.guide.wounded.01"), 30, 205, width - 60, 20, TextWhite, 3);
-        DrawStep(ctx, "1", "Hold a valid vanilla healing item such as the appropriate poultice.", 30, 300);
-        DrawStep(ctx, "2", "Hold the healing item, then Ctrl + right-click the wounded Companion to begin treatment.", 30, 370);
-        DrawStep(ctx, "3", "Keep the Companion safe until the recovering state finishes.", 30, 440);
-        DrawWrapped(ctx, "Wounded interaction deliberately does not open the ordinary social window, so this action stays treatment-focused.", 30, 545, width - 60, 18, TextMuted, 4);
+        DrawStep(ctx, "1", CompanionLang.Get("ui-hold-a-valid-vanilla-healing-item-such-as-the-appropriate"), 30, 300);
+        DrawStep(ctx, "2", CompanionLang.Get("ui-hold-the-healing-item-then-ctrl-right-click-the-wounded-co"), 30, 370);
+        DrawStep(ctx, "3", CompanionLang.Get("ui-keep-the-companion-safe-until-the-recovering-state-finishe"), 30, 440);
+        DrawWrapped(ctx, CompanionLang.Get("ui-wounded-interaction-deliberately-does-not-open-the-ordinar"), 30, 545, width - 60, 18, TextMuted, 4);
         DrawFooter(ctx, width, height, false);
     }
 
@@ -462,8 +466,8 @@ internal sealed class GuiElementFeralKinshipGuideSurface : GuiElementFeralKinshi
 
     private void DrawFooter(Context ctx, int width, int height, bool home)
     {
-        if (!home) DrawButton(ctx, "Back", 30, height - 48, 120, 30, true);
-        DrawButton(ctx, "Close", width - 150, height - 48, 120, 30, true);
+        if (!home) DrawButton(ctx, CompanionLang.Get("ui-back"), 30, height - 48, 120, 30, true);
+        DrawButton(ctx, CompanionLang.Get("ui-close"), width - 150, height - 48, 120, 30, true);
     }
 
     private static void DrawStep(Context ctx, string number, string text, double x, double y)

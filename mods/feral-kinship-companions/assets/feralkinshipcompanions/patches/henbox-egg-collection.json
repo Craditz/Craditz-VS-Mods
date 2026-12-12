@@ -1,0 +1,8 @@
+[
+  {
+    "op": "addmerge",
+    "file": "game:blocktypes/wood/henbox.json",
+    "path": "/entityBehaviors",
+    "value": [ { "name": "FeralKinshipEggCollection" } ]
+  }
+]

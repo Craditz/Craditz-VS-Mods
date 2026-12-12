@@ -204,8 +204,8 @@ public sealed class GuiDialogFeralKinshipFoxDeveloper : GuiDialog
         ElementBounds dialogBounds = ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle);
         GuiComposer composer = capi.Gui
             .CreateCompo("feralkinship-fox-developer", dialogBounds)
-            .AddShadedDialogBG(contentBounds)
-            .AddDialogTitleBar("Feral Kinship Companion — Developer Ledger", () => TryClose())
+            .AddCompanionDialogBG(contentBounds)
+            .AddDialogTitleBar(CompanionLang.Get("ui-feral-kinship-companion-developer-ledger"), () => TryClose())
             .BeginChildElements(contentBounds);
 
         if (IsSelectionMode)
@@ -220,55 +220,55 @@ public sealed class GuiDialogFeralKinshipFoxDeveloper : GuiDialog
         CairoFont sectionFont = CairoFont.WhiteSmallishText().WithColor(GuiStyle.ActiveButtonTextColor);
         CairoFont dangerFont = CairoFont.WhiteSmallText().WithColor(GuiStyle.ErrorTextColor);
 
-        composer.AddDynamicText("Loading selected Companion...", CairoFont.WhiteMediumText(), ElementBounds.Fixed(0, 12, 430, 28), "number");
-        composer.AddSmallButton("Animal list", OnBackToSocial, ElementBounds.Fixed(476, 8, 164, ButtonHeight), EnumButtonStyle.Normal, "back");
+        composer.AddDynamicText(CompanionLang.Get("ui-loading-selected-companion"), CairoFont.WhiteMediumText(), ElementBounds.Fixed(0, 12, 430, 28), "number");
+        composer.AddSmallButton(CompanionLang.Get("ui-animal-list"), OnBackToSocial, ElementBounds.Fixed(476, 8, 164, ButtonHeight), EnumButtonStyle.Normal, "back");
 
         composer.AddInset(ElementBounds.Fixed(0, 44, 640, 114), 2, 0.72f);
-        composer.AddDynamicText("Personality: Unassigned  •  Mood: Unassigned", CairoFont.WhiteSmallText(), ElementBounds.Fixed(12, 52, 616, 22), "personality");
-        composer.AddDynamicText("Requests 0/0  •  Level 1  •  EXP 0/40  •  Points 0", CairoFont.WhiteSmallText(), ElementBounds.Fixed(12, 76, 616, 22), "counters");
-        composer.AddDynamicText("Active request: None", CairoFont.WhiteSmallText(), ElementBounds.Fixed(12, 100, 616, 28), "active");
-        composer.AddDynamicText("Next: Ready  •  Cancel: Ready  •  Last: None", CairoFont.WhiteSmallText(), ElementBounds.Fixed(12, 130, 616, 22), "cooldowns");
+        composer.AddDynamicText(CompanionLang.Get("ui-personality-unassigned-mood-unassigned"), CairoFont.WhiteSmallText(), ElementBounds.Fixed(12, 52, 616, 22), "personality");
+        composer.AddDynamicText(CompanionLang.Get("ui-requests-0-0-level-1-exp-0-40-points-0"), CairoFont.WhiteSmallText(), ElementBounds.Fixed(12, 76, 616, 22), "counters");
+        composer.AddDynamicText(CompanionLang.Get("ui-active-request-none"), CairoFont.WhiteSmallText(), ElementBounds.Fixed(12, 100, 616, 28), "active");
+        composer.AddDynamicText(CompanionLang.Get("ui-next-ready-cancel-ready-last-none"), CairoFont.WhiteSmallText(), ElementBounds.Fixed(12, 130, 616, 22), "cooldowns");
 
         composer.AddInset(ElementBounds.Fixed(0, 166, 640, 68), 2, 0.64f);
-        composer.AddDynamicText("Waiting for the server...", CairoFont.WhiteSmallText(), ElementBounds.Fixed(12, 175, 616, 52), "message");
+        composer.AddDynamicText(CompanionLang.Get("ui-waiting-for-the-server"), CairoFont.WhiteSmallText(), ElementBounds.Fixed(12, 175, 616, 52), "message");
 
-        composer.AddStaticText("REQUEST TESTING", sectionFont, ElementBounds.Fixed(0, 244, 640, 22));
+        composer.AddStaticText(CompanionLang.Get("ui-request-testing"), sectionFont, ElementBounds.Fixed(0, 244, 640, 22));
         composer.AddInset(ElementBounds.Fixed(0, 264, 640, 88), 2, 0.78f);
         composer.AddDropDown(JobValues, JobNames, 0, OnJobSelected, ElementBounds.Fixed(10, 272, 620, 28), CairoFont.WhiteSmallText(), "job");
-        composer.AddSmallButton("Generate request", OnForceTask, ElementBounds.Fixed(10, 310, 196, ButtonHeight), EnumButtonStyle.Normal, "force-task")
-            .AddSmallButton("Clear active request", OnCancelTask, ElementBounds.Fixed(216, 310, 196, ButtonHeight), EnumButtonStyle.Normal, "cancel-task")
-            .AddSmallButton("Reset cooldowns", OnResetCooldowns, ElementBounds.Fixed(422, 310, 208, ButtonHeight), EnumButtonStyle.Normal, "reset-cooldowns");
+        composer.AddSmallButton(CompanionLang.Get("ui-generate-request"), OnForceTask, ElementBounds.Fixed(10, 310, 196, ButtonHeight), EnumButtonStyle.Normal, "force-task")
+            .AddSmallButton(CompanionLang.Get("ui-clear-active-request"), OnCancelTask, ElementBounds.Fixed(216, 310, 196, ButtonHeight), EnumButtonStyle.Normal, "cancel-task")
+            .AddSmallButton(CompanionLang.Get("ui-reset-cooldowns"), OnResetCooldowns, ElementBounds.Fixed(422, 310, 208, ButtonHeight), EnumButtonStyle.Normal, "reset-cooldowns");
 
-        composer.AddStaticText("MOOD TESTING · FIVE MINUTES", sectionFont, ElementBounds.Fixed(0, 362, 640, 22));
+        composer.AddStaticText(CompanionLang.Get("ui-mood-testing-five-minutes"), sectionFont, ElementBounds.Fixed(0, 362, 640, 22));
         composer.AddInset(ElementBounds.Fixed(0, 382, 640, 70), 2, 0.78f);
         composer.AddDropDown(MoodValues, MoodNames, 0, OnMoodSelected, ElementBounds.Fixed(10, 390, 414, 28), CairoFont.WhiteSmallText(), "mood");
-        composer.AddSmallButton("Apply mood", OnForceMood, ElementBounds.Fixed(434, 388, 196, ButtonHeight), EnumButtonStyle.Normal, "force-mood");
+        composer.AddSmallButton(CompanionLang.Get("ui-apply-mood"), OnForceMood, ElementBounds.Fixed(434, 388, 196, ButtonHeight), EnumButtonStyle.Normal, "force-mood");
 
-        composer.AddStaticText("DIAGNOSTICS", sectionFont, ElementBounds.Fixed(0, 462, 640, 22));
+        composer.AddStaticText(CompanionLang.Get("ui-diagnostics"), sectionFont, ElementBounds.Fixed(0, 462, 640, 22));
         composer.AddInset(ElementBounds.Fixed(0, 482, 640, 108), 2, 0.78f);
-        composer.AddSmallButton("Companion point +1", OnAddFoxPoint, ElementBounds.Fixed(10, 490, 145, ButtonHeight), EnumButtonStyle.Normal, "fox-point-add")
-            .AddSmallButton("Companion point −1", OnRemoveFoxPoint, ElementBounds.Fixed(165, 490, 145, ButtonHeight), EnumButtonStyle.Normal, "fox-point-remove")
-            .AddSmallButton("Pack point +1", OnAddPackPoint, ElementBounds.Fixed(320, 490, 145, ButtonHeight), EnumButtonStyle.Normal, "pack-point-add")
-            .AddSmallButton("Pack point −1", OnRemovePackPoint, ElementBounds.Fixed(475, 490, 155, ButtonHeight), EnumButtonStyle.Normal, "pack-point-remove");
-        composer.AddSmallButton("Add 100 EXP", OnAddExperience, ElementBounds.Fixed(10, 526, 196, ButtonHeight), EnumButtonStyle.Normal, "exp-add")
-            .AddSmallButton("Advance one level", OnAdvanceLevel, ElementBounds.Fixed(216, 526, 196, ButtonHeight), EnumButtonStyle.Normal, "exp-level")
-            .AddSmallButton("Set health to 1", OnSetHealthOne, ElementBounds.Fixed(422, 526, 208, ButtonHeight), EnumButtonStyle.Normal, "health-one");
-        composer.AddSmallButton("Tell a joke", OnTellBadJoke, ElementBounds.Fixed(10, 562, 196, 22), EnumButtonStyle.Small, "bad-fox-joke");
+        composer.AddSmallButton(CompanionLang.Get("ui-companion-point-1-2"), OnAddFoxPoint, ElementBounds.Fixed(10, 490, 145, ButtonHeight), EnumButtonStyle.Normal, "fox-point-add")
+            .AddSmallButton(CompanionLang.Get("ui-companion-point-1"), OnRemoveFoxPoint, ElementBounds.Fixed(165, 490, 145, ButtonHeight), EnumButtonStyle.Normal, "fox-point-remove")
+            .AddSmallButton(CompanionLang.Get("ui-pack-point-1-2"), OnAddPackPoint, ElementBounds.Fixed(320, 490, 145, ButtonHeight), EnumButtonStyle.Normal, "pack-point-add")
+            .AddSmallButton(CompanionLang.Get("ui-pack-point-1"), OnRemovePackPoint, ElementBounds.Fixed(475, 490, 155, ButtonHeight), EnumButtonStyle.Normal, "pack-point-remove");
+        composer.AddSmallButton(CompanionLang.Get("ui-add-100-exp"), OnAddExperience, ElementBounds.Fixed(10, 526, 196, ButtonHeight), EnumButtonStyle.Normal, "exp-add")
+            .AddSmallButton(CompanionLang.Get("ui-advance-one-level"), OnAdvanceLevel, ElementBounds.Fixed(216, 526, 196, ButtonHeight), EnumButtonStyle.Normal, "exp-level")
+            .AddSmallButton(CompanionLang.Get("ui-set-health-to-1"), OnSetHealthOne, ElementBounds.Fixed(422, 526, 208, ButtonHeight), EnumButtonStyle.Normal, "health-one");
+        composer.AddSmallButton(CompanionLang.Get("ui-tell-a-joke"), OnTellBadJoke, ElementBounds.Fixed(10, 562, 196, 22), EnumButtonStyle.Small, "bad-fox-joke");
 
-        composer.AddStaticText("RECOVERY", sectionFont, ElementBounds.Fixed(0, 600, 640, 22));
+        composer.AddStaticText(CompanionLang.Get("ui-recovery"), sectionFont, ElementBounds.Fixed(0, 600, 640, 22));
         composer.AddInset(ElementBounds.Fixed(0, 620, 640, system.CanUseEmergencyAdminClient() ? 88 : 48), 2, 0.78f);
-        composer.AddSmallButton("Rebuild", () => OnSimpleRebuild(false, false), ElementBounds.Fixed(10, 628, 300, ButtonHeight), EnumButtonStyle.Normal, "rebuild-companion")
-            .AddSmallButton("Rebuild all", () => OnSimpleRebuild(true, false), ElementBounds.Fixed(320, 628, 310, ButtonHeight), EnumButtonStyle.Normal, "rebuild-all");
+        composer.AddSmallButton(CompanionLang.Get("ui-rebuild"), () => OnSimpleRebuild(false, false), ElementBounds.Fixed(10, 628, 300, ButtonHeight), EnumButtonStyle.Normal, "rebuild-companion")
+            .AddSmallButton(CompanionLang.Get("ui-rebuild-all"), () => OnSimpleRebuild(true, false), ElementBounds.Fixed(320, 628, 310, ButtonHeight), EnumButtonStyle.Normal, "rebuild-all");
 
         if (system.CanUseEmergencyAdminClient()) {
-            composer.AddSmallButton("Emergency rebuild", () => OnSimpleRebuild(false, true), ElementBounds.Fixed(10, 666, 300, ButtonHeight), EnumButtonStyle.Normal, "emergency-companion")
-                .AddSmallButton("Emergency rebuild all", () => OnSimpleRebuild(true, true), ElementBounds.Fixed(320, 666, 310, ButtonHeight), EnumButtonStyle.Normal, "emergency-all");
+            composer.AddSmallButton(CompanionLang.Get("ui-emergency-rebuild"), () => OnSimpleRebuild(false, true), ElementBounds.Fixed(10, 666, 300, ButtonHeight), EnumButtonStyle.Normal, "emergency-companion")
+                .AddSmallButton(CompanionLang.Get("ui-emergency-rebuild-all"), () => OnSimpleRebuild(true, true), ElementBounds.Fixed(320, 666, 310, ButtonHeight), EnumButtonStyle.Normal, "emergency-all");
         }
 
-        composer.AddStaticText("DANGER ZONE", dangerFont, ElementBounds.Fixed(0, 718, 640, 22));
+        composer.AddStaticText(CompanionLang.Get("ui-danger-zone"), dangerFont, ElementBounds.Fixed(0, 718, 640, 22));
         composer.AddInset(ElementBounds.Fixed(0, 740, 640, 50), 2, 0.58f);
         composer.AddButton(
-            "Permanently delete every Companion record",
+            CompanionLang.Get("ui-permanently-delete-every-companion-record"),
             OnDeleteAllCompanions,
             ElementBounds.Fixed(10, 749, 620, ButtonHeight),
             CairoFont.SmallButtonText().WithColor(GuiStyle.ErrorTextColor),
@@ -283,9 +283,9 @@ public sealed class GuiDialogFeralKinshipFoxDeveloper : GuiDialog
     private void ComposeSelectionDialog(GuiComposer composer)
     {
         CairoFont sectionFont = CairoFont.WhiteSmallishText().WithColor(GuiStyle.ActiveButtonTextColor);
-        composer.AddStaticText("Select an animal", CairoFont.WhiteMediumText(), ElementBounds.Fixed(0, 16, 640, 28));
+        composer.AddStaticText(CompanionLang.Get("ui-select-an-animal"), CairoFont.WhiteMediumText(), ElementBounds.Fixed(0, 16, 640, 28));
         composer.AddStaticText(
-            "Choose from your persistent pack ledger. Distance does not limit selection; the server checks the saved location after you choose.",
+            CompanionLang.Get("ui-choose-from-your-persistent-pack-ledger-distance-does-not"),
             CairoFont.WhiteSmallText(),
             ElementBounds.Fixed(0, 50, 640, 40));
 
@@ -304,8 +304,8 @@ public sealed class GuiDialogFeralKinshipFoxDeveloper : GuiDialog
 
         composer.AddStaticText(
             recoveryState == null
-                ? "PACK LEDGER · LOADING"
-                : $"PACK LEDGER · {allRecords.Count} ACTIVE · PAGE {selectionPage + 1}/{pageCount}",
+                ? CompanionLang.Get("ui-pack-ledger-loading")
+                : CompanionLang.Get("ui-pack-ledger-active-page", allRecords.Count, selectionPage + 1, pageCount),
             sectionFont,
             ElementBounds.Fixed(0, 96, 640, 22));
         composer.AddInset(ElementBounds.Fixed(0, 116, 640, 364), 2, 0.72f);
@@ -315,8 +315,8 @@ public sealed class GuiDialogFeralKinshipFoxDeveloper : GuiDialog
         {
             composer.AddStaticText(
                 recoveryState == null
-                    ? "Reading your Companion ledger records from the server..."
-                    : "No active Companion records were found.",
+                    ? CompanionLang.Get("ui-reading-your-companion-ledger-records-from-the-server")
+                    : CompanionLang.Get("ui-no-active-companion-records-were-found"),
                 CairoFont.WhiteSmallText(),
                 ElementBounds.Fixed(14, y + 12, 612, 42));
         }
@@ -343,32 +343,32 @@ public sealed class GuiDialogFeralKinshipFoxDeveloper : GuiDialog
             }
         }
 
-        composer.AddSmallButton("Previous", OnPreviousSelectionPage, ElementBounds.Fixed(0, 494, 136, ButtonHeight), EnumButtonStyle.Normal, "previous-selection")
-            .AddSmallButton("Next", OnNextSelectionPage, ElementBounds.Fixed(146, 494, 136, ButtonHeight), EnumButtonStyle.Normal, "next-selection")
-            .AddSmallButton("Refresh", OnRefreshSelection, ElementBounds.Fixed(292, 494, 166, ButtonHeight), EnumButtonStyle.Normal, "refresh-selection")
-            .AddSmallButton("Close", TryClose, ElementBounds.Fixed(468, 494, 172, ButtonHeight), EnumButtonStyle.Normal, "close-selection");
+        composer.AddSmallButton(CompanionLang.Get("ui-previous"), OnPreviousSelectionPage, ElementBounds.Fixed(0, 494, 136, ButtonHeight), EnumButtonStyle.Normal, "previous-selection")
+            .AddSmallButton(CompanionLang.Get("ui-next"), OnNextSelectionPage, ElementBounds.Fixed(146, 494, 136, ButtonHeight), EnumButtonStyle.Normal, "next-selection")
+            .AddSmallButton(CompanionLang.Get("breeding-current-refresh"), OnRefreshSelection, ElementBounds.Fixed(292, 494, 166, ButtonHeight), EnumButtonStyle.Normal, "refresh-selection")
+            .AddSmallButton(CompanionLang.Get("ui-close"), TryClose, ElementBounds.Fixed(468, 494, 172, ButtonHeight), EnumButtonStyle.Normal, "close-selection");
 
         composer.AddInset(ElementBounds.Fixed(0, 540, 640, 54), 2, 0.64f);
         composer.AddStaticText(
             !string.IsNullOrWhiteSpace(selectionMessage)
                 ? Trim(selectionMessage, 100)
                 : string.IsNullOrWhiteSpace(recoveryState?.Message)
-                ? "Saved entries open immediately. Live-only tools unlock if the original entity is found."
+                ? CompanionLang.Get("ui-saved-entries-open-immediately-live-only-tools-unlock-if-t")
                 : Trim(recoveryState.Message, 100),
             CairoFont.WhiteSmallText(),
             ElementBounds.Fixed(12, 550, 616, 38));
 
-        composer.AddStaticText("SCAVENGE SITE TESTING", sectionFont, ElementBounds.Fixed(0, 610, 640, 22));
+        composer.AddStaticText(CompanionLang.Get("ui-scavenge-site-testing"), sectionFont, ElementBounds.Fixed(0, 610, 640, 22));
         composer.AddStaticText(
-            "Replaces every remembered site and its search progress. Active Scout or Scavenge parties block rerolls.",
+            CompanionLang.Get("ui-replaces-every-remembered-site-and-its-search-progress-act"),
             CairoFont.WhiteSmallText(), ElementBounds.Fixed(0, 635, 640, 38));
         composer.AddSmallButton(
-                confirmScavengeReroll == false ? "CONFIRM unknown reroll" : "Reroll 3 unknown sites",
+                confirmScavengeReroll == false ? CompanionLang.Get("ui-confirm-unknown-reroll") : CompanionLang.Get("ui-reroll-3-unknown-sites"),
                 () => OnRerollScavengeSites(false),
                 ElementBounds.Fixed(0, 687, 310, ButtonHeight), EnumButtonStyle.Normal,
                 "reroll-sites-unknown")
             .AddSmallButton(
-                confirmScavengeReroll == true ? "CONFIRM surveyed reroll" : "Reroll 3 fully scouted",
+                confirmScavengeReroll == true ? CompanionLang.Get("ui-confirm-surveyed-reroll") : CompanionLang.Get("ui-reroll-3-fully-scouted"),
                 () => OnRerollScavengeSites(true),
                 ElementBounds.Fixed(320, 687, 320, ButtonHeight), EnumButtonStyle.Normal,
                 "reroll-sites-surveyed");

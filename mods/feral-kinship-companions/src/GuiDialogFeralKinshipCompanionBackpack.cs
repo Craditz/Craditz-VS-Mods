@@ -17,6 +17,8 @@ public sealed class GuiDialogFeralKinshipCompanionBackpack : GuiDialog
     private readonly InventoryGeneric equipment;
     private readonly InventoryGeneric contents;
     private readonly bool locked;
+    private readonly bool supportsSupplies;
+    private readonly bool canManageEquipment;
     private bool refreshing;
 
     public GuiDialogFeralKinshipCompanionBackpack(
@@ -26,13 +28,17 @@ public sealed class GuiDialogFeralKinshipCompanionBackpack : GuiDialog
         InventoryGeneric equipment,
         InventoryGeneric contents,
         string title,
-        bool locked) : base(capi)
+        bool locked,
+        bool supportsSupplies,
+        bool canManageEquipment = true) : base(capi)
     {
         this.system = system;
         this.companion = companion;
         this.equipment = equipment;
         this.contents = contents;
         this.locked = locked;
+        this.supportsSupplies = supportsSupplies;
+        this.canManageEquipment = canManageEquipment;
         Compose(title);
     }
 
@@ -59,18 +65,21 @@ public sealed class GuiDialogFeralKinshipCompanionBackpack : GuiDialog
             ? 194 + rows * slotStep + 22
             : 250;
         bool hasCargo = contents.Any(slot => !slot.Empty);
+        bool showJobs = canManageEquipment && !equipment[0].Empty;
         string status = locked
             ? "Delivery in progress. The backpack is locked."
             : equipment[0].Empty
-                ? "Place any backpack here. Its inventory will appear below."
-                : !hasCargo
-                    ? "Backpack is empty. Add cargo before starting a delivery."
+                ? canManageEquipment ? "Place any backpack here. Its inventory will appear below." : "This companion has no backpack equipped."
+                : !hasCargo && canManageEquipment
+                    ? supportsSupplies
+                        ? CompanionLang.Get("ui-supply-empty-backpack")
+                        : "Backpack is empty. Add cargo before starting a delivery."
                     : string.Empty;
         double statusHeight = string.IsNullOrEmpty(status) ? 0 : 58;
         double buttonTop = contentBottom + statusHeight + 12;
-        double dialogHeight = equipment[0].Empty
+        double dialogHeight = !showJobs
             ? contentBottom + statusHeight + 18
-            : buttonTop + 64;
+            : buttonTop + (supportsSupplies ? 166 : 118);
         ElementBounds contentBounds = ElementBounds.Fixed(0, 0, dialogWidth, dialogHeight)
             .WithFixedPadding(0);
         contentBounds.BothSizing = ElementSizing.Fixed;
@@ -79,7 +88,7 @@ public sealed class GuiDialogFeralKinshipCompanionBackpack : GuiDialog
 
         GuiComposer composer = capi.Gui
             .CreateCompo("feralkinship-companion-backpack-" + companion.EntityId, dialog)
-            .AddShadedDialogBG(contentBounds)
+            .AddCompanionDialogBG(contentBounds)
             .AddDialogTitleBar(title, () => TryClose())
             .BeginChildElements(contentBounds);
 
@@ -93,7 +102,7 @@ public sealed class GuiDialogFeralKinshipCompanionBackpack : GuiDialog
             contentBottom,
             buttonTop,
             locked || !hasCargo,
-            StartDelivery);
+            StartDelivery, StartCourier, StartSupplies, locked, supportsSupplies, showJobs);
         composer
             .AddInteractiveElement(surface, "backpack-theme-surface")
             .AddItemSlotGrid(
@@ -123,6 +132,24 @@ public sealed class GuiDialogFeralKinshipCompanionBackpack : GuiDialog
         SingleComposer = composer.Compose();
     }
 
+    private bool StartSupplies()
+    {
+        if (!supportsSupplies || locked || equipment[0].Empty) return false;
+        var picker = new GuiDialogCompanionSupplies(capi, companion.EntityId,
+            (item, amount) => system.RequestCompanionSupplies(companion, item, amount));
+        capi.Gui.RegisterDialog(picker);
+        picker.TryOpen();
+        TryClose();
+        return true;
+    }
+
+    private bool StartCourier()
+    {
+        if(locked || !contents.Any(slot=>!slot.Empty))return false;
+        system.ShowAnimalCourierPicker(companion.EntityId);
+        TryClose();return true;
+    }
+
     private bool StartDelivery(bool returnToPlayer)
     {
         if (locked || !contents.Any(slot => !slot.Empty)) return false;
@@ -140,7 +167,8 @@ public sealed class GuiDialogFeralKinshipCompanionBackpack : GuiDialog
         if (!refreshing)
         {
             system.SendCompanionBackpackAction(companion.EntityId, CompanionBackpackAction.Close);
-            capi.World.Player.InventoryManager.CloseInventoryAndSync(equipment);
+            if (canManageEquipment)
+                capi.World.Player.InventoryManager.CloseInventoryAndSync(equipment);
             capi.World.Player.InventoryManager.CloseInventoryAndSync(contents);
         }
         SingleComposer?.GetSlotGrid("backpack-equipment")?.OnGuiClosed(capi);
@@ -188,6 +216,11 @@ internal sealed class GuiElementFeralKinshipCompanionBackpackSurface
     private readonly double buttonTop;
     private readonly bool deliveryDisabled;
     private readonly System.Func<bool, bool> startDelivery;
+    private readonly System.Func<bool> startCourier;
+    private readonly System.Func<bool> startSupplies;
+    private readonly bool suppliesDisabled;
+    private readonly bool showSupplies;
+    private readonly bool showJobs;
     private int textureId;
 
     protected override double DesignWidth => 620;
@@ -203,7 +236,8 @@ internal sealed class GuiElementFeralKinshipCompanionBackpackSurface
         double contentBottom,
         double buttonTop,
         bool deliveryDisabled,
-        System.Func<bool, bool> startDelivery)
+        System.Func<bool, bool> startDelivery, System.Func<bool> startCourier,
+        System.Func<bool> startSupplies, bool suppliesDisabled, bool showSupplies, bool showJobs)
         : base(capi, bounds)
     {
         designHeight = bounds.fixedHeight;
@@ -214,7 +248,11 @@ internal sealed class GuiElementFeralKinshipCompanionBackpackSurface
         this.contentBottom = contentBottom;
         this.buttonTop = buttonTop;
         this.deliveryDisabled = deliveryDisabled;
-        this.startDelivery = startDelivery;
+        this.startDelivery = startDelivery;this.startCourier = startCourier;
+        this.startSupplies = startSupplies;
+        this.suppliesDisabled = suppliesDisabled;
+        this.showSupplies = showSupplies;
+        this.showJobs = showJobs;
     }
 
     public override void ComposeElements(Context ctxStatic, ImageSurface surfaceStatic)
@@ -244,6 +282,20 @@ internal sealed class GuiElementFeralKinshipCompanionBackpackSurface
             return;
         }
 
+        if (!showJobs) return;
+        if(y>=buttonTop+54 && y<=buttonTop+100 && x>=18 && x<=602)
+        {args.Handled=true;if(!deliveryDisabled)startCourier();return;}
+        if (showSupplies && !backpackEmpty && y >= buttonTop + 108 && y <= buttonTop + 154 && x >= 18 && x <= 602)
+        {
+            args.Handled = true;
+            if (suppliesDisabled) FoxGuiTheme.PlayUnavailable(api);
+            else
+            {
+                FoxGuiTheme.PlayAction(api);
+                startSupplies();
+            }
+            return;
+        }
         if (backpackEmpty || y < buttonTop || y > buttonTop + ButtonHeight) return;
         bool home = x >= HomeButtonX && x <= HomeButtonX + ButtonWidth;
         bool returnToPlayer = x >= ReturnButtonX && x <= ReturnButtonX + ButtonWidth;
@@ -285,23 +337,23 @@ internal sealed class GuiElementFeralKinshipCompanionBackpackSurface
         FoxGuiTheme.DrawSectionRule(ctx, 18, 43, CanvasWidth - 36);
 
         FoxGuiTheme.DrawPanel(ctx, 18, EquipmentPanelY, CanvasWidth - 36, EquipmentPanelHeight, false);
-        DrawText(ctx, "Backpack", 30, 78, 16, FoxGuiTheme.Accent);
+        DrawText(ctx, CompanionLang.Get("ui-backpack"), 30, 78, 16, FoxGuiTheme.Accent);
         DrawText(ctx,
-            backpackEmpty ? "Equip one held bag here." : "Equipped bag",
+            backpackEmpty ? CompanionLang.Get("ui-equip-one-held-bag-here") : CompanionLang.Get("ui-equipped-bag"),
             100, 117, 14, FoxGuiTheme.Muted);
 
         double contentsPanelHeight = Math.Max(70, contentBottom - ContentsPanelY - 8);
         FoxGuiTheme.DrawPanel(ctx, 18, ContentsPanelY, CanvasWidth - 36, contentsPanelHeight, false);
-        DrawText(ctx, "Contents", 30, 188, 16, FoxGuiTheme.Accent);
+        DrawText(ctx, CompanionLang.Get("ui-contents"), 30, 188, 16, FoxGuiTheme.Accent);
         if (contentSlotCount == 0)
         {
-            DrawText(ctx, "The equipped backpack's inventory appears here.",
+            DrawText(ctx, CompanionLang.Get("ui-the-equipped-backpack-s-inventory-appears-here"),
                 30, 224, 14, FoxGuiTheme.Muted);
         }
         else
         {
             DrawText(ctx,
-                $"{contentSlotCount} slot{(contentSlotCount == 1 ? string.Empty : "s")}",
+                CompanionLang.Get("ui-slot", contentSlotCount, (contentSlotCount == 1 ? string.Empty : "s")),
                 276, 188, 13, FoxGuiTheme.Muted);
         }
 
@@ -312,20 +364,26 @@ internal sealed class GuiElementFeralKinshipCompanionBackpackSurface
                 deliveryDisabled ? FoxGuiTheme.Warning : FoxGuiTheme.Text);
         }
 
-        if (!backpackEmpty)
+        if (showJobs)
         {
-            DrawButton(ctx, "Go home and unload", HomeButtonX, buttonTop, ButtonWidth, ButtonHeight);
-            DrawButton(ctx, "Go home, unload and come back", ReturnButtonX, buttonTop, ButtonWidth, ButtonHeight);
+            DrawButton(ctx, CompanionLang.Get("ui-go-home-and-unload"), HomeButtonX, buttonTop, ButtonWidth, ButtonHeight);
+            DrawButton(ctx, CompanionLang.Get("ui-go-home-unload-and-come-back"), ReturnButtonX, buttonTop, ButtonWidth, ButtonHeight);
+            DrawButton(ctx, "Send to an online player…", 18, buttonTop+54, 584, ButtonHeight);
+            if (showSupplies)
+                DrawButton(ctx, CompanionLang.Get("ui-bring-me-things"), 18, buttonTop + 108, 584,
+                    ButtonHeight, enabled: !suppliesDisabled);
         }
 
         generateTexture(image, ref textureId);
     }
 
-    private void DrawButton(Context ctx, string label, double x, double y, double width, double height)
+    private void DrawButton(Context ctx, string label, double x, double y, double width, double height,
+        bool? enabled = null)
     {
-        FoxGuiTheme.DrawButtonSurface(ctx, x, y, width, height, !deliveryDisabled);
+        bool available = enabled ?? !deliveryDisabled;
+        FoxGuiTheme.DrawButtonSurface(ctx, x, y, width, height, available);
         DrawText(ctx, label, x + 14, y + height / 2 + 6, 15,
-            deliveryDisabled ? FoxGuiTheme.Muted : FoxGuiTheme.Text);
+            available ? FoxGuiTheme.Text : FoxGuiTheme.Muted);
     }
 
     private static void DrawText(

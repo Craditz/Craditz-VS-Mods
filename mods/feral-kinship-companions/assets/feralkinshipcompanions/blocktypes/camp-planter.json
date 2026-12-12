@@ -1,0 +1,69 @@
+{
+  "class": "FeralKinshipCampDecor",
+  "drops": [],
+  "attributes": {
+    "handbook": {
+      "exclude": true
+    }
+  },
+  "code": "clayplanter",
+  "variantgroups": [
+    {
+      "code": "color",
+      "states": [
+        "red"
+      ]
+    },
+    {
+      "code": "state",
+      "states": [
+        "fired"
+      ]
+    }
+  ],
+  "shape": {
+    "base": "game:block/clay/planter/empty"
+  },
+  "textures": {
+    "sides": {
+      "base": "game:block/clay/hardened/{color}",
+      "overlays": [
+        "game:block/clay/overlay/planter"
+      ]
+    },
+    "ceramic": {
+      "base": "game:block/clay/hardened/{color}"
+    },
+    "soil": {
+      "base": "game:block/clay/planter/soil"
+    }
+  },
+  "blockmaterial": "Ceramic",
+  "resistance": 1.5,
+  "lightAbsorption": 1,
+  "sidesolid": {
+    "all": false
+  },
+  "sideopaque": {
+    "all": false
+  },
+  "emitsideao": {
+    "all": false
+  },
+  "collisionbox": {
+    "x1": 0.125,
+    "y1": 0,
+    "z1": 0.125,
+    "x2": 0.875,
+    "y2": 0.5625,
+    "z2": 0.875
+  },
+  "selectionbox": {
+    "x1": 0.125,
+    "y1": 0,
+    "z1": 0.125,
+    "x2": 0.875,
+    "y2": 0.5625,
+    "z2": 0.875
+  }
+}

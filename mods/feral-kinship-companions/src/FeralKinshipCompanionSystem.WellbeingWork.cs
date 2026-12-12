@@ -14,7 +14,9 @@ public sealed partial class FeralKinshipCompanionSystem
     private void ObserveWellbeingWork(Entity entity, FoxPackRecordV2 record, double seconds)
     {
         var tasks = entity.GetBehavior<EntityBehaviorTaskAI>()?.TaskManager.ActiveTasksBySlot;
-        bool working = tasks?.Any(task => task is AiTaskFeralKinshipFertilizer or AiTaskFeralKinshipTroughRefill or AiTaskFeralKinshipMowGrass or AiTaskFeralKinshipLogging or AiTaskFeralKinshipQuarry
+        bool working = tasks?.Any(task => task is AiTaskFeralKinshipFertilizer or AiTaskFeralKinshipTroughRefill or AiTaskFeralKinshipKnapping or AiTaskFeralKinshipClayForming
+            or AiTaskFeralKinshipResin or AiTaskFeralKinshipPitKilnPrep or AiTaskFeralKinshipEggCollection
+            or AiTaskFeralKinshipMowGrass or AiTaskFeralKinshipLogging or AiTaskFeralKinshipQuarry
             or AiTaskFeralKinshipFetchDroppedItem or AiTaskFeralKinshipBackpackDelivery or AiTaskFeralKinshipClearSnow) == true;
         bool resting = tasks?.Any(task => task is AiTaskFeralKinshipRestAtDen or AiTaskFeralKinshipCommandRest) == true;
         var calendar = entity.World.Calendar;

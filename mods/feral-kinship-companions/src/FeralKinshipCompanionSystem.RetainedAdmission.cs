@@ -113,8 +113,17 @@ public partial class FeralKinshipCompanionSystem
         refusal=string.Empty;if(!RetainedNativeSuspension.Enabled)return true;
         var bodies=new List<Entity>();
         foreach(string id in ids) {
-            if(packRepository?.TryGetRecord(id,out FoxPackRecordV2? r)!=true || r==null || r.OwnerUid!=ownerUid
-                || serverApi?.World.GetEntityById(r.EntityId) is not Entity e || !IsTamedFox(e) || !IsOwner(e,ownerUid)
+            if (packRepository == null || !packRepository.TryGetRecord(id, out FoxPackRecordV2? r) || r == null)
+            {
+                refusal = "A selected companion's original identity is unavailable";
+                return false;
+            }
+            if (r.OwnerUid != ownerUid)
+            {
+                refusal = "Only your own companions can join an expedition you launch.";
+                return false;
+            }
+            if(serverApi?.World.GetEntityById(r.EntityId) is not Entity e || !IsTamedFox(e) || !IsOwner(e,ownerUid)
                 || GetDomesticationStatus(e)?.GetString(FoxIdKey)!=id) {refusal="A selected companion's original identity is unavailable";return false;}
             if(r.BackpackDeliveryActive || backpackPreflights.ContainsKey(e.EntityId)
                 || backpackStorageAreaLoads.Contains(id) || backpackMissingEntityRecoveryChecks.Contains(id)) {

@@ -25,11 +25,11 @@ public sealed partial class FeralKinshipCompanionSystem
         if (packRepository == null) return;
         if (!packRepository.TryAbandonScavengeSite(owner.PlayerUID, siteId))
         {
-            SendPackState(owner, "Site could not be abandoned while a party is there, or it no longer exists.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-site-could-not-be-abandoned-while-a-party-is-there-or-it-n"));
             return;
         }
         packRepository.Save();
-        SendPackState(owner, "The pack has abandoned that lead.");
+        SendPackState(owner, CompanionLang.For(owner, "notice-the-pack-has-abandoned-that-lead"));
     }
 
     private List<FoxScavengeSitePacket> BuildScavengeSitePackets(string ownerUid)

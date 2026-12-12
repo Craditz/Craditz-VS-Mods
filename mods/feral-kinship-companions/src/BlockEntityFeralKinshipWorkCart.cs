@@ -17,14 +17,21 @@ public sealed class BlockEntityFeralKinshipWorkCart : BlockEntityContainer
     internal WorkCartAxeInventory Tools = new();
     internal WorkCartQuarryState Quarry = new();
     internal WorkCartMiningState Mining = new();
+    internal WorkCartDigState Dig = new();
+    internal WorkCartRuinsState Ruins = new();
+    internal WorkCartFieldState Field = new();
+    internal WorkCartCampState Camp = new();
+    internal bool FieldMode;
     internal bool MiningMode;
     internal string RescueNotice = "";
     internal long RescueEpoch;
+    internal long? LastWorkCrewClosingDay;
     internal long NextMiningSurvey, NextMiningDiscovery;
     internal readonly System.Collections.Generic.HashSet<QuarryPoint> MiningReach = new();
     internal System.Collections.Generic.List<CartFinding> Findings = new();
     internal readonly System.Collections.Generic.List<WorkCartQuarryJob> QuarryJobs = new();
     internal WorkCartQuarryJob? QuarryJob => QuarryJobs.Count == 0 ? null : QuarryJobs[0];
+    internal readonly System.Collections.Generic.Dictionary<long, QuarryMiningShift> QuarryShifts = new();
     internal long QuarrySupplyWorker;
     internal long QuarrySupplyLease;
     internal long NextQuarryPlanAt;
@@ -32,6 +39,7 @@ public sealed class BlockEntityFeralKinshipWorkCart : BlockEntityContainer
     internal int QuarryRemnantColumn;
     internal long NextQuarryDepositRecheck;
     internal long NextQuarryDebrisScan;
+    internal QuarrySweep QuarrySweep = new();
     internal readonly System.Collections.Generic.List<long> QuarryDebris = new();
     internal readonly System.Collections.Generic.Dictionary<QuarryPoint, long> QuarryFailedTargets = new();
     internal readonly System.Collections.Generic.Dictionary<long, long> QuarryFailedDebris = new();
@@ -47,6 +55,7 @@ public sealed class BlockEntityFeralKinshipWorkCart : BlockEntityContainer
         ConfigureForBlock(api.World.BlockAccessor.GetBlock(Pos));
         if (!IsCartBlock(api.World.BlockAccessor.GetBlock(Pos))) ConfigureForBlock(Block);
         base.Initialize(api);
+        Tools.CampState = Camp;
         Tools.SlotModified += OnToolChanged;
         Tools.ReservationChanged = () => MarkDirty(true);
         Tools.AccessCheck = player => api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>()
@@ -76,10 +85,17 @@ public sealed class BlockEntityFeralKinshipWorkCart : BlockEntityContainer
     public override void ToTreeAttributes(ITreeAttribute tree)
     {
         base.ToTreeAttributes(tree);
+        if (Camp.Radius > 0) tree.SetString("workCamp", Camp.Save());
         tree.SetString("cartFindings", JsonSerializer.Serialize(Findings));
+        tree.SetString("ruinsWork", Ruins.Save());
+        if (FieldMode) tree.SetString("fieldWork", Field.Save());
+        tree.SetBool("ruinsMode", Tools.RuinsMode);
+        Dig.Save(tree);
+        tree.SetBool("diggingTools", Tools.DiggingMode);
         tree.SetBool("miningTools", MiningMode);
         tree.SetString("cartRescueNotice", RescueNotice);
         tree.SetLong("cartRescueEpoch", RescueEpoch);
+        if (LastWorkCrewClosingDay is long closingDay) tree.SetLong("crewClosingDay", closingDay);
         if (MiningMode) tree.SetString("miningPlan", Mining.Save());
         tree.SetBool("quarryTools", Tools.QuarryMode);
         if (Tools.QuarryMode) tree.SetString("quarryPlan", Quarry.Save());
@@ -99,15 +115,24 @@ public sealed class BlockEntityFeralKinshipWorkCart : BlockEntityContainer
 
     public override void FromTreeAttributes(ITreeAttribute tree, IWorldAccessor worldForResolving)
     {
+        Camp = WorkCartCampState.Load(tree.GetString("workCamp", ""));
+        Tools.CampState = Camp;
         try { Findings = JsonSerializer.Deserialize<System.Collections.Generic.List<CartFinding>>(tree.GetString("cartFindings", "[]")) ?? new(); }
         catch (JsonException) { Findings = new(); }
         Findings = Findings.Where(f => f != null && f.Positions != null).Take(40).ToList();
         foreach (var finding in Findings) finding.Positions = finding.Positions.Take(128).ToList();
+        Ruins = WorkCartRuinsState.Load(tree.GetString("ruinsWork", ""));
+        FieldMode = tree.HasAttribute("fieldWork") || Block?.Code?.Path.StartsWith("workcart-field-", StringComparison.Ordinal) == true;
+        if (FieldMode) Field = WorkCartFieldState.Load(tree.GetString("fieldWork", ""));
+        Tools.RuinsMode = tree.GetBool("ruinsMode") || Block?.Code?.Path.StartsWith("workcart-ruins-", StringComparison.Ordinal) == true;
+        Dig.Load(tree);
+        Tools.DiggingMode = tree.GetBool("diggingTools") || Block?.Code?.Path.StartsWith("workcart-digging-", StringComparison.Ordinal) == true;
         MiningMode = tree.GetBool("miningTools") || Block?.Code?.Path.StartsWith("workcart-mining-", StringComparison.Ordinal) == true;
         if (MiningMode) Mining = WorkCartMiningState.Load(tree.GetString("miningPlan", ""));
         RescueNotice = tree.GetString("cartRescueNotice", "");
         RescueEpoch = tree.GetLong("cartRescueEpoch");
-        ConfigureTools(MiningMode || tree.GetBool("quarryTools")
+        LastWorkCrewClosingDay = tree.TryGetLong("crewClosingDay");
+        ConfigureTools(Tools.RuinsMode || MiningMode || tree.GetBool("quarryTools")
             || Block?.Code?.Path.StartsWith("workcart-quarrying-", StringComparison.Ordinal) == true);
         if (Tools.QuarryMode)
         {
@@ -136,7 +161,7 @@ public sealed class BlockEntityFeralKinshipWorkCart : BlockEntityContainer
             return;
         }
         FeralKinshipCompanionSystem system = Api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>();
-        if (packetid < 0 || packetid >= 1000 || !Tools.HasOpened(player)
+        if (Tools.DiggingMode || FieldMode || packetid < 0 || packetid >= 1000 || !Tools.HasOpened(player)
             || !system.CanPlayerUseWorkCartTools(player, Pos)) return;
         // Native handlers consult the slot restrictions for every transfer.
         Tools.InvNetworkUtil.HandleClientPacket(player, packetid, data);
@@ -173,6 +198,18 @@ public sealed class BlockEntityFeralKinshipWorkCart : BlockEntityContainer
         ClearQuarryRuntime();
         Api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>()?.ClearWorkCartLoggingQueue(Pos);
         Tools.DropAll(Pos.ToVec3d().Add(0.5, 0.5, 0.5));
+        if (FieldMode)
+        {
+            foreach ((string code, int count) in Field.Fill)
+            {
+                var soil = Api.World.GetBlock(new AssetLocation(code));
+                if (soil == null) continue;
+                int stackSize = Math.Max(1, soil.MaxStackSize);
+                for (int left = count; left > 0; left -= stackSize)
+                    Api.World.SpawnItemEntity(new ItemStack(soil, Math.Min(left, stackSize)), Pos.ToVec3d().Add(.5, .8, .5));
+            }
+            Field.Fill.Clear();
+        }
     }
 
     private static bool IsCartBlock(Block? block) => block?.Code?.Domain == "feralkinshipcompanions"
@@ -181,19 +218,26 @@ public sealed class BlockEntityFeralKinshipWorkCart : BlockEntityContainer
     internal void ConfigureForBlock(Block? block)
     {
         if (!IsCartBlock(block)) return;
-        MiningMode = block!.Code.Path.StartsWith("workcart-mining-", StringComparison.Ordinal);
-        ConfigureTools(MiningMode || block.Code.Path.StartsWith("workcart-quarrying-", StringComparison.Ordinal));
+        Tools.RuinsMode = block!.Code.Path.StartsWith("workcart-ruins-", StringComparison.Ordinal);
+        FieldMode = block.Code.Path.StartsWith("workcart-field-", StringComparison.Ordinal);
+        Tools.DiggingMode = block.Code.Path.StartsWith("workcart-digging-", StringComparison.Ordinal);
+        MiningMode = block.Code.Path.StartsWith("workcart-mining-", StringComparison.Ordinal);
+        ConfigureTools(Tools.RuinsMode || MiningMode || block.Code.Path.StartsWith("workcart-quarrying-", StringComparison.Ordinal));
     }
 
     // The server's dialog packet may precede its block exchange packet.
     internal void ConfigureForKind(string kind)
     {
+        Tools.RuinsMode = kind == "ruins";
+        FieldMode = kind == "field";
+        Tools.DiggingMode = kind == "digging";
         MiningMode = kind == "mining";
-        ConfigureTools(MiningMode || kind == "quarrying");
+        ConfigureTools(Tools.RuinsMode || MiningMode || kind == "quarrying");
     }
 
     private void ConfigureTools(bool quarry)
     {
+        Tools.RuinsState = Tools.RuinsMode ? Ruins : null;
         Tools.Configure(quarry);
         Tools.QuarryState = quarry ? Quarry : null;
         Tools.MiningState = MiningMode ? Mining : null;
@@ -206,6 +250,8 @@ public sealed class BlockEntityFeralKinshipWorkCart : BlockEntityContainer
             job.Done = true; Tools.Release(job);
         }
         QuarryJobs.Clear();
+        QuarryShifts.Clear();
+        QuarrySweep = new();
         QuarrySupplyWorker = 0; QuarrySupplyLease = 0;
         MiningReach.Clear(); NextMiningSurvey = NextMiningDiscovery = 0;
         QuarryFailedDebris.Clear(); QuarryDebris.Clear(); NextQuarryDebrisScan = 0;

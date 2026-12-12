@@ -69,8 +69,8 @@ public sealed class GuiDialogFeralKinshipCompanionRecovery : GuiDialog
             .WithAlignment(EnumDialogArea.CenterMiddle);
         GuiComposer composer = capi.Gui
             .CreateCompo("feralkinship-companion-recovery", dialogBounds)
-            .AddShadedDialogBG(contentBounds)
-            .AddDialogTitleBar("Feral Kinship Companion — Recovery Ledger", () => TryClose())
+            .AddCompanionDialogBG(contentBounds)
+            .AddDialogTitleBar(CompanionLang.Get("ui-feral-kinship-companion-recovery-ledger"), () => TryClose())
             .BeginChildElements(contentBounds);
 
         composer.AddStaticText(
@@ -78,7 +78,7 @@ public sealed class GuiDialogFeralKinshipCompanionRecovery : GuiDialog
             CairoFont.WhiteSmallText(),
             ElementBounds.Fixed(0, 12, 720, 22));
         composer.AddDynamicText(
-            "Reading the pack ledger...",
+            CompanionLang.Get("ui-reading-the-pack-ledger"),
             CairoFont.WhiteMediumText(),
             ElementBounds.Fixed(0, 40, 720, 28),
             "summary");
@@ -98,47 +98,47 @@ public sealed class GuiDialogFeralKinshipCompanionRecovery : GuiDialog
                 $"row-{index}");
             int slot = index;
             composer.AddButton(
-                "Rebuild",
+                CompanionLang.Get("ui-rebuild"),
                 () => SimpleRebuildAt(slot, false),
                 ElementBounds.Fixed(500, y + 2, 140, ButtonHeight),
                 EnumButtonStyle.Normal,
                 $"recover-{index}");
             if (system.CanUseEmergencyAdminClient()) {
-                composer.AddButton("Emergency rebuild", () => SimpleRebuildAt(slot, true), ElementBounds.Fixed(650, y + 2, 270, ButtonHeight), EnumButtonStyle.Normal, $"emergency-{index}");
+                composer.AddButton(CompanionLang.Get("ui-emergency-rebuild"), () => SimpleRebuildAt(slot, true), ElementBounds.Fixed(650, y + 2, 270, ButtonHeight), EnumButtonStyle.Normal, $"emergency-{index}");
             }
         }
 
         composer.AddButton(
-            "Previous",
+            CompanionLang.Get("ui-previous"),
             OnPreviousPage,
             ElementBounds.Fixed(0, 510, 120, ButtonHeight),
             EnumButtonStyle.Normal,
             "previous");
         composer.AddButton(
-            "Next",
+            CompanionLang.Get("ui-next"),
             OnNextPage,
             ElementBounds.Fixed(130, 510, 120, ButtonHeight),
             EnumButtonStyle.Normal,
             "next");
         composer.AddButton(
-            "Refresh",
+            CompanionLang.Get("breeding-current-refresh"),
             OnRefresh,
             ElementBounds.Fixed(270, 510, 120, ButtonHeight),
             EnumButtonStyle.Normal,
             "refresh");
         composer.AddButton(
-            "Rebuild all",
+            CompanionLang.Get("ui-rebuild-all"),
             () => SimpleRebuildAll(false),
             ElementBounds.Fixed(400, 510, 160, ButtonHeight),
             EnumButtonStyle.Normal,
             "recover-all");
         composer.AddButton(
-            "Close",
+            CompanionLang.Get("ui-close"),
             () => TryClose(),
             ElementBounds.Fixed(570, 510, 150, ButtonHeight),
             EnumButtonStyle.Normal,
             "close");
-        if (system.CanUseEmergencyAdminClient()) composer.AddButton("Emergency rebuild all", () => SimpleRebuildAll(true), ElementBounds.Fixed(740, 510, 220, ButtonHeight), EnumButtonStyle.Normal, "emergency-all");
+        if (system.CanUseEmergencyAdminClient()) composer.AddButton(CompanionLang.Get("ui-emergency-rebuild-all"), () => SimpleRebuildAll(true), ElementBounds.Fixed(740, 510, 220, ButtonHeight), EnumButtonStyle.Normal, "emergency-all");
         composer.EndChildElements();
 
         SingleComposer = composer.Compose();

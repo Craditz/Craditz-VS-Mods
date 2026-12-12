@@ -3,6 +3,7 @@
 using System;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
+using Vintagestory.API.Config;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Vintagestory.GameContent;
@@ -21,6 +22,9 @@ public sealed class AiTaskFeralKinshipPetMeleeAttack : AiTaskMeleeAttack
     private readonly int baseDamageAtMs;
     private readonly int baseMinCooldownMs;
     private readonly int baseMaxCooldownMs;
+    private const float MinimumTurnRadiansPerSecond = 8f;
+    private const int MaximumTurnMs = 800;
+    private long? windupStartedAtMs;
     private FeralKinshipCompanionSystem? system;
 
     public AiTaskFeralKinshipPetMeleeAttack(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
@@ -31,6 +35,8 @@ public sealed class AiTaskFeralKinshipPetMeleeAttack : AiTaskMeleeAttack
         baseDamageAtMs = damagePlayerAtMs;
         baseMinCooldownMs = MinCooldownMs;
         baseMaxCooldownMs = MaxCooldownMs;
+        // The attack owns facing and starts the inherited animation on alignment.
+        turnToTarget = false;
     }
 
     public override bool ShouldExecute()
@@ -47,7 +53,7 @@ public sealed class AiTaskFeralKinshipPetMeleeAttack : AiTaskMeleeAttack
         system ??= entity.Api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>();
         if (!system.TryResolveCompanionCombatTarget(entity, out Entity? resolved)
             || resolved == null
-            || !IsWithinMeleeAcquisitionRange(resolved))
+            || !hasDirectContact(resolved, minDist, minVerDist))
         {
             return false;
         }
@@ -62,16 +68,14 @@ public sealed class AiTaskFeralKinshipPetMeleeAttack : AiTaskMeleeAttack
     public override void StartExecute()
     {
         ApplyDerivedCombatStats();
-        base.StartExecute();
-        system ??= entity.Api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>();
-        system.NotifyFoxAttack(entity);
+        windupStartedAtMs = null;
     }
 
     public override bool ContinueExecute(float dt)
     {
         if (targetEntity == null
             || !FeralKinshipCompanionSystem.IsValidCompanionCombatTarget(entity, targetEntity)
-            || !IsWithinMeleeAcquisitionRange(targetEntity)
+            || !IsWithinBodyReach(entity, targetEntity, minDist + 0.45d, minVerDist + 0.25d)
             || FeralKinshipCompanionSystem.GetCompanionCombatStyle(entity) is CompanionCombatStyle.Passive or CompanionCombatStyle.Flee
             || FeralKinshipCompanionSystem.GetCompanionActivityMode(entity) == CompanionActivityMode.ReturnHome
             || FeralKinshipCompanionSystem.GetDomesticationStatus(entity)?.GetBool("feralKinshipAutomaticRetreatActive", false) == true)
@@ -79,89 +83,64 @@ public sealed class AiTaskFeralKinshipPetMeleeAttack : AiTaskMeleeAttack
             return false;
         }
         ApplyDerivedCombatStats();
-        return base.ContinueExecute(dt);
-    }
+        long now = entity.World.ElapsedMilliseconds;
+        double dx = targetEntity.Pos.X - entity.Pos.X;
+        double dz = targetEntity.Pos.Z - entity.Pos.Z;
+        bool facing = true;
+        if (dx * dx + dz * dz > 0.0025d)
+        {
+            float desiredYaw = (float)Math.Atan2(dx, dz);
+            float turn = Math.Max(MinimumTurnRadiansPerSecond, pathTraverser.curTurnRadPerSec)
+                * Math.Min(dt, 0.1f) * GlobalConstants.OverallSpeedMultiplier;
+            float delta = GameMath.AngleRadDistance(entity.Pos.Yaw, desiredYaw);
+            entity.Pos.Yaw = (entity.Pos.Yaw + GameMath.Clamp(delta, -turn, turn)) % GameMath.TWOPI;
+            facing = Math.Abs(GameMath.AngleRadDistance(entity.Pos.Yaw, desiredYaw))
+                <= attackAngleRangeDeg * GameMath.DEG2RAD;
+        }
+        if (windupStartedAtMs == null)
+        {
+            if (!facing) return now - lastCheckOrAttackMs < MaximumTurnMs;
+            windupStartedAtMs = now;
+            base.StartExecute();
+            system!.NotifyFoxAttack(entity);
+        }
 
-    protected override void attackTarget()
-    {
-        if (targetEntity == null || !HasBodyContact(targetEntity)) return;
-
-        // AiTaskMeleeAttack's final obstruction test also repeats its
-        // direction-dependent nose-distance test. Body contact above is the
-        // authoritative distance check for companions, so temporarily widen
-        // only that redundant part and let the inherited method retain its
-        // three-height block ray test and normal damage handling.
-        float configuredMinDist = minDist;
-        float configuredMinVerDist = minVerDist;
-        minDist = configuredMinDist + entity.SelectionBox.XSize + targetEntity.SelectionBox.XSize;
-        minVerDist = configuredMinVerDist
-            + (entity.SelectionBox.Y2 - entity.SelectionBox.Y1)
-            + (targetEntity.SelectionBox.Y2 - targetEntity.SelectionBox.Y1);
-        try
+        long elapsed = now - windupStartedAtMs.Value;
+        if (elapsed >= attackDurationMs) return false;
+        // A moving target may leave contact for one tick. Keep trying within
+        // the same animation, and allow at most one hit per swing.
+        if (!damageInflicted && facing && elapsed >= damagePlayerAtMs
+            && hasDirectContact(targetEntity, minDist, minVerDist))
         {
             base.attackTarget();
+            damageInflicted = true;
         }
-        finally
-        {
-            minDist = configuredMinDist;
-            minVerDist = configuredMinVerDist;
-        }
+        return true;
     }
 
-    /// <summary>
-    /// Determines whether the attack may begin turning toward its target.
-    /// Vanilla's direct-contact check samples a point at the attacker's nose,
-    /// so using it before the attack has turned makes wide companions such as
-    /// bears and wolves fail the check when they arrive facing slightly away.
-    /// The inherited damage step still uses the strict, ray-traced contact
-    /// check after the companion has faced the target; this only breaks the
-    /// facing/contact deadlock that prevented the attack from starting.
-    /// </summary>
-    private bool IsWithinMeleeAcquisitionRange(Entity target)
+    protected override bool hasDirectContact(Entity target, float horizontalReach, float verticalReach)
     {
-        if (target.Pos.Dimension != entity.Pos.Dimension) return false;
-        if (Math.Abs(target.Pos.Y - entity.Pos.Y) > 0.65d) return false;
-
-        double dx = target.Pos.X - entity.Pos.X;
-        double dz = target.Pos.Z - entity.Pos.Z;
-        double horizontalReach = entity.SelectionBox.XSize * 0.5
-            + target.SelectionBox.XSize * 0.5
-            + minDist;
-        if (dx * dx + dz * dz >= horizontalReach * horizontalReach) return false;
-
-        double ownMiddleY = entity.Pos.Y + (entity.SelectionBox.Y1 + entity.SelectionBox.Y2) * 0.5;
-        double targetMiddleY = target.Pos.Y + (target.SelectionBox.Y1 + target.SelectionBox.Y2) * 0.5;
-        double verticalReach = (entity.SelectionBox.Y2 - entity.SelectionBox.Y1) * 0.5
-            + (target.SelectionBox.Y2 - target.SelectionBox.Y1) * 0.5
-            + minVerDist;
-        return Math.Abs(targetMiddleY - ownMiddleY) < verticalReach
-            && CompanionNavigation.IsClearArrival(
-                entity,
-                target.Pos.XYZ,
-                horizontalReach,
-                allowTargetBlock: false);
+        if (!IsWithinBodyReach(entity, target, horizontalReach, verticalReach)) return false;
+        // Body reach is yaw-independent. Keep the native obstruction rays.
+        using var flapAccess = CompanionFlapAccess.Enter(entity);
+        return base.hasDirectContact(target,
+            horizontalReach + entity.SelectionBox.XSize + target.SelectionBox.XSize,
+            verticalReach + entity.SelectionBox.YSize + target.SelectionBox.YSize);
     }
 
-    private bool HasBodyContact(Entity target)
+    internal static bool IsWithinBodyReach(Entity attacker, Entity target, double horizontalReach, double verticalReach)
     {
-        if (target.Pos.Dimension != entity.Pos.Dimension) return false;
+        if (target.Pos.Dimension != attacker.Pos.Dimension) return false;
 
-        Cuboidd ownBox = entity.SelectionBox.ToDouble().Translate(
-            entity.Pos.X,
-            entity.Pos.Y,
-            entity.Pos.Z
-        );
+        Cuboidd ownBox = attacker.SelectionBox.ToDouble().Translate(
+            attacker.Pos.X, attacker.Pos.Y, attacker.Pos.Z);
         Cuboidd targetBox = target.SelectionBox.ToDouble().Translate(
-            target.Pos.X,
-            target.Pos.Y,
-            target.Pos.Z
-        );
+            target.Pos.X, target.Pos.Y, target.Pos.Z);
 
         double gapX = Math.Max(0d, Math.Max(targetBox.X1 - ownBox.X2, ownBox.X1 - targetBox.X2));
         double gapZ = Math.Max(0d, Math.Max(targetBox.Z1 - ownBox.Z2, ownBox.Z1 - targetBox.Z2));
         double verticalGap = Math.Max(0d, Math.Max(targetBox.Y1 - ownBox.Y2, ownBox.Y1 - targetBox.Y2));
-        double horizontalGap = Math.Sqrt(gapX * gapX + gapZ * gapZ);
-        return horizontalGap < minDist && verticalGap < minVerDist;
+        return gapX * gapX + gapZ * gapZ < horizontalReach * horizontalReach && verticalGap < verticalReach;
     }
 
     private void ApplyDerivedCombatStats()

@@ -9,20 +9,25 @@ namespace FeralKinshipCompanions;
 internal sealed class WorkCartAxeInventory : InventoryGeneric
 {
     internal const int ToolSlotCount = 4;
+    internal const int CampTrunkSlot = 5;
+    internal WorkCartCampState? CampState;
     private readonly object?[] reservations = new object?[ToolSlotCount];
     internal int ClientReservedMask;
     internal readonly string[] ClientDescriptions = new string[ToolSlotCount];
     internal Action? ReservationChanged;
     internal System.Func<IPlayer, bool>? AccessCheck;
+    internal bool RuinsMode;
+    internal bool DiggingMode;
     internal bool QuarryMode { get; private set; }
     internal WorkCartQuarryState? QuarryState;
     internal WorkCartMiningState? MiningState;
+    internal WorkCartRuinsState? RuinsState;
 
     public override bool CanPlayerAccess(IPlayer player, Vintagestory.API.Common.Entities.EntityPos position)
         => Api?.Side == EnumAppSide.Client || (HasOpened(player) && AccessCheck?.Invoke(player) == true);
 
     internal WorkCartAxeInventory(ICoreAPI? api = null, bool quarry = false)
-        : base(quarry ? 5 : ToolSlotCount, "feralkinshipworkcarttools", null!, api!,
+        : base(CampTrunkSlot + 1, "feralkinshipworkcarttools", null!, api!,
             (index, inventory) => new ItemSlotWorkCartAxe(inventory, index == 4))
         { QuarryMode = quarry; }
 
@@ -46,9 +51,11 @@ internal sealed class WorkCartAxeInventory : InventoryGeneric
         && code.Domain == "game" && code.Path.StartsWith("stone-", StringComparison.Ordinal)
         && stack.Class == EnumItemClass.Item;
 
-    internal bool Accepts(int index, ItemStack? stack) => QuarryMode && index == 4 ? IsRock(stack)
+    internal bool Accepts(int index, ItemStack? stack) => index == CampTrunkSlot
+        ? FeralKinshipCompanionSystem.IsCampTrunk(stack)
+        : !DiggingMode && (index == 4 ? QuarryMode && !RuinsMode && IsRock(stack)
         : stack?.Collectible != null && stack.Collectible.GetTool(new DummySlot(stack))
-            == (QuarryMode ? EnumTool.Pickaxe : EnumTool.Axe);
+            == (QuarryMode ? EnumTool.Pickaxe : EnumTool.Axe));
 
     internal bool IsUsableTool(ItemSlot slot, int tier) => Accepts(GetSlotId(slot), slot.Itemstack)
         && slot.Itemstack!.Collectible.GetRemainingDurability(slot.Itemstack) > 0

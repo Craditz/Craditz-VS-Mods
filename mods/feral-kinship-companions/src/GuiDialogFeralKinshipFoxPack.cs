@@ -21,6 +21,7 @@ public sealed class GuiDialogFeralKinshipFoxPack : GuiDialog
     private readonly long sourceEntityId;
     private GuiElementFeralKinshipFoxPackSurface surface;
     private FoxPackStatePacket state;
+    private bool replacedByServer;
 
     public GuiDialogFeralKinshipFoxPack(
         ICoreClientAPI capi,
@@ -33,11 +34,46 @@ public sealed class GuiDialogFeralKinshipFoxPack : GuiDialog
     }
 
     public override string ToggleKeyCombinationCode => null;
+    public override bool PrefersUngrabbedMouse => true;
+
+    public override bool ShouldReceiveMouseEvents() =>
+        !system.CompanionNamingDialogOpen && base.ShouldReceiveMouseEvents();
+
+    public override bool ShouldReceiveKeyboardEvents() =>
+        !system.CompanionNamingDialogOpen && base.ShouldReceiveKeyboardEvents();
+
+    public override void OnMouseDown(MouseEvent args)
+    {
+        // A server-opened replacement can outlive its old dialog's focus change.
+        if (!args.Handled && !Focused && IsOpened() && surface?.Bounds.PointInside(args.X, args.Y) == true)
+            capi.Gui.RequestFocus(this);
+        base.OnMouseDown(args);
+    }
+
+    public override void OnKeyDown(KeyEvent args)
+    {
+        if (Focused && surface != null) surface.OnKeyDown(capi, args);
+        if (!args.Handled) base.OnKeyDown(args);
+    }
+
+    public override void OnKeyPress(KeyEvent args)
+    {
+        if (Focused && surface != null) surface.OnKeyPress(capi, args);
+        if (!args.Handled) base.OnKeyPress(args);
+    }
+
+    public override void OnMouseWheel(MouseWheelEventArgs args)
+    {
+        if (Focused && surface != null) surface.OnMouseWheel(capi, args);
+        if (!args.IsHandled) base.OnMouseWheel(args);
+    }
+
 
     public override void OnGuiOpened()
     {
         ComposeDialog();
         base.OnGuiOpened();
+        capi.Gui.RequestFocus(this);
         surface?.ApplyState(state);
     }
 
@@ -45,8 +81,16 @@ public sealed class GuiDialogFeralKinshipFoxPack : GuiDialog
     {
         surface?.CloseMoodDetails();
         surface?.NotifyGuideClosed();
-        system.SendFoxSocialAction(sourceEntityId, FoxSocialRequestAction.ClosePack);
+        if (!replacedByServer)
+            system.SendFoxSocialAction(sourceEntityId, FoxSocialRequestAction.ClosePack);
         base.OnGuiClosed();
+    }
+
+    internal void CloseForServerReplacement()
+    {
+        // The cart interaction has already opened the new session on the server.
+        replacedByServer = true;
+        TryClose();
     }
 
     public void ApplyState(FoxPackStatePacket packet)
@@ -57,20 +101,21 @@ public sealed class GuiDialogFeralKinshipFoxPack : GuiDialog
 
     private void ComposeDialog()
     {
-        ElementBounds contentBounds = ElementBounds.Fixed(0, 0, DialogWidth, DialogHeight)
+        var frame = CompanionJournalUi.Fit(capi, DialogWidth, DialogHeight);
+        ElementBounds contentBounds = ElementBounds.Fixed(0, 0, frame.Width, frame.Height)
             .WithFixedPadding(Padding);
         contentBounds.BothSizing = ElementSizing.Fixed;
 
         ElementBounds dialogBounds = ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle);
         GuiComposer composer = capi.Gui
             .CreateCompo("feralkinship-fox-pack", dialogBounds)
-            .AddShadedDialogBG(contentBounds)
-            .AddDialogTitleBar("Feral Kinship Companion Pack", () => TryClose())
+            .AddCompanionDialogBG(contentBounds)
+            .AddDialogTitleBar(CompanionLang.Get("ui-feral-kinship-companion-pack"), () => TryClose())
             .BeginChildElements(contentBounds);
 
         surface = new GuiElementFeralKinshipFoxPackSurface(
             capi,
-            ElementBounds.Fixed(0, 0, DialogWidth, DialogHeight),
+            ElementBounds.Fixed(0, 0, frame.Width, frame.Height),
             system,
             sourceEntityId
         );
@@ -90,6 +135,7 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
     private const string PackTalentsTab = "packtalents";
     private const string LastTripTab = "lasttrip";
     private const string CacheTab = "cache";
+    private const string CampSettingsTab = "camp-settings";
     private const string ArchivedTab = "archived";
 
     private const double TabY = 56;
@@ -101,14 +147,13 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
     private const double RosterRowHeight = 128;
     private const double RosterViewportHeight = 586;
     private const double PartyRowHeight = 37;
-    private static readonly (string Label, string Id, double X, double Width)[] CartTabs =
+    private static readonly (string LabelKey, string Id, double X, double Width)[] CartTabs =
     {
-        ("Roster", RosterTab, 18, 184),
-        ("Expeditions", ExpeditionsTab, 210, 184),
-        ("Pack talents", PackTalentsTab, 402, 184),
-        ("Pack cache", CacheTab, 594, 184),
-        ("Archived", ArchivedTab, 786, 184),
-        ("Reports", LastTripTab, 978, 184)
+        ("journal-companions", RosterTab, 18, 174),
+        ("ui-expeditions", ExpeditionsTab, 200, 171),
+        ("journal-camp", CacheTab, 379, 124),
+        ("journal-talents", PackTalentsTab, 511, 131),
+        ("journal-records", LastTripTab, 650, 138)
     };
 
     private readonly FeralKinshipCompanionSystem system;
@@ -117,6 +162,8 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
     private bool redrawPending = true;
     private long nextTimerRefreshMs;
     private readonly CompanionAnimalArt animalArt;
+    private readonly CompanionJournalArt journalArt;
+    private readonly CompanionTalentJournal talentJournal;
     private readonly CompanionSceneArt sceneArt;
     private readonly HashSet<string> selectedFoxIds = new(StringComparer.Ordinal);
     private FoxPackStatePacket state;
@@ -124,10 +171,6 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
     private readonly HashSet<string> selectedCacheKeys = new(StringComparer.Ordinal);
     private string selectedCacheKey = string.Empty;
     private string activeTab = RosterTab;
-    private string activePackTalentGroup = PackTalentCatalog.Groups[0].Id;
-    private string selectedPackTalentId = string.Empty;
-    private string hoveredPackTalentId = string.Empty;
-    private string hoveredPackTalentGroupId = string.Empty;
     private string selectedExpeditionType = string.Empty;
     private string expeditionCategory = "hunt";
     private bool expeditionPartyPlannerOpen;
@@ -173,6 +216,9 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
         this.system = system;
         this.sourceEntityId = sourceEntityId;
         animalArt = new CompanionAnimalArt(capi);
+        journalArt = new CompanionJournalArt(capi);
+        talentJournal = new CompanionTalentJournal(capi, journalArt);
+        RestoreJournalRoster();
         sceneArt = new CompanionSceneArt(capi);
         cartAccess = sourceEntityId == 0;
         guideOpen = cartAccess
@@ -190,6 +236,8 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
 
     public void ApplyState(FoxPackStatePacket packet)
     {
+        if (packet == null && restoreRosterOnPacket) return;
+        restoreRosterOnPacket = false;
         state = packet;
         cacheItemSlots.Clear();
         foreach (FoxPackLootItemPacket item in packet?.LootItems ?? new List<FoxPackLootItemPacket>())
@@ -266,7 +314,8 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
             nextTimerRefreshMs = api.ElapsedMilliseconds + 100;
             List<FoxActiveExpeditionPacket> activeExpeditions = GetActiveExpeditions(state);
             int remainingUnit = activeExpeditions.Aggregate(17, (hash, active) => unchecked(
-                hash * 31 + (int)Math.Ceiling(GetDisplayedExpeditionRemainingHours(active) * 60d)));
+                (hash * 31 + (int)Math.Ceiling(GetDisplayedExpeditionRemainingHours(active) * 60d)) * 31
+                    + (int)Math.Floor(GetDisplayedExpeditionElapsedHours(active) * 60d)));
             foreach (FoxPackMemberPacket member in state?.Members ?? new List<FoxPackMemberPacket>())
             {
                 if (!member.BackpackDeliveryActive
@@ -313,6 +362,7 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
     public override void Dispose()
     {
         CloseMoodDetails();
+        journalArt.Dispose();
         animalArt.Dispose();
         sceneArt.Dispose();
         if (textureId > 0)
@@ -342,36 +392,6 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
         HandleClick(x, y);
     }
 
-    public override void OnMouseMove(ICoreClientAPI api, MouseEvent args)
-    {
-        if (!string.Equals(activeTab, PackTalentsTab, StringComparison.Ordinal))
-        {
-            if (!string.IsNullOrEmpty(hoveredPackTalentId)
-                || !string.IsNullOrEmpty(hoveredPackTalentGroupId))
-            {
-                hoveredPackTalentId = string.Empty;
-                hoveredPackTalentGroupId = string.Empty;
-                Redraw();
-            }
-            return;
-        }
-
-        double mouseX = CanvasMouseX(args.X);
-        double mouseY = CanvasMouseY(args.Y);
-        PackTalentDefinition hovered = FindHoveredPackTalent(mouseX, mouseY, (int)CanvasWidth);
-        string hoveredId = hovered?.Id ?? string.Empty;
-        string hoveredGroupId = FindHoveredPackTalentGroup(mouseX, mouseY, (int)CanvasWidth)?.Id ?? string.Empty;
-        if (string.Equals(hoveredId, hoveredPackTalentId, StringComparison.Ordinal)
-            && string.Equals(hoveredGroupId, hoveredPackTalentGroupId, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        hoveredPackTalentId = hoveredId;
-        hoveredPackTalentGroupId = hoveredGroupId;
-        Redraw();
-    }
-
     public override void OnMouseWheel(ICoreClientAPI api, MouseWheelEventArgs args)
     {
         double amount = args.deltaPrecise != 0f ? args.deltaPrecise : args.delta;
@@ -380,9 +400,10 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
             return;
         }
 
+        if (guideOpen || helpOpen || !string.IsNullOrEmpty(purchaseRouteId)) return;
         if (activeTab == RosterTab)
         {
-            rosterScrollOffset = Math.Max(0d, rosterScrollOffset - amount * 48d);
+            if (!ScrollJournalRoster(amount, CanvasMouseX(api.Input.MouseX), CanvasMouseY(api.Input.MouseY))) return;
         }
         else if (activeTab == ArchivedTab)
         {
@@ -390,7 +411,11 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
         }
         else if (activeTab == ExpeditionsTab)
         {
-            expeditionScrollOffset = Math.Max(0d, expeditionScrollOffset - amount * 48d);
+            if (!expeditionPartyPlannerOpen && CanvasMouseX(api.Input.MouseX) >= 32
+                && CanvasMouseX(api.Input.MouseX) <= 224 && CanvasMouseY(api.Input.MouseY) >= ActiveTimerTop
+                && CanvasMouseY(api.Input.MouseY) <= ActiveTimerTop + ActiveTimerViewportHeight)
+                activeExpeditionScrollOffset = Math.Max(0d, activeExpeditionScrollOffset - amount * ActiveTimerRowHeight);
+            else expeditionScrollOffset = Math.Max(0d, expeditionScrollOffset - amount * 48d);
         }
         else if (activeTab == ScavengeTab)
         {
@@ -406,7 +431,7 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
         }
         else if (activeTab == PackTalentsTab)
         {
-            packTalentScrollOffset = Math.Max(0d, packTalentScrollOffset - amount * 48d);
+            if (!talentJournal.Scroll(CanvasMouseX(api.Input.MouseX), CanvasMouseY(api.Input.MouseY), amount)) return;
         }
         else if (activeTab == LastTripTab)
         {
@@ -475,34 +500,51 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
         int archivedCount = current?.ArchivedMembers?.Count ?? 0;
         int packPoints = current?.PackPoints ?? 0;
         int activeExpeditions = GetActiveExpeditions(current).Count;
-        DrawText(ctx, $"Pack members: {activeCount}   |   Pack points: {packPoints}   |   Active expeditions: {activeExpeditions}/{Math.Max(1, current?.ExpeditionCapacity ?? 1)}", 14, 28, 24, TextWhite);
-        FoxGuiTheme.DrawSectionRule(ctx, 14, 39, width - 84);
+        journalArt.Draw(ctx, "pack-mark", 18, 7, 42);
+        CompanionJournalUi.Text(ctx, CompanionLang.Get(cartAccess ? "journal-pack-cart" : "ui-pack-status"),
+            72, 24, 650, 23, TextWhite, true);
+        CompanionJournalUi.Text(ctx, CompanionLang.Get("ui-pack-members-pack-points-active-expeditions", activeCount, packPoints,
+            activeExpeditions, Math.Max(1, current?.ExpeditionCapacity ?? 1)),
+            72, 45, 750, 15, TextMuted);
+        FoxGuiTheme.DrawSectionRule(ctx, 18, 52, width - 36);
+
 
         if (cartAccess)
         {
             foreach (var tab in CartTabs)
-                DrawTab(ctx, tab.Label, tab.Id, tab.X, TabY, tab.Width);
+                DrawTab(ctx, CompanionLang.Get(tab.LabelKey), tab.Id, tab.X, TabY, tab.Width);
             if (activeTab is ExpeditionsTab or ScavengeTab or RoutesTab)
             {
-                DrawChoiceButton(ctx, "Available expeditions", 18, 102, 370, 34, true, activeTab == ExpeditionsTab);
-                DrawChoiceButton(ctx, "Scavenging", 396, 102, 370, 34, true, activeTab == ScavengeTab);
-                DrawChoiceButton(ctx, "Unlock new expeditions", 774, 102, 388, 34, true, activeTab == RoutesTab);
+                DrawChoiceButton(ctx, CompanionLang.Get("ui-available-expeditions"), 18, 102, 370, 34, true, activeTab == ExpeditionsTab);
+                DrawChoiceButton(ctx, CompanionLang.Get("ui-scavenging"), 396, 102, 370, 34, true, activeTab == ScavengeTab);
+                DrawChoiceButton(ctx, CompanionLang.Get("ui-unlock-new-expeditions"), 774, 102, 388, 34, true, activeTab == RoutesTab);
             }
         }
         else
         {
-            DrawTab(ctx, "Roster", RosterTab, 18, TabY, 282);
-            DrawTab(ctx, "Pack cache", CacheTab, 310, TabY, 282);
-            DrawTab(ctx, "Archived", ArchivedTab, 602, TabY, 282);
-            DrawChoiceButton(ctx, "Back to overview", CompanionTabX, TabY, CompanionTabWidth, TabHeight, true, false);
+            DrawTab(ctx, CompanionLang.Get("journal-companions"), RosterTab, 18, TabY, 174);
+            DrawTab(ctx, CompanionLang.Get("journal-camp"), CacheTab, 200, TabY, 124);
+            DrawTab(ctx, CompanionLang.Get("journal-records"), ArchivedTab, 332, TabY, 140);
+            DrawChoiceButton(ctx, CompanionLang.Get("ui-back-to-overview"), CompanionTabX, TabY, CompanionTabWidth, TabHeight, true, false);
+        }
+
+        if (activeTab is CacheTab or CampSettingsTab)
+        {
+            DrawChoiceButton(ctx, CompanionLang.Get("ui-pack-cache"), 18, 102, 182, 34, true, activeTab == CacheTab);
+            DrawChoiceButton(ctx, CompanionLang.Get("journal-camp-settings"), 208, 102, 212, 34, true, activeTab == CampSettingsTab);
+        }
+        if (cartAccess && activeTab is LastTripTab or ArchivedTab)
+        {
+            DrawChoiceButton(ctx, CompanionLang.Get("ui-reports"), 18, 102, 182, 34, true, activeTab == LastTripTab);
+            DrawChoiceButton(ctx, CompanionLang.Get("ui-archived"), 208, 102, 212, 34, true, activeTab == ArchivedTab);
         }
 
         if (current == null)
         {
             FoxGuiTheme.DrawPanel(ctx, 14, ContentY + 4, width - 38, 82, false);
-            DrawText(ctx, "Waiting for pack data...", 28, ContentY + 32, 18, TextWhite);
+            DrawText(ctx, CompanionLang.Get("ui-waiting-for-pack-data"), 28, ContentY + 32, 18, TextWhite);
             DrawWrapped(ctx,
-                "The pack cart or a companion may be outside interaction range, or still answering. Move closer and give it a moment.",
+                CompanionLang.Get("ui-the-pack-cart-or-a-companion-may-be-outside-interaction-ra"),
                 28,
                 ContentY + 57,
                 width - 66,
@@ -528,13 +570,16 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
                 DrawRoutesOverview(ctx, current, width);
                 break;
             case PackTalentsTab:
-                DrawPackTalentsOverview(ctx, current, width);
+                DrawPackTalentsOverview(ctx, current);
                 break;
             case LastTripTab:
                 DrawReportsOverview(ctx, current, width);
                 break;
             case CacheTab:
                 DrawCacheOverview(ctx, current, width);
+                break;
+            case CampSettingsTab:
+                DrawJournalCampSettings(ctx, current);
                 break;
             case ArchivedTab:
                 DrawArchiveOverview(ctx, current, width);
@@ -562,8 +607,8 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
 
     private void DrawRoster(Context ctx, FoxPackStatePacket current, int width)
     {
-        DrawText(ctx, "Active roster", 14, ContentY, 18, TextGold);
-        DrawText(ctx, "Health, temperament, points, cargo, and current availability at a glance.", 150, ContentY, 14, TextMuted);
+        DrawText(ctx, CompanionLang.Get("ui-active-roster"), 14, ContentY, 18, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-health-temperament-points-cargo-and-current-availability-a"), 150, ContentY, 14, TextMuted);
         List<FoxPackMemberPacket> members = current.Members ?? new List<FoxPackMemberPacket>();
         Dictionary<string, string> labels = BuildMemberLabels(members);
         double y = ContentY + 14 - rosterScrollOffset;
@@ -579,15 +624,15 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
         if (members.Count == 0)
         {
             DrawRect(ctx, 14, ContentY + 24, width - 38, 84, TextPanel);
-            DrawText(ctx, "This pack has no active companions yet.", 28, ContentY + 57, 17, TextWhite);
-            DrawText(ctx, "Tamed adult animals appear here after joining your companion pack.", 28, ContentY + 81, 13, TextMuted);
+            DrawText(ctx, CompanionLang.Get("ui-this-pack-has-no-active-companions-yet"), 28, ContentY + 57, 17, TextWhite);
+            DrawText(ctx, CompanionLang.Get("ui-tamed-adult-animals-appear-here-after-joining-your-compani"), 28, ContentY + 81, 13, TextMuted);
         }
     }
 
     private void DrawArchived(Context ctx, FoxPackStatePacket current, int width)
     {
-        DrawText(ctx, "Archived records", 14, ContentY, 18, TextGold);
-        DrawText(ctx, "Names, points, and history kept after death.", 180, ContentY, 14, TextMuted);
+        DrawText(ctx, CompanionLang.Get("ui-archived-records"), 14, ContentY, 18, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-names-points-and-history-kept-after-death"), 180, ContentY, 14, TextMuted);
         List<FoxPackMemberPacket> members = current.ArchivedMembers ?? new List<FoxPackMemberPacket>();
         Dictionary<string, string> labels = BuildMemberLabels(members);
         double y = ContentY + 14 - archivedScrollOffset;
@@ -603,8 +648,8 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
         if (members.Count == 0)
         {
             DrawRect(ctx, 14, ContentY + 24, width - 38, 84, TextPanel);
-            DrawText(ctx, "No companion records have been archived.", 28, ContentY + 57, 17, TextWhite);
-            DrawText(ctx, "A dead companion remains on the active roster until you archive it.", 28, ContentY + 81, 13, TextMuted);
+            DrawText(ctx, CompanionLang.Get("ui-no-companion-records-have-been-archived"), 28, ContentY + 57, 17, TextWhite);
+            DrawText(ctx, CompanionLang.Get("ui-a-dead-companion-remains-on-the-active-roster-until-you-ar"), 28, ContentY + 81, 13, TextMuted);
         }
     }
 
@@ -678,11 +723,11 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
         string health = member.MaxHealth > 0f
             ? $"Health {member.CurrentHealth:0.#}/{member.MaxHealth:0.#}"
             : "Health unknown";
-        DrawText(ctx, $"{health}   |   Mood: {Trim(member.Mood, 18)}   |   Personality: {Trim(member.Personality, 18)}", x + 28, y + 45, 14, TextWhite);
+        DrawText(ctx, CompanionLang.Get("ui-mood-personality", health, Trim(member.Mood, 18), Trim(member.Personality, 18)), x + 28, y + 45, 14, TextWhite);
         string progression = member.IsJuvenile
             ? $"Child · adulthood EXP pending · Lifetime EXP {member.LifetimeExperience}"
             : $"Level {member.Level} · {member.CurrentLevelExperience}/{member.RequiredLevelExperience} EXP · Lifetime {member.LifetimeExperience}";
-        DrawText(ctx, $"{progression}   |   Requests {member.RequestsCompleted}/{member.RequestsGenerated}   |   Points {member.Points}/{member.LifetimePoints}", x + 28, y + 67, 14, TextMuted);
+        DrawText(ctx, CompanionLang.Get("ui-requests-points", progression, member.RequestsCompleted, member.RequestsGenerated, member.Points, member.LifetimePoints), x + 28, y + 67, 14, TextMuted);
         DrawText(ctx, Trim(string.IsNullOrEmpty(member.ReturnInfo) ? FormatBackpackRosterStatus(member) : member.ReturnInfo, 112), x + 28, y + 89, 13,
             member.BackpackDeliveryActive ? TextGold : TextMuted);
         DrawText(ctx,
@@ -697,16 +742,16 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
             && member.HasLastKnownPosition;
         if (unloadedWithLocation)
         {
-            DrawButton(ctx, "Archive", x + rowWidth - 210, y + 34, 72, 27, true);
-            DrawButton(ctx, "Locate", x + rowWidth - 130, y + 34, 112, 27, true);
+            DrawButton(ctx, CompanionLang.Get("ui-archive"), x + rowWidth - 210, y + 34, 72, 27, true);
+            DrawButton(ctx, CompanionLang.Get("ui-locate"), x + rowWidth - 130, y + 34, 112, 27, true);
         }
         else if (archivable)
         {
-            DrawButton(ctx, "Archive", x + rowWidth - 130, y + 34, 112, 27, true);
+            DrawButton(ctx, CompanionLang.Get("ui-archive"), x + rowWidth - 130, y + 34, 112, 27, true);
         }
         else if (canUnarchive)
         {
-            DrawButton(ctx, "Restore", x + rowWidth - 130, y + 34, 112, 27, true);
+            DrawButton(ctx, CompanionLang.Get("ui-restore"), x + rowWidth - 130, y + 34, 112, 27, true);
         }
     }
 
@@ -726,6 +771,9 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
         string phase = member.BackpackDeliveryPhase switch
         {
             "home" => "Heading home",
+            "supply-going-home" => CompanionLang.Get("ui-supply-going-home"),
+            "supply-local-search" or "supply-remote-search" => CompanionLang.Get("ui-supply-collecting"),
+            "supply-walk-back" => CompanionLang.Get("ui-supply-walking-back"),
             "unload" => "Unloading at camp",
             "wait-return" when !member.BackpackReturnScheduled => "Waiting for owner before return",
             "wait-return" when GetDisplayedBackpackReturnSeconds(member) > 0f =>
@@ -738,8 +786,8 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
 
     private void DrawExpeditions(Context ctx, FoxPackStatePacket current, int width)
     {
-        DrawText(ctx, "Expedition party", 14, ContentY, 18, TextGold);
-        DrawText(ctx, "Select the party on the left; plan and depart from the cart on the right.", 174, ContentY, 14, TextMuted);
+        DrawText(ctx, CompanionLang.Get("ui-expedition-party"), 14, ContentY, 18, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-select-the-party-on-the-left-plan-and-depart-from-the-cart"), 174, ContentY, 14, TextMuted);
 
         double leftWidth = 520;
         List<FoxPackMemberPacket> members = current.Members ?? new List<FoxPackMemberPacket>();
@@ -760,12 +808,12 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
 
         double rightX = leftWidth + 12;
         double rightWidth = width - rightX - 14;
-        DrawText(ctx, "Expedition type", rightX, ContentY + 28, 14, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-expedition-type"), rightX, ContentY + 28, 14, TextGold);
         if (expeditionCategory == "scavenge")
         {
-            DrawChoiceButton(ctx, "Sites", rightX + rightWidth - 206, ContentY + 8,
+            DrawChoiceButton(ctx, CompanionLang.Get("ui-sites"), rightX + rightWidth - 206, ContentY + 8,
                 98, 24, true, !scavengeRuinRoutes);
-            DrawChoiceButton(ctx, "Ruin routes", rightX + rightWidth - 102, ContentY + 8,
+            DrawChoiceButton(ctx, CompanionLang.Get("ui-ruin-routes"), rightX + rightWidth - 102, ContentY + 8,
                 102, 24, true, scavengeRuinRoutes);
         }
         HashSet<string> unlocked = (current.UnlockedExpeditionTypes ?? new List<string>())
@@ -846,15 +894,15 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
         DrawRect(ctx, rightX, ContentY + 218, rightWidth, 113, TextPanel);
         if (selectedDefinition == null)
         {
-            DrawText(ctx, "No expedition selected", rightX + 12, ContentY + 244, 16, TextWhite);
+            DrawText(ctx, CompanionLang.Get("ui-no-expedition-selected"), rightX + 12, ContentY + 244, 16, TextWhite);
             DrawWrapped(ctx,
-                "Choose a mission above to see its requirements, danger, travel time, and party limits.",
+                CompanionLang.Get("ui-choose-a-mission-above-to-see-its-requirements-danger-trav"),
                 rightX + 12, ContentY + 273, rightWidth - 24, 17, TextMuted, 3, 13);
         }
         else
         {
-            DrawText(ctx, $"{selectedDefinition?.TierLabel ?? "Utility"}   |   Party {selectedCount}/{selectedDefinition?.MinimumFoxes ?? 0}–{selectedDefinition?.MaximumFoxes ?? 0}", rightX + 12, ContentY + 240, 15, selectedDefinition != null && selectedCount > selectedDefinition.MaximumFoxes ? TextRed : TextWhite);
-            DrawText(ctx, $"Strength {selectedStrength:0.#}/{target:0.#} ({percent}% safe strength)", rightX + 12, ContentY + 261, 14, TextWhite);
+            DrawText(ctx, CompanionLang.Get("ui-party", selectedDefinition?.TierLabel ?? "Utility", selectedCount, selectedDefinition?.MinimumFoxes ?? 0, selectedDefinition?.MaximumFoxes ?? 0), rightX + 12, ContentY + 240, 15, selectedDefinition != null && selectedCount > selectedDefinition.MaximumFoxes ? TextRed : TextWhite);
+            DrawText(ctx, CompanionLang.Get("ui-strength-safe-strength", selectedStrength, target, percent), rightX + 12, ContentY + 261, 14, TextWhite);
             if (selectedExpeditionType == FoxExpeditionType.Recruitment)
             {
                 int recruitmentChance = (int)Math.Round(Math.Clamp(
@@ -862,7 +910,7 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
                     0f,
                     1f
                 ) * 100f);
-                DrawText(ctx, $"Recruitment chance: {recruitmentChance}%   |   Travel {FormatExpeditionHours(selectedDefinition.BaseDurationHours)}", rightX + 12, ContentY + 282, 14, TextGold);
+                DrawText(ctx, CompanionLang.Get("ui-recruitment-chance-travel", recruitmentChance, FormatExpeditionHours(selectedDefinition.BaseDurationHours)), rightX + 12, ContentY + 282, 14, TextGold);
             }
             else if (selectedExpeditionType == FoxExpeditionType.SearchLost)
             {
@@ -871,8 +919,8 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
                     && IsRescueTarget(member));
                 DrawText(ctx,
                     missing == null
-                        ? hasMia ? "Target: select a recoverable companion on the left." : "Target: no recoverable companion is recorded."
-                        : $"Target: {Trim(labels[missing.FoxId], 18)}   |   Travel {FormatExpeditionHours(selectedDefinition.BaseDurationHours)}",
+                        ? hasMia ? CompanionLang.Get("ui-target-select-a-recoverable-companion-on-the-left") : CompanionLang.Get("ui-target-no-recoverable-companion-is-recorded")
+                        : CompanionLang.Get("ui-target-travel", Trim(labels[missing.FoxId], 18), FormatExpeditionHours(selectedDefinition.BaseDurationHours)),
                     rightX + 12,
                     ContentY + 282,
                     13,
@@ -889,21 +937,21 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
             {
                 FoxScavengeSitePacket site = SelectedScavengeSite(current);
                 DrawWrapped(ctx,
-                    site == null ? "Select a discovered site." :
+                    site == null ? CompanionLang.Get("ui-select-a-discovered-site") :
                         $"{site.Label} · {selectedScavengeFocus}. {string.Join(" ", (site.Clues ?? new List<string>()).TakeLast(1))} {site.LayoutHint} {site.DangerHint}",
                     rightX + 12, ContentY + 280, rightWidth - 24, 16, TextMuted, 3, 13);
             }
             else
             {
                 DrawWrapped(ctx,
-                    $"Travel {FormatExpeditionHours(selectedDefinition?.BaseDurationHours ?? 0f)}. {selectedDefinition?.RiskLabel ?? "Unknown"} danger. {selectedDefinition?.Description ?? string.Empty}",
+                    CompanionLang.Get("ui-travel-danger", FormatExpeditionHours(selectedDefinition?.BaseDurationHours ?? 0f), selectedDefinition?.RiskLabel ?? "Unknown", selectedDefinition?.Description ?? string.Empty),
                     rightX + 12, ContentY + 280, rightWidth - 24, 16, TextMuted, 3, 13);
             }
             DrawText(ctx,
                 !IsSelectedScavengeDestinationValid(current)
                     ? selectedExpeditionType == FoxExpeditionType.Scout
-                        ? "Scout new is full, or the selected site already has a party."
-                        : "Select a site that is not barren or occupied."
+                        ? CompanionLang.Get("ui-scout-new-is-full-or-the-selected-site-already-has-a-party")
+                        : CompanionLang.Get("ui-select-a-site-that-is-not-barren-or-occupied")
                     : GetDepartureGuidance(
                     current,
                     selectedDefinition,
@@ -929,18 +977,18 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
         DrawChoiceButton(ctx, prepareLabel, rightX, ContentY + 338, rightWidth, 29,
             selectedDefinition != null && !slotsFull && preparationCost > 0 && current.PackPoints >= preparationCost,
             prepareSelected);
-        DrawButton(ctx, "Select healthy", rightX, ContentY + 374, 156, 31, selectedDefinition != null && !slotsFull && !hasLoot && !hasPendingReward);
-        DrawButton(ctx, "Clear party", rightX + 164, ContentY + 374, 164, 31, selectedFoxIds.Count > 0);
-        DrawButton(ctx, "Start expedition", rightX, ContentY + 412, 196, 34, canStart);
+        DrawButton(ctx, CompanionLang.Get("ui-select-healthy"), rightX, ContentY + 374, 156, 31, selectedDefinition != null && !slotsFull && !hasLoot && !hasPendingReward);
+        DrawButton(ctx, CompanionLang.Get("ui-clear-party"), rightX + 164, ContentY + 374, 164, 31, selectedFoxIds.Count > 0);
+        DrawButton(ctx, CompanionLang.Get("ui-start-expedition"), rightX, ContentY + 412, 196, 34, canStart);
         double noteY = ContentY + 460;
-        DrawText(ctx, $"Active expeditions: {activeExpeditions.Count}/{expeditionCapacity}", rightX, noteY, 15,
+        DrawText(ctx, CompanionLang.Get("ui-active-expeditions", activeExpeditions.Count, expeditionCapacity), rightX, noteY, 15,
             slotsFull ? TextGold : TextWhite);
         double activeStartY = noteY + 12;
         const double activeRowHeight = 48d;
         const double activeViewportHeight = 116d;
         if (activeExpeditions.Count == 0)
         {
-            DrawText(ctx, "No parties underway.", rightX, activeStartY + 28, 13, TextMuted);
+            DrawText(ctx, CompanionLang.Get("ui-no-parties-underway"), rightX, activeStartY + 28, 13, TextMuted);
         }
         for (int index = 0; index < activeExpeditions.Count; index++)
         {
@@ -949,12 +997,12 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
             if (activeY + activeRowHeight < activeStartY || activeY > activeStartY + activeViewportHeight) continue;
             DrawRect(ctx, rightX, activeY + 5, rightWidth, activeRowHeight - 6, TextPanel);
             DrawText(ctx,
-                $"{ExpeditionName(active.Type)} — {active.SelectedFoxIds.Count} companion{(active.SelectedFoxIds.Count == 1 ? string.Empty : "s")}",
+                CompanionLang.Get("ui-companion", ExpeditionName(active.Type), active.SelectedFoxIds.Count, (active.SelectedFoxIds.Count == 1 ? string.Empty : "s")),
                 rightX + 10, activeY + 23, 13, TextWhite);
             string remaining = active.RunningLate
                 ? "Running late"
                 : $"{FormatExpeditionHours(GetDisplayedExpeditionRemainingHours(active))} remaining";
-            DrawText(ctx, $"{active.ProgressPercent:0}% safe strength · {remaining}",
+            DrawText(ctx, CompanionLang.Get("ui-safe-strength", active.ProgressPercent, remaining),
                 rightX + 10, activeY + 40, 11, active.RunningLate ? TextGold : TextMuted);
         }
         if (activeExpeditions.Count * activeRowHeight > activeViewportHeight)
@@ -972,13 +1020,13 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
         if (site == null) { scavengeIntelOpen = false; return; }
         double top = ContentY + 218;
         DrawRect(ctx, rightX, top, rightWidth, FooterY - top, TextPanel);
-        DrawText(ctx, $"Field notes — {site.Label}", rightX + 12, top + 27, 17, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-field-notes", site.Label), rightX + 12, top + 27, 17, TextGold);
         int pages = Math.Max(1, (int)Math.Ceiling((site.Clues?.Count ?? 0) / 5d));
         scavengeIntelPage = Math.Clamp(scavengeIntelPage, 0, pages - 1);
-        DrawButton(ctx, "Previous", rightX + 12, top + 37, 96, 27, scavengeIntelPage > 0);
-        DrawButton(ctx, $"{scavengeIntelPage + 1}/{pages}  Next", rightX + 114, top + 37, 102, 27,
+        DrawButton(ctx, CompanionLang.Get("ui-previous"), rightX + 12, top + 37, 96, 27, scavengeIntelPage > 0);
+        DrawButton(ctx, CompanionLang.Get("ui-next-2", scavengeIntelPage + 1, pages), rightX + 114, top + 37, 102, 27,
             scavengeIntelPage < pages - 1);
-        DrawButton(ctx, "Close", rightX + rightWidth - 94, top + 37, 82, 27, true);
+        DrawButton(ctx, CompanionLang.Get("ui-close"), rightX + rightWidth - 94, top + 37, 82, 27, true);
         List<string> clues = site.Clues ?? new List<string>();
         for (int i = 0; i < 5; i++)
         {
@@ -1030,7 +1078,7 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
         for (int i = 0; i < 3; i++)
         {
             FoxScavengeSitePacket site = i < sites.Count ? sites[i] : null;
-            DrawChoiceButton(ctx, site == null ? "No lead" :
+            DrawChoiceButton(ctx, site == null ? CompanionLang.Get("ui-no-lead") :
                     Trim(site.Label, site.Barren || site.Busy ? 10 : 17)
                     + (site.Barren ? " · barren" : site.Busy ? " · away" : ""),
                 rightX + i * (third + 6), ContentY + 76, third, 29,
@@ -1041,18 +1089,18 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
             DrawChoiceButton(ctx, $"{durations[i]} {FormatExpeditionHours(FoxScavengeSites.ScoutHours(durations[i]))}",
                 rightX + i * (third + 6), ContentY + 110, third, 28,
                 true, selectedScoutDuration == durations[i]);
-        DrawChoiceButton(ctx, "Scout new", rightX, ContentY + 143, third, 29,
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-scout-new"), rightX, ContentY + 143, third, 29,
             sites.Count < FoxScavengeSites.MaximumRememberedSites,
             selectedExpeditionType == FoxExpeditionType.Scout && selectedScavengeSiteId == 0);
         FoxScavengeSitePacket selected = SelectedScavengeSite(current);
-        DrawChoiceButton(ctx, "Scout site", rightX + third + 6, ContentY + 143, third, 29,
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-scout-site"), rightX + third + 6, ContentY + 143, third, 29,
             selected != null && !selected.Busy,
             selectedExpeditionType == FoxExpeditionType.Scout && selectedScavengeSiteId > 0);
-        DrawButton(ctx, "Abandon", rightX + 2 * (third + 6), ContentY + 143, third, 29,
+        DrawButton(ctx, CompanionLang.Get("ui-abandon"), rightX + 2 * (third + 6), ContentY + 143, third, 29,
             selected != null && !selected.Busy);
         string[] focuses = { FoxScavengeSites.Useful, FoxScavengeSites.Furniture,
             FoxScavengeSites.Mixed, FoxScavengeSites.Walls };
-        string[] labels = { "Useful", "Furniture", "Both", "Walls" };
+        string[] labels = { CompanionLang.Get("ui-useful"), CompanionLang.Get("ui-furniture"), CompanionLang.Get("ui-both"), CompanionLang.Get("ui-walls") };
         double quarter = (rightWidth - 18) / 4d;
         for (int i = 0; i < focuses.Length; i++)
             DrawChoiceButton(ctx, labels[i], rightX + i * (quarter + 6), ContentY + 182,
@@ -1062,8 +1110,8 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
 
     private void DrawRoutes(Context ctx, FoxPackStatePacket current, int width)
     {
-        DrawText(ctx, "Pack routes", 14, ContentY, 18, TextGold);
-        DrawText(ctx, "Permanent destinations bought with shared pack points.", 130, ContentY, 14, TextMuted);
+        DrawText(ctx, CompanionLang.Get("ui-pack-routes"), 14, ContentY, 18, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-permanent-destinations-bought-with-shared-pack-points"), 130, ContentY, 14, TextMuted);
         HashSet<string> unlocked = (current.UnlockedExpeditionTypes ?? new List<string>())
             .ToHashSet(StringComparer.Ordinal);
         double cardWidth = (width - 50) / 2d;
@@ -1081,7 +1129,7 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
             DrawRect(ctx, x, y, cardWidth, cardHeight, isUnlocked ? TextSelectedPanel : TextPanel);
             DrawText(ctx, $"{route.Name} — {route.TierLabel}", x + 14, y + 22, 16, TextWhite);
             DrawText(ctx,
-                $"Party {route.MinimumFoxes}–{route.MaximumFoxes}   |   Safe {route.TargetStrength:0.#}   |   {FormatExpeditionHours(route.BaseDurationHours)}",
+                CompanionLang.Get("ui-party-safe", route.MinimumFoxes, route.MaximumFoxes, route.TargetStrength, FormatExpeditionHours(route.BaseDurationHours)),
                 x + 14, y + 43, 13, TextGold);
             DrawWrapped(ctx, route.Description, x + 14, y + 62, cardWidth - 164, 15, TextMuted, 2, 12);
             string label = isUnlocked ? "Purchased" : $"Buy — {route.UnlockCost} points";
@@ -1089,14 +1137,14 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
                 !isUnlocked && prerequisitesMet);
             if (!prerequisitesMet)
             {
-                DrawText(ctx, $"Requires {Trim(GetRoutePrerequisiteNames(route), 58)}", x + 14, y + 94, 12, TextRed);
+                DrawText(ctx, CompanionLang.Get("ui-requires", Trim(GetRoutePrerequisiteNames(route), 58)), x + 14, y + 94, 12, TextRed);
             }
         }
         if (current.PatrolPrepared)
         {
             double noteY = ContentY + 22 + 4 * (cardHeight + cardGap) + 8;
             DrawWrapped(ctx,
-                "Pack patrol benefit ready: the next non-patrol expedition receives 10% additional safety.",
+                CompanionLang.Get("ui-pack-patrol-benefit-ready-the-next-non-patrol-expedition-r"),
                 18, noteY, width - 36, 16, TextGold, 2, 13);
         }
     }
@@ -1125,9 +1173,9 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
         DrawRect(ctx, 0, 0, width, height, TextButtonDisabled);
         DrawRect(ctx, popupX, popupY, popupWidth, popupHeight, TextPanel);
         DrawRect(ctx, popupX + 6, popupY + 6, popupWidth - 12, popupHeight - 12, TextSelectedPanel);
-        DrawText(ctx, $"Permanently unlock {route.Name}?", popupX + 24, popupY + 38, 21, TextWhite);
+        DrawText(ctx, CompanionLang.Get("ui-permanently-unlock", route.Name), popupX + 24, popupY + 38, 21, TextWhite);
         DrawText(ctx,
-            $"Price: {route.UnlockCost} pack points   |   Available: {current.PackPoints}",
+            CompanionLang.Get("ui-price-pack-points-available", route.UnlockCost, current.PackPoints),
             popupX + 24, popupY + 68, 16,
             current.PackPoints >= route.UnlockCost ? TextGold : TextRed);
         DrawWrapped(ctx, route.Description, popupX + 24, popupY + 96,
@@ -1140,324 +1188,33 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
         bool canPurchase = canAfford && prerequisitesMet;
         if (canPurchase)
         {
-            DrawButton(ctx, "Cancel", popupX + 24, popupY + 168, 210, 36, true);
-            DrawButton(ctx, $"Purchase for {route.UnlockCost}", popupX + 286, popupY + 168, 210, 36, true);
+            DrawButton(ctx, CompanionLang.Get("ui-cancel"), popupX + 24, popupY + 168, 210, 36, true);
+            DrawButton(ctx, CompanionLang.Get("ui-purchase-for", route.UnlockCost), popupX + 286, popupY + 168, 210, 36, true);
         }
         else if (!prerequisitesMet)
         {
-            DrawText(ctx, $"Buy first: {GetRoutePrerequisiteNames(route)}.",
+            DrawText(ctx, CompanionLang.Get("ui-buy-first", GetRoutePrerequisiteNames(route)),
                 popupX + 24, popupY + 156, 14, TextRed);
-            DrawButton(ctx, "Close", popupX + 155, popupY + 174, 210, 34, true);
+            DrawButton(ctx, CompanionLang.Get("ui-close"), popupX + 155, popupY + 174, 210, 34, true);
         }
         else
         {
             int shortfall = route.UnlockCost - current.PackPoints;
-            DrawText(ctx, $"The pack needs {shortfall} more {(shortfall == 1 ? "point" : "points")} to buy this route.",
+            DrawText(ctx, CompanionLang.Get("ui-the-pack-needs-more-to-buy-this-route", shortfall, (shortfall == 1 ? "point" : "points")),
                 popupX + 24, popupY + 156, 14, TextRed);
-            DrawButton(ctx, "Close", popupX + 155, popupY + 174, 210, 34, true);
+            DrawButton(ctx, CompanionLang.Get("ui-close"), popupX + 155, popupY + 174, 210, 34, true);
         }
-    }
-
-    private void DrawPackTalents(Context ctx, FoxPackStatePacket current, int width, int height)
-    {
-        DrawText(ctx, "Pack talents", 14, ContentY, 18, TextGold);
-        DrawText(ctx, "Shared by the whole pack. Unlock one-rank talents with pack points.", 132, ContentY, 14, TextMuted);
-
-        const double groupTabY = ContentY + 28;
-        const double groupTabHeight = 31;
-        const double groupTabGap = 6;
-        double groupTabWidth = (width - 28 - groupTabGap * (PackTalentCatalog.Groups.Count - 1))
-            / PackTalentCatalog.Groups.Count;
-        for (int index = 0; index < PackTalentCatalog.Groups.Count; index++)
-        {
-            PackTalentGroup group = PackTalentCatalog.Groups[index];
-            double x = 14 + index * (groupTabWidth + groupTabGap);
-            double[] accent = GetPackTalentAccent(group.Id);
-            DrawChoiceButton(ctx, group.Name, x, groupTabY, groupTabWidth, groupTabHeight,
-                true,
-                string.Equals(activePackTalentGroup, group.Id, StringComparison.Ordinal)
-                    || string.Equals(hoveredPackTalentGroupId, group.Id, StringComparison.Ordinal),
-                accent);
-        }
-
-        PackTalentGroup selectedGroup = PackTalentCatalog.Get(activePackTalentGroup);
-        double[] groupAccent = GetPackTalentAccent(selectedGroup.Id);
-        const double boardX = 14;
-        double boardY = ContentY + 72;
-        double boardWidth = width - 38;
-        const double boardHeight = 528;
-        DrawRect(ctx, boardX, boardY, boardWidth, boardHeight, TextPanel);
-
-        DrawText(ctx, selectedGroup.Name, boardX + 18, boardY + 25, 16, groupAccent);
-        DrawText(ctx, "Pack-wide talents. Permanent repeatable upgrades show their current rank.",
-            boardX + 170, boardY + 25, 12, TextMuted);
-
-        const double nodeWidth = 146;
-        const double nodeHeight = 110;
-        const double columnGap = 5;
-        const double rowGap = 8;
-        const double nodeStartX = boardX + 18;
-        double nodeStartY = boardY + 42;
-
-        foreach (PackTalentDefinition talent in selectedGroup.Talents)
-        {
-            if (string.IsNullOrWhiteSpace(talent.ParentId))
-            {
-                continue;
-            }
-
-            PackTalentDefinition parent = selectedGroup.Talents.FirstOrDefault(candidate =>
-                string.Equals(candidate.Id, talent.ParentId, StringComparison.Ordinal));
-            if (parent == null)
-            {
-                continue;
-            }
-
-            double parentX = nodeStartX + parent.Column * (nodeWidth + columnGap);
-            double parentY = nodeStartY + parent.Row * (nodeHeight + rowGap);
-            double childX = nodeStartX + talent.Column * (nodeWidth + columnGap);
-            double childY = nodeStartY + talent.Row * (nodeHeight + rowGap);
-            double parentMidY = parentY + nodeHeight / 2d;
-            double childMidY = childY + nodeHeight / 2d;
-            double bendX = (parentX + nodeWidth + childX) / 2d;
-
-            ctx.SetSourceRGBA(groupAccent[0], groupAccent[1], groupAccent[2],
-                string.Equals(hoveredPackTalentId, talent.Id, StringComparison.Ordinal) ? 0.85 : 0.42);
-            ctx.LineWidth = 2;
-            ctx.MoveTo(parentX + nodeWidth, parentMidY);
-            ctx.LineTo(bendX, parentMidY);
-            ctx.LineTo(bendX, childMidY);
-            ctx.LineTo(childX, childMidY);
-            ctx.Stroke();
-        }
-
-        foreach (PackTalentDefinition talent in selectedGroup.Talents)
-        {
-            double x = nodeStartX + talent.Column * (nodeWidth + columnGap);
-            double y = nodeStartY + talent.Row * (nodeHeight + rowGap);
-            bool root = string.IsNullOrWhiteSpace(talent.ParentId);
-            bool hovered = string.Equals(hoveredPackTalentId, talent.Id, StringComparison.Ordinal);
-            bool unlocked = IsPackTalentUnlocked(current, talent.Id);
-            int rank = GetPackTalentRank(current, talent);
-            int cost = talent.Repeatable ? rank + 1 : talent.UnlockCost;
-            bool prerequisiteMet = root || IsPackTalentUnlocked(current, talent.ParentId);
-            bool canBuy = talent.Implemented && (talent.Repeatable || !unlocked) && prerequisiteMet
-                && current.PackPoints >= cost;
-            double[] cardColor = unlocked ? TextAvailable : talent.Implemented
-                ? TextCard
-                : TextNyiPanel;
-            DrawRect(ctx, x, y, nodeWidth, nodeHeight, cardColor);
-            if (hovered)
-            {
-                DrawRect(ctx, x, y, 5, nodeHeight, groupAccent);
-            }
-            ctx.SetSourceRGBA(groupAccent[0], groupAccent[1], groupAccent[2], hovered ? 1 : root ? 0.8 : 0.42);
-            ctx.LineWidth = hovered ? 2 : 1;
-            ctx.Rectangle(x + 0.5, y + 0.5, nodeWidth - 1, nodeHeight - 1);
-            ctx.Stroke();
-
-            DrawRect(ctx, x + 7, y + 7, 42, 42, TextNyiPanel);
-            DrawPackTalentGlyph(ctx, x + 7, y + 7, groupAccent);
-            DrawWrapped(ctx, talent.Name, x + 55, y + 19, nodeWidth - 62, 14, TextWhite, 3, 14);
-            if (!talent.Implemented)
-            {
-                DrawText(ctx, "Prototype", x + 7, y + 62, 13, groupAccent);
-                DrawText(ctx, "Layout only", x + 7, y + 78, 11, TextMuted);
-                DrawButton(ctx, "Coming later", x + 7, y + 83, nodeWidth - 14, 18, false);
-            }
-            else if (unlocked && !talent.Repeatable)
-            {
-                DrawText(ctx, "Unlocked", x + 7, y + 64, 13, TextGreen);
-                DrawText(ctx, "Pack-wide", x + 7, y + 79, 11, TextMuted);
-                DrawButton(ctx, "Unlocked", x + 7, y + 83, nodeWidth - 14, 18, false);
-            }
-            else
-            {
-                DrawText(ctx, talent.Repeatable ? $"Rank {rank} · Cost {cost}" : $"Cost: {cost}", x + 7, y + 64, 13, canBuy ? groupAccent : TextMuted);
-                DrawText(ctx, prerequisiteMet ? (talent.Repeatable ? "Permanent" : "Single rank") : "Needs prerequisite", x + 7, y + 79, 11, TextMuted);
-                DrawButton(ctx, talent.Repeatable ? "Increase" : "Unlock", x + 7, y + 83, nodeWidth - 14, 18, canBuy);
-            }
-        }
-
-        PackTalentDefinition hoveredTalent = selectedGroup.Talents.FirstOrDefault(talent =>
-            string.Equals(talent.Id, hoveredPackTalentId, StringComparison.Ordinal));
-        if (hoveredTalent != null)
-        {
-            DrawPackTalentTooltip(ctx, current, hoveredTalent, selectedGroup, width, height,
-                nodeStartX, nodeStartY, nodeWidth, nodeHeight, columnGap, rowGap);
-        }
-    }
-
-    private static bool IsPackTalentUnlocked(FoxPackStatePacket current, string id)
-    {
-        if (PackTalentCatalog.GetTalent(id)?.Repeatable == true)
-        {
-            return GetRepeatablePackTalentRank(current, id) > 0;
-        }
-        return current.UnlockedPackTalents?.Contains(id, StringComparer.Ordinal) == true;
-    }
-
-    private static int GetPackTalentRank(FoxPackStatePacket current, PackTalentDefinition talent)
-    {
-        return talent.Repeatable
-            ? GetRepeatablePackTalentRank(current, talent.Id)
-            : IsPackTalentUnlocked(current, talent.Id) ? 1 : 0;
-    }
-
-    private static int GetRepeatablePackTalentRank(FoxPackStatePacket current, string id)
-    {
-        return string.Equals(id, "far-reaching-pack", StringComparison.Ordinal)
-            ? Math.Max(0, current.PermanentRangeRank)
-            : string.Equals(id, "many-trails", StringComparison.Ordinal)
-                ? Math.Max(0, current.PermanentExpeditionCapacityRank)
-                : 0;
-    }
-
-    private PackTalentDefinition FindHoveredPackTalent(double x, double y, int width)
-    {
-        PackTalentGroup group = PackTalentCatalog.Get(activePackTalentGroup);
-        const double boardX = 14;
-        double boardY = ContentY + 72;
-        const double nodeWidth = 146;
-        const double nodeHeight = 110;
-        const double columnGap = 5;
-        const double rowGap = 8;
-        const double nodeStartX = boardX + 18;
-        double nodeStartY = boardY + 42;
-        foreach (PackTalentDefinition talent in group.Talents)
-        {
-            double nodeX = nodeStartX + talent.Column * (nodeWidth + columnGap);
-            double nodeY = nodeStartY + talent.Row * (nodeHeight + rowGap);
-            if (x >= nodeX && x <= nodeX + nodeWidth
-                && y >= nodeY && y <= nodeY + nodeHeight)
-            {
-                return talent;
-            }
-        }
-        return null;
-    }
-
-    private static PackTalentGroup FindHoveredPackTalentGroup(double x, double y, int width)
-    {
-        const double groupTabY = ContentY + 28;
-        const double groupTabHeight = 31;
-        const double groupTabGap = 6;
-        double groupTabWidth = (width - 28 - groupTabGap * (PackTalentCatalog.Groups.Count - 1))
-            / PackTalentCatalog.Groups.Count;
-        if (y < groupTabY || y > groupTabY + groupTabHeight)
-        {
-            return null;
-        }
-
-        for (int index = 0; index < PackTalentCatalog.Groups.Count; index++)
-        {
-            double tabX = 14 + index * (groupTabWidth + groupTabGap);
-            if (x >= tabX && x <= tabX + groupTabWidth)
-            {
-                return PackTalentCatalog.Groups[index];
-            }
-        }
-        return null;
-    }
-
-    private static double[] GetPackTalentAccent(string groupId)
-    {
-        return groupId switch
-        {
-            "physique" => FoxGuiTheme.CombatAccent,
-            "cohesion" => FoxGuiTheme.SocialAccent,
-            "routine" => FoxGuiTheme.SurvivalAccent,
-            "labor" => FoxGuiTheme.CommandsAccent,
-            "expeditions" => FoxGuiTheme.ReturnAccent,
-            "den-life" => FoxGuiTheme.SocialAccent,
-            "work-cart" => FoxGuiTheme.OverviewAccent,
-            _ => FoxGuiTheme.Accent
-        };
-    }
-
-    private static void DrawPackTalentGlyph(Context ctx, double x, double y, double[] accent)
-    {
-        ctx.SetSourceRGBA(accent[0], accent[1], accent[2], 0.86);
-        ctx.Arc(x + 21, y + 26, 8, 0, Math.PI * 2);
-        ctx.Fill();
-        ctx.Arc(x + 10, y + 13, 4, 0, Math.PI * 2);
-        ctx.Arc(x + 20, y + 8, 4, 0, Math.PI * 2);
-        ctx.Arc(x + 31, y + 13, 4, 0, Math.PI * 2);
-        ctx.Fill();
-    }
-
-    private void DrawPackTalentTooltip(
-        Context ctx,
-        FoxPackStatePacket current,
-        PackTalentDefinition talent,
-        PackTalentGroup group,
-        int width,
-        int height,
-        double nodeStartX,
-        double nodeStartY,
-        double nodeWidth,
-        double nodeHeight,
-        double columnGap,
-        double rowGap)
-    {
-        double cardX = nodeStartX + talent.Column * (nodeWidth + columnGap);
-        double cardY = nodeStartY + talent.Row * (nodeHeight + rowGap);
-        double tooltipWidth = 402;
-        double tooltipHeight = talent.Repeatable ? 286 : 230;
-        double x = cardX + nodeWidth + 12;
-        if (x + tooltipWidth > width - 8)
-        {
-            x = Math.Max(8, cardX - tooltipWidth - 12);
-        }
-        double y = Math.Clamp(cardY, 8, height - tooltipHeight - 8);
-        double[] accent = GetPackTalentAccent(group.Id);
-        DrawRect(ctx, x + 5, y + 5, tooltipWidth, tooltipHeight, FoxGuiTheme.TooltipShadow);
-        DrawRect(ctx, x - 2, y - 2, tooltipWidth + 4, tooltipHeight + 4, accent);
-        DrawRect(ctx, x, y, tooltipWidth, tooltipHeight, FoxGuiTheme.TooltipBackground);
-        DrawWrapped(ctx, talent.Name, x + 14, y + 25, tooltipWidth - 132, 16, TextWhite, 2, 17);
-        bool unlocked = IsPackTalentUnlocked(current, talent.Id);
-        int rank = GetPackTalentRank(current, talent);
-        FoxGuiTheme.DrawBadge(ctx, x + tooltipWidth - 108, y + 10, 94, 23, talent.Implemented);
-        DrawText(ctx, !talent.Implemented ? "Prototype" : unlocked ? "Unlocked" : "Available",
-            x + tooltipWidth - 98, y + 27, 11, talent.Implemented ? TextGreen : TextGold);
-
-        DrawText(ctx, "Effect", x + 14, y + 70, 13, accent);
-        bool prerequisiteMet = string.IsNullOrWhiteSpace(talent.ParentId)
-            || IsPackTalentUnlocked(current, talent.ParentId);
-        string effect = talent.Implemented
-            ? talent.Repeatable
-                ? BuildRepeatableTalentDescription(talent, rank)
-                : talent.Description
-            : "A pack-wide talent placeholder. Its effect and purchase rules will be defined after this board's layout is approved.";
-        DrawWrapped(ctx,
-            effect,
-            x + 14, y + 91, tooltipWidth - 28, 16, TextWhite, talent.Repeatable ? 6 : 3, 13);
-        double availabilityRuleY = talent.Repeatable ? y + 194 : y + 142;
-        FoxGuiTheme.DrawSectionRule(ctx, x + 14, availabilityRuleY, tooltipWidth - 28);
-        DrawText(ctx, "Availability", x + 14, availabilityRuleY + 22, 13, accent);
-        string availability = !talent.Implemented
-            ? "Proof-of-concept only. No purchase or gameplay effect is active yet."
-            : talent.Repeatable
-            ? $"Next rank costs {GetNextRepeatableTalentCost(rank)} pack points. Permanent: it cannot be refunded or removed by respec."
-            : unlocked
-            ? "Unlocked for the whole pack. This talent has no additional ranks."
-            : prerequisiteMet
-            ? $"Costs {talent.UnlockCost} pack points."
-            : $"Unlock {PackTalentCatalog.GetTalent(talent.ParentId)?.Name ?? talent.ParentId} first.";
-        DrawWrapped(ctx,
-            availability,
-            x + 14, availabilityRuleY + 43, tooltipWidth - 28, 16, TextMuted, talent.Repeatable ? 3 : 2, 13);
     }
 
     private void DrawLastTrip(Context ctx, FoxPackStatePacket current, int width)
     {
         List<FoxExpeditionSummaryPacket> reports = GetExpeditionReports(current);
         FoxExpeditionSummaryPacket report = GetSelectedExpeditionReport(current);
-        DrawText(ctx, "Expedition reports", 14, ContentY, 18, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-expedition-reports"), 14, ContentY, 18, TextGold);
         if (report == null || string.IsNullOrWhiteSpace(report.Type))
         {
             DrawRect(ctx, 14, ContentY + 24, width - 38, 92, TextPanel);
-            DrawText(ctx, "No completed expedition has been recorded for this pack yet.",
+            DrawText(ctx, CompanionLang.Get("ui-no-completed-expedition-has-been-recorded-for-this-pack-ye"),
                 28, ContentY + 62, 16, TextWhite);
             return;
         }
@@ -1466,12 +1223,12 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
             ?? new List<FoxExpeditionMemberSummaryPacket>();
         Dictionary<string, string> labels = BuildSummaryLabels(members);
         int reportIndex = Math.Max(0, reports.FindIndex(candidate => candidate.ExpeditionId == report.ExpeditionId));
-        DrawButton(ctx, confirmDeleteReportId == report.ExpeditionId ? "CONFIRM DELETE" : "Delete report",
+        DrawButton(ctx, confirmDeleteReportId == report.ExpeditionId ? CompanionLang.Get("ui-confirm-delete") : CompanionLang.Get("ui-delete-report"),
             width - 688, ContentY - 8, 180, 30, true);
-        DrawButton(ctx, "Previous", width - 480, ContentY - 8, 94, 30, reportIndex < reports.Count - 1);
-        DrawButton(ctx, "Next", width - 378, ContentY - 8, 72, 30, reportIndex > 0);
-        DrawText(ctx, $"{reportIndex + 1} of {reports.Count}", width - 294, ContentY + 12, 12, TextMuted);
-        DrawButton(ctx, lastTripDetailsOpen ? "Read field report" : "Open exact ledger",
+        DrawButton(ctx, CompanionLang.Get("ui-previous"), width - 480, ContentY - 8, 94, 30, reportIndex < reports.Count - 1);
+        DrawButton(ctx, CompanionLang.Get("ui-next"), width - 378, ContentY - 8, 72, 30, reportIndex > 0);
+        DrawText(ctx, CompanionLang.Get("ui-of", reportIndex + 1, reports.Count), width - 294, ContentY + 12, 12, TextMuted);
+        DrawButton(ctx, lastTripDetailsOpen ? CompanionLang.Get("ui-read-field-report") : CompanionLang.Get("ui-open-exact-ledger"),
             width - 210, ContentY - 8, 182, 30, true);
         if (!lastTripDetailsOpen)
         {
@@ -1480,7 +1237,7 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
         }
         DrawRect(ctx, 14, ContentY + 22, width - 38, 232, TextPanel);
         DrawText(ctx,
-            $"{report.Name}   |   Party: {members.Count}   |   Strength {report.ExpeditionStrength:0.#}/{report.TargetStrength:0.#}",
+            CompanionLang.Get("ui-party-strength", report.Name, members.Count, report.ExpeditionStrength, report.TargetStrength),
             28, ContentY + 48, 18, TextWhite);
 
         string travel = $"Travel: {FormatExpeditionHours(report.PlannedDurationHours)}";
@@ -1502,7 +1259,7 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
                     ? "Protection: secured trails"
                     : "Protection: none";
         DrawText(ctx, protection, 28, ContentY + 93, 14, TextMuted);
-        DrawWrapped(ctx, $"Outcome: {FriendlyReportGrammar(report.Result)}", 28, ContentY + 116,
+        DrawWrapped(ctx, CompanionLang.Get("ui-outcome", FriendlyReportGrammar(report.Result)), 28, ContentY + 116,
             width - 66, 16, TextWhite, 3, 13);
 
         List<ExpeditionStoryEventRecord> storyEvents = report.Story?.Events
@@ -1517,7 +1274,7 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
             : "Brought back: " + string.Join(", ", report.LootItems.Select(item => $"{item.Count}x {item.Name}"));
         DrawWrapped(ctx, loot, 28, ContentY + 207, width - 66, 16, TextGold, 2, 13);
 
-        DrawText(ctx, "Party details", 14, ContentY + 270, 17, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-party-details"), 14, ContentY + 270, 17, TextGold);
         double rowStartY = ContentY + 280;
         const double rowHeight = 88d;
         const double viewportHeight = 236d;
@@ -1556,7 +1313,7 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
     {
         double panelY = ContentY + 43;
         FoxGuiTheme.DrawPanel(ctx, 14, panelY, width - 38, 450, true);
-        DrawText(ctx, $"Field report — {report.Name}", 32, panelY + 32, 23, TextWhite);
+        DrawText(ctx, CompanionLang.Get("ui-field-report", report.Name), 32, panelY + 32, 23, TextWhite);
         FoxGuiTheme.DrawSectionRule(ctx, 32, panelY + 43, width - 92);
 
         FoxExpeditionMemberSummaryPacket lead = members.FirstOrDefault(member =>
@@ -1604,9 +1361,9 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
             : "The cart held " + string.Join(", ", report.LootItems.OrderByDescending(item => item.Count).Take(5)
                 .Select(item => $"{item.Count} {item.Name}"))
                 + (report.LootItems.Count > 5 ? ", and several smaller finds." : ".");
-        DrawText(ctx, "Quartermaster's note", 32, panelY + 354, 16, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-quartermaster-s-note"), 32, panelY + 354, 16, TextGold);
         DrawWrapped(ctx, cargo, 32, panelY + 378, width - 74, 18, TextMuted, 4, 14);
-        DrawText(ctx, "Open the exact ledger for every companion, talent, strength figure, and cargo stack.",
+        DrawText(ctx, CompanionLang.Get("ui-open-the-exact-ledger-for-every-companion-talent-strength"),
             32, panelY + 434, 12, TextGold);
     }
 
@@ -1682,30 +1439,30 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
 
     private void DrawCache(Context ctx, FoxPackStatePacket current, int width)
     {
-        DrawText(ctx, "Expedition cache", 14, ContentY, 18, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-expedition-cache"), 14, ContentY, 18, TextGold);
         DrawText(ctx, cartAccess
             ? current.CargoUnloadingActive
-                ? "Unloading is active; companions will keep cycling between cart and box."
-                : "Rewards remain saved here until you claim them or have companions deliver them."
-            : "Rewards remain saved here until claimed. Clear the cache before another expedition.", 160, ContentY, 14, TextMuted);
+                ? CompanionLang.Get("ui-unloading-is-active-companions-will-keep-cycling-between-c")
+                : CompanionLang.Get("ui-rewards-remain-saved-here-until-you-claim-them-or-have-com")
+            : CompanionLang.Get("ui-rewards-remain-saved-here-until-claimed-clear-the-cache-be"), 160, ContentY, 14, TextMuted);
         List<FoxPackLootItemPacket> loot = current.LootItems ?? new List<FoxPackLootItemPacket>();
         double y = ContentY + 30;
         if (current.RecruitmentReady)
         {
             DrawRect(ctx, 14, y, width - 38, 88, TextSelectedPanel);
             DrawText(ctx, current.PendingRecruitmentCount > 1
-                ? $"Recruitment results ready: {current.PendingRecruitmentCount}"
-                : "Recruitment result ready", 28, y + 24, 17, TextWhite);
-            DrawText(ctx, $"Claiming adds a tamed {current.RecruitmentType.ToLowerInvariant()} to your pack nearby.", 28, y + 45, 14, TextMuted);
-            DrawButton(ctx, current.PendingRecruitmentCount > 1 ? "Claim next companion" : "Claim companion", 28, y + 53, 190, 28, true);
+                ? CompanionLang.Get("ui-recruitment-results-ready", current.PendingRecruitmentCount)
+                : CompanionLang.Get("ui-recruitment-result-ready"), 28, y + 24, 17, TextWhite);
+            DrawText(ctx, CompanionLang.Get("ui-claiming-adds-a-tamed-to-your-pack-nearby", current.RecruitmentType.ToLowerInvariant()), 28, y + 45, 14, TextMuted);
+            DrawButton(ctx, current.PendingRecruitmentCount > 1 ? CompanionLang.Get("ui-claim-next-companion") : CompanionLang.Get("ui-claim-companion"), 28, y + 53, 190, 28, true);
             y += 108;
         }
 
         if (loot.Count == 0 && !current.RecruitmentReady)
         {
             DrawRect(ctx, 14, y, width - 38, 84, TextPanel);
-            DrawText(ctx, "The cache is empty. New expeditions may begin.", 28, y + 32, 17, TextWhite);
-            DrawText(ctx, "Nothing is waiting to be claimed or delivered.", 28, y + 57, 13, TextMuted);
+            DrawText(ctx, CompanionLang.Get("ui-the-cache-is-empty-new-expeditions-may-begin"), 28, y + 32, 17, TextWhite);
+            DrawText(ctx, CompanionLang.Get("ui-nothing-is-waiting-to-be-claimed-or-delivered"), 28, y + 57, 13, TextMuted);
         }
         else
         {
@@ -1725,16 +1482,16 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
             {
                 DrawScrollbar(ctx, width - 18, itemStartY, loot.Count * 48d, cacheScrollOffset, itemViewportHeight);
             }
-            DrawButton(ctx, "Claim all items", 14, 520, 230, 35, true);
+            DrawButton(ctx, CompanionLang.Get("ui-claim-all-items"), 14, 520, 230, 35, true);
             if (cartAccess) DrawButton(ctx,
-                current.CargoUnloadingActive ? "Stop unloading" : "Empty cart with companions",
+                current.CargoUnloadingActive ? CompanionLang.Get("ui-stop-unloading") : CompanionLang.Get("ui-empty-cart-with-companions"),
                 254, 520, 250, 35, true);
         }
 
         int activeExpeditionCount = GetActiveExpeditions(current).Count;
         if (activeExpeditionCount > 0)
         {
-            DrawText(ctx, $"Expeditions underway: {activeExpeditionCount}/{Math.Max(1, current.ExpeditionCapacity)}", 14, 582, 16, TextGold);
+            DrawText(ctx, CompanionLang.Get("ui-expeditions-underway", activeExpeditionCount, Math.Max(1, current.ExpeditionCapacity)), 14, 582, 16, TextGold);
         }
     }
 
@@ -1832,9 +1589,9 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
             }
             else
             {
-                if (x >= 18 && x < 300) SelectTab(RosterTab);
-                else if (x >= 310 && x < 592) SelectTab(CacheTab);
-                else if (x >= 602 && x < 884) SelectTab(ArchivedTab);
+                if (x >= 18 && x < 192) SelectTab(RosterTab);
+                else if (x >= 200 && x < 324) SelectTab(CacheTab);
+                else if (x >= 332 && x < 472) SelectTab(ArchivedTab);
             }
             Redraw();
             return;
@@ -1849,6 +1606,24 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
             return;
         }
 
+        if (y >= 102 && y <= 136 && x >= 18 && x <= 420)
+        {
+            if (activeTab is CacheTab or CampSettingsTab)
+            {
+                if (x < 200) SelectTab(CacheTab);
+                else if (x >= 208) SelectTab(CampSettingsTab);
+                Redraw();
+                return;
+            }
+            if (cartAccess && activeTab is LastTripTab or ArchivedTab)
+            {
+                if (x < 200) SelectTab(LastTripTab);
+                else if (x >= 208) SelectTab(ArchivedTab);
+                Redraw();
+                return;
+            }
+        }
+
         switch (activeTab)
         {
             case RosterTab:
@@ -1859,6 +1634,9 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
                 break;
             case CacheTab:
                 HandleCacheOverviewClick(current, x, y);
+                break;
+            case CampSettingsTab:
+                HandleJournalCampSettings(current, x, y);
                 break;
             case ExpeditionsTab:
                 if (expeditionPartyPlannerOpen) HandleExpeditionPartyPlannerClick(current, x, y);
@@ -1871,73 +1649,12 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
                 HandleRoutesOverviewClick(current, x, y);
                 break;
             case PackTalentsTab:
-                HandlePackTalentsOverviewClick(current, x, y);
+                HandlePackTalentsOverviewClick(x, y);
                 break;
             case LastTripTab:
                 HandleReportsOverviewClick(current, x, y);
                 break;
         }
-    }
-
-    private void HandlePackTalentClick(double x, double y, int width)
-    {
-        const double groupTabY = ContentY + 28;
-        const double groupTabHeight = 31;
-        const double groupTabGap = 6;
-        double groupTabWidth = (width - 28 - groupTabGap * (PackTalentCatalog.Groups.Count - 1))
-            / PackTalentCatalog.Groups.Count;
-        if (y >= groupTabY && y <= groupTabY + groupTabHeight)
-        {
-            for (int index = 0; index < PackTalentCatalog.Groups.Count; index++)
-            {
-                double tabX = 14 + index * (groupTabWidth + groupTabGap);
-                if (x >= tabX && x <= tabX + groupTabWidth)
-                {
-                    activePackTalentGroup = PackTalentCatalog.Groups[index].Id;
-                    FoxGuiTheme.PlayNavigation(api);
-                    Redraw();
-                    return;
-                }
-            }
-        }
-
-        PackTalentDefinition talent = FindHoveredPackTalent(x, y, width);
-        if (talent == null || !talent.Implemented || state == null
-            || (!talent.Repeatable && IsPackTalentUnlocked(state, talent.Id))
-            || (!string.IsNullOrWhiteSpace(talent.ParentId)
-                && !IsPackTalentUnlocked(state, talent.ParentId))
-            || state.PackPoints < (talent.Repeatable ? GetNextRepeatableTalentCost(GetPackTalentRank(state, talent)) : talent.UnlockCost))
-        {
-            return;
-        }
-
-        FoxGuiTheme.PlayAction(api);
-        system.SendFoxSocialAction(
-            sourceEntityId,
-            FoxSocialRequestAction.UnlockPackTalent,
-            talent.Id);
-    }
-
-    private static string BuildRepeatableTalentDescription(PackTalentDefinition talent, int rank)
-    {
-        if (string.Equals(talent.Id, "many-trails", StringComparison.Ordinal))
-        {
-            int currentCapacity = rank >= int.MaxValue - FoxPackRepository.BaseExpeditionCapacity
-                ? int.MaxValue
-                : FoxPackRepository.BaseExpeditionCapacity + rank;
-            int nextCapacity = currentCapacity == int.MaxValue ? int.MaxValue : currentCapacity + 1;
-            return $"Permanent pack upgrade; cannot be refunded or removed by respec. Current: {currentCapacity} active expedition slots. Next: {nextCapacity}. Existing parties keep running independently; launching is blocked while cart rewards remain unclaimed.";
-        }
-        int currentHome = (int)Math.Round(FeralKinshipCompanionSystem.BaseCompanionCampRadius * (1d + rank * 0.10d));
-        int currentCart = (int)Math.Round(FeralKinshipCompanionSystem.BaseWorkCartRadius * (1d + rank * 0.10d));
-        int nextHome = (int)Math.Round(FeralKinshipCompanionSystem.BaseCompanionCampRadius * (1d + (rank + 1) * 0.10d));
-        int nextCart = (int)Math.Round(FeralKinshipCompanionSystem.BaseWorkCartRadius * (1d + (rank + 1) * 0.10d));
-        return $"Permanent pack upgrade; cannot be refunded or removed by respec. Current: home ~{currentHome} blocks, Work Cart ~{currentCart} blocks. Next: home ~{nextHome}, Work Cart ~{nextCart}. Work Cart range is horizontal; its vertical cylinder remains unlimited.";
-    }
-
-    private static int GetNextRepeatableTalentCost(int rank)
-    {
-        return rank >= int.MaxValue ? int.MaxValue : Math.Max(1, rank + 1);
     }
 
     private void DrawHelpOverlay(Context ctx, int width, int height)
@@ -1971,7 +1688,7 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
         FoxGuiTheme.DrawOverlay(ctx, width, height, TextButtonDisabled);
         string titleKey = cartAccess ? "guide-pack-cart-title" : "guide-pack-title";
         string bylineKey = cartAccess ? "guide-pack-cart-byline" : "guide-pack-byline";
-        string textKey = cartAccess ? "guide-pack-cart-text" : "guide-pack-text";
+        string textKey = cartAccess ? "journal-guide-cart" : "guide-pack-text";
         DrawText(ctx, Lang.Get("feralkinshipcompanions:" + titleKey), 30, 45, 23, TextWhite);
         DrawText(ctx, Lang.Get("feralkinshipcompanions:" + bylineKey), 30, 73, 15, TextGold);
         if (cartAccess)
@@ -2643,6 +2360,8 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
             {
                 Type = current.ExpeditionType,
                 RemainingSeconds = current.ExpeditionRemainingSeconds,
+                StartedTotalHours = current.ExpeditionStartedTotalHours,
+                ElapsedSeconds = current.ExpeditionElapsedSeconds,
                 SelectedFoxIds = current.ExpeditionSelectedFoxIds ?? new List<string>(),
                 Strength = current.ExpeditionStrength,
                 TargetStrength = current.ExpeditionTargetStrength,
@@ -2704,7 +2423,7 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
     {
         int activeCount = state?.Members?.Count ?? 0;
         rosterScrollOffset = Math.Min(rosterScrollOffset,
-            Math.Max(0d, VisibleRoster(state).Count * OverviewRowHeight - OverviewListHeight));
+            Math.Max(0d, VisibleRoster(state).Count * JournalRosterRow - RosterList.Height));
         archivedScrollOffset = Math.Min(archivedScrollOffset,
             Math.Max(0d, VisibleArchive(state).Count * OverviewRowHeight - OverviewListHeight));
         expeditionScrollOffset = Math.Min(expeditionScrollOffset, expeditionPartyPlannerOpen
@@ -2714,16 +2433,14 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
             Math.Max(0d, activeCount * ScavengePartyRowHeight - ScavengePartyViewportHeight));
         int activeExpeditionCount = GetActiveExpeditions(state).Count;
         activeExpeditionScrollOffset = Math.Min(activeExpeditionScrollOffset,
-            activeExpeditionCount * 48d > 116d
-                ? Math.Max(0d, activeExpeditionCount * 48d - 116d)
+            activeExpeditionCount * ActiveTimerRowHeight > ActiveTimerViewportHeight
+                ? Math.Max(0d, activeExpeditionCount * ActiveTimerRowHeight - ActiveTimerViewportHeight)
                 : 0d);
         int lootCount = state?.LootItems?.Count ?? 0;
         double cacheViewportHeight = CacheRowsHeight;
         cacheScrollOffset = Math.Min(cacheScrollOffset, lootCount * CacheRowHeight > cacheViewportHeight
             ? Math.Max(0d, lootCount * CacheRowHeight - cacheViewportHeight)
             : 0d);
-        packTalentScrollOffset = Math.Min(packTalentScrollOffset,
-            Math.Max(0d, PackTalentContentHeight(PackTalentCatalog.Get(activePackTalentGroup)) - TalentViewportHeight));
         reportListScrollOffset = Math.Min(reportListScrollOffset,
             Math.Max(0d, GetExpeditionReports(state).Count * ReportRowHeight - ReportRowsHeight));
         int lastTripMembers = GetSelectedExpeditionReport(state)?.Members?.Count ?? 0;
@@ -2818,12 +2535,14 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
     }
 
     private static bool IsExpeditionEligible(FoxPackMemberPacket member) =>
-        !member.IsJuvenile
+        !member.OwnedByAnotherPackMember
+        && !member.IsJuvenile
         && !FotsaSpeciesBonusCatalog.IsJuvenile(member.AppearanceCode)
         && IsSelectableStatus(member.Status);
 
     private static bool IsRescueTarget(FoxPackMemberPacket member) =>
-        member.RescueRecoverable
+        !member.OwnedByAnotherPackMember
+        && member.RescueRecoverable
         && (string.Equals(member.Status, "MIA", StringComparison.OrdinalIgnoreCase)
             || string.Equals(member.Status, "Not currently loaded", StringComparison.OrdinalIgnoreCase));
 
@@ -2863,20 +2582,28 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface : GuiElementF
     private void SelectTab(string tab)
     {
         activeTab = tab;
-        if (!string.Equals(tab, PackTalentsTab, StringComparison.Ordinal))
-        {
-            hoveredPackTalentId = string.Empty;
-            hoveredPackTalentGroupId = string.Empty;
-        }
+        rosterPicker = "";
+        rosterSearch.Blur();
+        talentJournal.BlurSearch();
         FoxGuiTheme.PlayNavigation(api);
     }
 
     private void DrawTab(Context ctx, string label, string tab, double x, double y, double width)
     {
-        bool selected = activeTab == tab || tab == ExpeditionsTab && activeTab is ScavengeTab or RoutesTab;
-        FoxGuiTheme.DrawTabSurface(ctx, x, y, width, TabHeight, selected, false, TextGold);
-        DrawText(ctx, Trim(label, width <= 165 ? 20 : 42), x + 10, y + TabHeight / 2 + 6, width < 125 ? 13 : 14,
-            selected ? TextGold : TextWhite);
+        bool selected = activeTab == tab
+            || tab == ExpeditionsTab && activeTab is ScavengeTab or RoutesTab
+            || tab == CacheTab && activeTab == CampSettingsTab
+            || tab == LastTripTab && activeTab == ArchivedTab;
+        string icon = tab switch
+        {
+            RosterTab => "companions",
+            ExpeditionsTab => "expeditions",
+            CacheTab => "cache",
+            PackTalentsTab => "pack-talents",
+            _ => "records"
+        };
+        CompanionJournalUi.Tab(ctx, journalArt, new JournalRect(x, y, width, TabHeight),
+            "tabs/" + icon, label, selected);
     }
 
     private static void DrawScrollbar(Context ctx, double x, double y, double contentHeight, double offset)

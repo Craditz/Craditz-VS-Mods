@@ -17,7 +17,7 @@ namespace FeralKinshipCompanions;
 // until broken; their single returned item places a compact replacement.
 public sealed class BlockFeralKinshipLargeFlap : Block, IClaimTraverseable
 {
-    internal readonly record struct Cell(int Size, string Side, int U, int V, bool Legacy = false)
+    internal readonly record struct Cell(int Size, string Side, int U, int V, bool Legacy = false, bool Camp = false)
     {
         internal int Width => Legacy ? Size + 2 : Size;
         internal int Height => Legacy ? Size + 1 : Size;
@@ -25,7 +25,7 @@ public sealed class BlockFeralKinshipLargeFlap : Block, IClaimTraverseable
         internal (int X, int Z) Axis => Side switch { "north" => (1, 0), "east" => (0, 1), "south" => (-1, 0), _ => (0, -1) };
         internal BlockPos At(BlockPos root, int u, int v) { var a = Axis; return root.AddCopy(a.X * u, v, a.Z * u); }
         internal BlockPos RootAt(BlockPos pos) => At(pos, -U, -V);
-        internal AssetLocation Code(int u, int v, string? side = null) => new("feralkinshipcompanions", $"{(Legacy ? "largefoxflap" : "compactfoxflap")}-{Size}-{u}-{v}-{side ?? Side}");
+        internal AssetLocation Code(int u, int v, string? side = null) => new("feralkinshipcompanions", $"{(Camp ? "campfoxflap" : Legacy ? "largefoxflap" : "compactfoxflap")}-{Size}-{u}-{v}-{side ?? Side}");
         internal AssetLocation ItemCode => new("feralkinshipcompanions", $"compactfoxflap-{Size}-0-0-north");
     }
     internal static bool Describe(Block block, out Cell cell)
@@ -33,20 +33,43 @@ public sealed class BlockFeralKinshipLargeFlap : Block, IClaimTraverseable
         cell = default;
         if (block is not BlockFeralKinshipLargeFlap || block.Code?.Domain != "feralkinshipcompanions") return false;
         var p = block.Code.Path.Split('-');
-        if (p.Length != 5 || p[0] is not ("largefoxflap" or "compactfoxflap") || !int.TryParse(p[1], out int n) || n is not (2 or 3)
+        if (p.Length != 5 || p[0] is not ("largefoxflap" or "compactfoxflap" or "campfoxflap")
+            || !int.TryParse(p[1], out int n) || n is not (2 or 3) || p[0] == "campfoxflap" && n != 2
             || !int.TryParse(p[2], out int u) || u < 0 || u >= (p[0] == "largefoxflap" ? n + 2 : n)
             || !int.TryParse(p[3], out int v) || v < 0 || v >= (p[0] == "largefoxflap" ? n + 1 : n)
             || p[4] is not ("north" or "east" or "south" or "west")) return false;
-        cell = new(n, p[4], u, v, p[0] == "largefoxflap"); return true;
+        cell = new(n, p[4], u, v, p[0] == "largefoxflap", p[0] == "campfoxflap"); return true;
     }
     private sealed class Operations { internal readonly HashSet<(int, int, int, int)> Active = new(); }
     private static readonly ConditionalWeakTable<IWorldAccessor, Operations> operations = new();
     private static (int, int, int, int) Key(BlockPos p) => (p.dimension, p.X, p.Y, p.Z);
     private static bool Busy(IWorldAccessor w, BlockPos root) => operations.GetOrCreateValue(w).Active.Contains(Key(root));
     private Cuboidf[]? cachedBoxes;
+    private Cuboidf[]? sealedBoxes;
     internal static Cuboidf[] Geometry(Cell cell)
     {
-        if (!cell.Legacy) return Array.Empty<Cuboidf>(); // Flexible leather, no rigid posts/header.
+        // The camp keeps a full 2x2 opening. Its visible frame is outside the
+        // companion collision calculation; wild actors still hit the panel.
+        if (cell.Camp) return Array.Empty<Cuboidf>();
+        if (!cell.Legacy)
+        {
+            var boxes = new List<Cuboidf>();
+            if (cell.U == 0) boxes.Add(new Cuboidf(0, 0, .4375f, .09375f, 1, .5625f));
+            if (cell.U == cell.Size - 1) boxes.Add(new Cuboidf(.90625f, 0, .4375f, 1, 1, .5625f));
+            if (cell.V == cell.Size - 1) boxes.Add(new Cuboidf(0, .96875f, .4375f, 1, 1, .5625f));
+            for (int i = 0; i < boxes.Count; i++)
+            {
+                Cuboidf frame = boxes[i];
+                boxes[i] = cell.Side switch
+                {
+                    "east" => new Cuboidf(frame.Z1, frame.Y1, frame.X1, frame.Z2, frame.Y2, frame.X2),
+                    "south" => new Cuboidf(1-frame.X2, frame.Y1, frame.Z1, 1-frame.X1, frame.Y2, frame.Z2),
+                    "west" => new Cuboidf(frame.Z1, frame.Y1, 1-frame.X2, frame.Z2, frame.Y2, 1-frame.X1),
+                    _ => frame
+                };
+            }
+            return boxes.ToArray();
+        }
         // Posts occupy complete side cells; header starts above the passage.
         if (cell.U != 0 && cell.U != cell.Size + 1 && cell.V != cell.Size) return Array.Empty<Cuboidf>();
         var b = new Cuboidf(0, 0, .4375f, 1, cell.V == cell.Size ? .125f : 1, .5625f);
@@ -54,7 +77,13 @@ public sealed class BlockFeralKinshipLargeFlap : Block, IClaimTraverseable
         return new[] { b };
     }
     public override Cuboidf[] GetCollisionBoxes(IBlockAccessor accessor, BlockPos pos)
-        => cachedBoxes ??= Describe(this, out Cell c) ? Geometry(c) : Array.Empty<Cuboidf>();
+    {
+        if (!Describe(this, out Cell c)) return base.GetCollisionBoxes(accessor, pos);
+        if (CompanionFlapAccess.Permitted) return cachedBoxes ??= Geometry(c);
+        return sealedBoxes ??= new[] { c.Side is "east" or "west"
+            ? new Cuboidf(.4375f, 0, 0, .5625f, 1, 1)
+            : new Cuboidf(0, 0, .4375f, 1, 1, .5625f) };
+    }
     public override int GetRetention(BlockPos pos, BlockFacing facing, EnumRetentionType type) => 3;
     public override float GetTraversalCost(BlockPos pos, EnumAICreatureType type) => 0;
 
@@ -71,6 +100,7 @@ public sealed class BlockFeralKinshipLargeFlap : Block, IClaimTraverseable
     public override bool TryPlaceBlock(IWorldAccessor world, IPlayer byPlayer, ItemStack stack, BlockSelection selection, ref string failureCode)
     {
         if (!Describe(this, out Cell c) || !c.Root) { failureCode = "largeflap-root-only"; return false; }
+        if (c.Camp) { failureCode = "camp-built-only"; return false; }
         c = c with { Legacy = false }; // Includes old inventory stacks without converting placed blocks.
         string side = byPlayer == null ? c.Side : SuggestedHVOrientation(byPlayer, selection)[0].Code;
         if (world.GetBlock(c.Code(0, 0, side)) is not BlockFeralKinshipLargeFlap root) { failureCode = "largeflap-missing-variant"; return false; }
@@ -163,7 +193,7 @@ public sealed class BlockFeralKinshipLargeFlap : Block, IClaimTraverseable
             // finish exact matching cleanup later, without a premature drop.
             foreach (var x in members.OrderBy(x => x.U == 0 && x.V == 0 ? 1 : 0))
                 if (skip == null || !x.Pos.Equals(skip)) a.SetBlock(0, x.Pos);
-            if (drop && hadRoot && (player == null || player.WorldData.CurrentGameMode != EnumGameMode.Creative)
+            if (!c.Camp && drop && hadRoot && (player == null || player.WorldData.CurrentGameMode != EnumGameMode.Creative)
                 && world.GetBlock(c.ItemCode) is Block item)
                 world.SpawnItemEntity(new ItemStack(item), root.ToVec3d().Add(.5, .2, .5));
             return true;
@@ -234,12 +264,12 @@ public sealed class BlockFeralKinshipLargeFlap : Block, IClaimTraverseable
     }
     public override ItemStack[] GetDrops(IWorldAccessor world, BlockPos pos, IPlayer player, float multiplier = 1)
     {
-        if (!Describe(this, out Cell c) || !c.Root || multiplier <= 0
+        if (!Describe(this, out Cell c) || c.Camp || !c.Root || multiplier <= 0
             || world.BlockAccessor.GetBlockEntity(pos) is not BlockEntityFeralKinshipLargeFlap be || !be.Committed) return Array.Empty<ItemStack>();
         return new[] { new ItemStack(world.GetBlock(c.ItemCode)) };
     }
     public override ItemStack OnPickBlock(IWorldAccessor world, BlockPos pos)
-        => Describe(this, out Cell c) ? new ItemStack(world.GetBlock(c.ItemCode)) : base.OnPickBlock(world, pos);
+        => Describe(this, out Cell c) ? c.Camp ? null! : new ItemStack(world.GetBlock(c.ItemCode)) : base.OnPickBlock(world, pos);
     public override AssetLocation GetRotatedBlockCode(int angle)
     {
         if (!Describe(this, out Cell c)) return Code;

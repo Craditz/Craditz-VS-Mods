@@ -47,6 +47,7 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial
     private bool rebuildingCompanionBackpack;
     private ItemStack? pendingCompanionBackpackStack;
     private bool pendingCompanionBackpackLocked;
+    private bool pendingCompanionBackpackSupportsSupplies;
     private string pendingCompanionBackpackTitle = string.Empty;
     private bool pendingCompanionBackpackRefresh;
     private bool companionBackpackRefreshQueued;
@@ -57,6 +58,9 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial
     internal ItemStack? CompanionBackpackStack => companionBackpackEquipment?[0].Itemstack;
     internal bool HasCompanionBackpack =>
         CompanionBackpackStack?.Collectible?.GetCollectibleInterface<IHeldBag>() != null;
+
+    internal bool CanManageBackpackEquipment(IPlayer viewer) =>
+        FeralKinshipCompanionSystem.GetCompanionOwnerUid(entity) == viewer.PlayerUID;
 
     private void InitializeCompanionBackpack()
     {
@@ -112,11 +116,13 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial
 
     internal void RefreshCompanionBackpackLock()
     {
-        bool locked = FeralKinshipCompanionSystem.IsBackpackDeliveryActive(entity);
+        bool locked = FeralKinshipCompanionSystem.IsCompanionTransportBusy(entity);
         if (companionBackpackEquipment != null)
         {
-            companionBackpackEquipment.PutLocked = locked;
-            companionBackpackEquipment.TakeLocked = locked;
+            bool equipmentLocked = locked || entity.Api is ICoreClientAPI client
+                && client.World.Player is IPlayer viewer && !CanManageBackpackEquipment(viewer);
+            companionBackpackEquipment.PutLocked = equipmentLocked;
+            companionBackpackEquipment.TakeLocked = equipmentLocked;
         }
         if (companionBackpackContents != null)
         {
@@ -153,6 +159,16 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial
             SaveCompanionBackpackToEntity();
             GetSystem().OnCompanionBackpackChanged(entity);
         }
+    }
+
+    // Reconcile packed native contents without re-entering external dirty
+    // listeners after a handoff was interrupted.
+    internal void FlushCompanionBackpackContents()
+    {
+        if(companionBackpackContents==null||companionBagInventory==null)return;
+        foreach(ItemSlot slot in companionBackpackContents)
+            if(slot is ItemSlotBagContent bagSlot)companionBagInventory.SaveSlotIntoBag(bagSlot);
+        SaveCompanionBackpackToEntity();
     }
 
     private void SaveCompanionBackpackToEntity()
@@ -217,7 +233,8 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial
         InitializeCompanionBackpack();
         RefreshCompanionBackpackLock();
         if (companionBackpackEquipment == null || companionBackpackContents == null) return;
-        player.InventoryManager.OpenInventory(companionBackpackEquipment);
+        if (CanManageBackpackEquipment(player))
+            player.InventoryManager.OpenInventory(companionBackpackEquipment);
         player.InventoryManager.OpenInventory(companionBackpackContents);
     }
 
@@ -233,7 +250,7 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial
         }
     }
 
-    internal void OpenCompanionBackpackClient(ItemStack? stack, bool locked, string title)
+    internal void OpenCompanionBackpackClient(ItemStack? stack, bool locked, string title, bool supportsSupplies)
     {
         if (entity.Api is not ICoreClientAPI capi || !CompanionBackpackClientAvailable(capi))
         {
@@ -247,6 +264,7 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial
         {
             pendingCompanionBackpackStack = stack?.Clone();
             pendingCompanionBackpackLocked = locked;
+            pendingCompanionBackpackSupportsSupplies = supportsSupplies;
             pendingCompanionBackpackTitle = title;
             pendingCompanionBackpackRefresh = true;
             companionBackpackEquipment.PutLocked = true;
@@ -260,7 +278,7 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial
             return;
         }
 
-        ApplyCompanionBackpackClientState(capi, stack, locked, title);
+        ApplyCompanionBackpackClientState(capi, stack, locked, title, supportsSupplies);
     }
 
     // A deferred GUI projection never owns the native/server inventory. Its
@@ -324,10 +342,11 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial
 
                 ItemStack? pendingStack = pendingCompanionBackpackStack;
                 bool pendingLocked = pendingCompanionBackpackLocked;
+                bool pendingSupportsSupplies = pendingCompanionBackpackSupportsSupplies;
                 string pendingTitle = pendingCompanionBackpackTitle;
                 pendingCompanionBackpackRefresh = false;
                 pendingCompanionBackpackStack = null;
-                ApplyCompanionBackpackClientState(capi, pendingStack, pendingLocked, pendingTitle);
+                ApplyCompanionBackpackClientState(capi, pendingStack, pendingLocked, pendingTitle, pendingSupportsSupplies);
             }, 100);
         }
         catch
@@ -341,7 +360,8 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial
         ICoreClientAPI capi,
         ItemStack? stack,
         bool locked,
-        string title)
+        string title,
+        bool supportsSupplies)
     {
         if (!CompanionBackpackClientAvailable(capi) || companionBackpackEquipment == null) return;
 
@@ -350,8 +370,9 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial
         rebuildingCompanionBackpack = false;
         RebuildCompanionBackpackContents();
         InventoryGeneric contents = companionBackpackContents!;
-        companionBackpackEquipment.PutLocked = locked;
-        companionBackpackEquipment.TakeLocked = locked;
+        bool canManageEquipment = CanManageBackpackEquipment(capi.World.Player);
+        companionBackpackEquipment.PutLocked = locked || !canManageEquipment;
+        companionBackpackEquipment.TakeLocked = locked || !canManageEquipment;
         if (companionBackpackContents != null)
         {
             companionBackpackContents.PutLocked = locked;
@@ -367,11 +388,14 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial
             companionBackpackEquipment,
             contents,
             title,
-            locked);
+            locked,
+            supportsSupplies,
+            canManageEquipment);
         if (companionBackpackDialog.TryOpen())
         {
             IPlayer player = capi.World.Player;
-            player.InventoryManager.OpenInventory(companionBackpackEquipment);
+            if (canManageEquipment)
+                player.InventoryManager.OpenInventory(companionBackpackEquipment);
             player.InventoryManager.OpenInventory(contents);
         }
     }
@@ -388,7 +412,8 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial
 
         handled = EnumHandling.PreventSubsequent;
         if (!GetSystem().CanPlayerUseCompanionBackpack(player, entity)
-            || FeralKinshipCompanionSystem.IsBackpackDeliveryActive(entity))
+            || (workspace == 1 && !CanManageBackpackEquipment(player))
+            || FeralKinshipCompanionSystem.IsCompanionTransportBusy(entity))
         {
             return;
         }

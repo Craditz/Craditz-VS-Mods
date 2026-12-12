@@ -45,7 +45,6 @@ public sealed partial class FeralKinshipCompanionSystem
     private readonly Dictionary<string, WorkCartLoggingPlan> activeWorkCartTreeParts =
         new(StringComparer.Ordinal);
     private readonly Queue<WorkCartLoggingPlan> terminalWorkCartLoggingPlans = new();
-    private readonly HashSet<long> workCartLoggingWaitingForDebris = new();
     private int workCartLoggingRoundRobinOffset;
     private bool workCartLoggingStartupRecoveryPending;
 
@@ -61,7 +60,7 @@ public sealed partial class FeralKinshipCompanionSystem
     /// </summary>
     internal bool IsWorkCartLoggingCleanupEnabled(Entity fox)
     {
-        return TryGetAssignedWorkCart(
+        return IsWorkCartDiggingEnabled(fox, requireEnabled: false) || TryGetAssignedWorkCart(
             fox,
             requireLogging: true,
             out _,
@@ -111,7 +110,6 @@ public sealed partial class FeralKinshipCompanionSystem
             || cart == null
             || cartPos == null)
         {
-            workCartLoggingWaitingForDebris.Remove(fox.EntityId);
             return false;
         }
         if (!TryGetFoxStorage(fox, out BlockPos? storagePos) || storagePos == null)
@@ -119,6 +117,9 @@ public sealed partial class FeralKinshipCompanionSystem
             dialogueEvent = "work.logging.no_storage";
             return false;
         }
+
+        if (!TryGetOtherWorkCrew(fox, out var crewCart, out _) || crewCart == null
+            || !CanStartOtherWorkCrewProduction(fox, crewCart, cart)) return false;
 
         // A lower-priority task may have interrupted this fox after it reached
         // the tree. Keep the remembered plan and bite index instead of making
@@ -128,7 +129,6 @@ public sealed partial class FeralKinshipCompanionSystem
             if (IsCurrentWorkCartLoggingPlan(rememberedJob.Plan, cartPos))
             {
                 plan = rememberedJob.Plan;
-                workCartLoggingWaitingForDebris.Remove(fox.EntityId);
                 dialogueEvent = "work.logging.recover_restart";
                 return true;
             }
@@ -136,7 +136,7 @@ public sealed partial class FeralKinshipCompanionSystem
             RemoveWorkCartLoggingWorker(fox.EntityId, rememberedJob.Plan);
         }
 
-        if (!AllowsWellbeingDuty(fox, demanding: true) || IsCartWindDown(fox)) return false;
+        if (!AllowsWellbeingDuty(fox, demanding: true)) return false;
 
         string cartKey = WorkCartPositionKey(cartPos);
         if (!workCartLoggingQueues.TryGetValue(cartKey, out WorkCartLoggingQueueState? queue))
@@ -148,22 +148,10 @@ public sealed partial class FeralKinshipCompanionSystem
         // has enough queued candidates. Only share a tree after the distinct
         // candidates have been exhausted. Joining a plan remains O(1): fox
         // task starts never scan tree parts or perform discovery themselves.
-        if (!queue.PrimaryDebrisPresent
-            && queue.ActivePlans.Count(activePlan => !activePlan.IsTerminal)
+        if (queue.ActivePlans.Count(activePlan => !activePlan.IsTerminal)
                 < Math.Max(1, queue.WorkersAtCartCount)
             && TryDequeueWorkCartLoggingPlan(fox, cart, cartPos, out plan))
-        {
-            if (workCartLoggingWaitingForDebris.Remove(fox.EntityId))
-                dialogueEvent = "work.logging.resume_claim";
             return true;
-        }
-
-        if (queue.PrimaryDebrisPresent)
-        {
-            workCartLoggingWaitingForDebris.Add(fox.EntityId);
-            dialogueEvent = "work.logging.wait_debris";
-            return false;
-        }
 
         WorkCartLoggingPlan? leastBusyPlan = queue.ActivePlans
             .Where(activePlan => !activePlan.IsTerminal)
@@ -173,16 +161,11 @@ public sealed partial class FeralKinshipCompanionSystem
         if (leastBusyPlan != null)
         {
             plan = leastBusyPlan;
-            if (workCartLoggingWaitingForDebris.Remove(fox.EntityId))
-                dialogueEvent = "work.logging.resume_claim";
             return true;
         }
 
         bool dequeued = TryDequeueWorkCartLoggingPlan(fox, cart, cartPos, out plan);
-        if (dequeued && workCartLoggingWaitingForDebris.Remove(fox.EntityId))
-            dialogueEvent = "work.logging.resume_claim";
-        else if (!dequeued)
-            dialogueEvent = "work.logging.no_tree";
+        if (!dequeued) dialogueEvent = "work.logging.no_tree";
         return dequeued;
     }
 
@@ -273,6 +256,7 @@ public sealed partial class FeralKinshipCompanionSystem
     {
         cart = null;
         cartPos = null;
+        if (IsAnimalCourierActive(fox)) return false;
         if (serverApi == null || packRepository?.Loaded != true) return false;
 
         string foxId = GetDomesticationStatus(fox)?.GetString(FoxIdKey, string.Empty) ?? string.Empty;
@@ -302,10 +286,10 @@ public sealed partial class FeralKinshipCompanionSystem
 
         double dx = fox.Pos.X - (position.X + 0.5d);
         double dz = fox.Pos.Z - (position.Z + 0.5d);
-        float radius = GetWorkCartRadius(fox);
-        if (requireFoxInsideRadius && dx * dx + dz * dz > radius * radius)
+        if (requireFoxInsideRadius)
         {
-            return false;
+            float radius = GetWorkCartRadius(fox);
+            if (dx * dx + dz * dz > radius * radius) return false;
         }
 
         if (requireLogging && IsCartRescuePaused(fox, position)) return false;
@@ -325,8 +309,7 @@ public sealed partial class FeralKinshipCompanionSystem
         if (serverApi == null || packRepository?.Loaded != true) return;
         if (packRepository.WorkCartCount == 0
             && workCartLoggingQueues.Count == 0
-            && workCartLoggingJobs.Count == 0
-            && workCartLoggingWaitingForDebris.Count == 0) return;
+            && workCartLoggingJobs.Count == 0) return;
 
         CleanupExpiredWorkCartLoggingWorkers();
         int claimCleanupBudget = WorkCartLoggingClaimCleanupPerTick;
@@ -564,7 +547,6 @@ public sealed partial class FeralKinshipCompanionSystem
             .SelectMany(queue => queue.ActivePlans).ToArray())
             plan.ToolCart?.Tools.Release(plan);
         workCartLoggingJobs.Clear();
-        workCartLoggingWaitingForDebris.Clear();
         workCartLoggingQueues.Clear();
         activeWorkCartTreesByRoot.Clear();
         activeWorkCartTreeParts.Clear();

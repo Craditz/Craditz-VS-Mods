@@ -1,0 +1,8 @@
+{
+  "inheritFrom": "blocktypes/workcart",
+  "code": "workcart",
+  "variantgroups": [
+    { "code": "kind", "states": ["field"] },
+    { "code": "side", "loadFromProperties": "abstract/horizontalorientation" }
+  ]
+}

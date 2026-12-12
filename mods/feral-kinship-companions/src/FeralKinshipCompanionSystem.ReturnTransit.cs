@@ -67,7 +67,8 @@ public sealed partial class FeralKinshipCompanionSystem
     {
         unknown = false;
         if (serverApi == null || packRepository?.Loaded != true) { unknown = true; return null; }
-        foreach (var marker in packRepository.GetCairnsForOwner(owner).ToArray())
+        string cartOwner = packRepository.PackAccount(owner);
+        foreach (var marker in packRepository.GetCairnsForOwner(cartOwner))
         {
             var pos = new BlockPos(marker.X, marker.Y, marker.Z, marker.Dimension);
             if (pos.dimension != 0) { unknown = true; continue; }
@@ -78,7 +79,7 @@ public sealed partial class FeralKinshipCompanionSystem
             var code = serverApi.World.BlockAccessor.GetBlock(pos).Code;
             if (code?.Domain != "feralkinshipcompanions" || !code.Path.StartsWith(PackCartBlockPathPrefix, StringComparison.Ordinal)) continue;
             var ownership = ResolvePackCartOwnership(pos, applyRepairs: true);
-            if (ownership.OwnerUid == owner) return pos;
+            if (ownership.OwnerUid == cartOwner) return pos;
             if (string.IsNullOrEmpty(ownership.OwnerUid)) unknown = true;
         }
         return null;

@@ -50,6 +50,7 @@ internal sealed class WorkCartQuarryState
     public int RecoveredBlocks { get; set; }
     public int RocksSpent { get; set; }
     public int StairLevel { get; set; }
+    public long? LastClosingDay { get; set; }
     public int HeadingX { get; set; } = -1;
     public int HeadingZ { get; set; }
     public QuarryPoint StairA { get; set; }
@@ -212,7 +213,16 @@ internal sealed class WorkCartQuarryJob
     internal int SourceSlot = -1;
     internal bool BufferDelivery;
     internal bool IsRemnant;
+    internal bool ContinuedFromStand;
     internal bool Done;
     internal double Work;
     internal readonly Dictionary<long, long> Workers = new();
+}
+
+internal sealed class QuarryMiningShift
+{
+    internal long Started;
+    internal long LastCut;
+    internal long BreakUntil;
+    internal int Cuts;
 }

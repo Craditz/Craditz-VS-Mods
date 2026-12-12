@@ -13,6 +13,18 @@ namespace FeralKinshipCompanions;
 
 public sealed class BlockFeralKinshipPackCairn : Block
 {
+    public override bool CanPlaceBlock(IWorldAccessor world, IPlayer byPlayer, BlockSelection selection, ref string failureCode)
+    {
+        if (world.Side == EnumAppSide.Server && byPlayer != null
+            && Code?.Path.StartsWith("packcart", System.StringComparison.Ordinal) == true
+            && world.Api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>()?.CanPlaceMainSharedCart(byPlayer.PlayerUID) == false)
+        {
+            failureCode = "feralkinshipcompanions:shared-pack-cart-primary";
+            return false;
+        }
+        return base.CanPlaceBlock(world, byPlayer, selection, ref failureCode);
+    }
+
     public override bool OnBlockInteractStart(IWorldAccessor world, IPlayer byPlayer, BlockSelection blockSel)
     {
         // Blocks can receive right-click before the held item. Route the
@@ -51,6 +63,13 @@ public sealed class BlockEntityFeralKinshipPackCart : BlockEntity
     private const string OwnerUidAttribute = "feralKinshipPackCartOwnerUid";
 
     public string OwnerUid { get; private set; } = string.Empty;
+    public string PlacementId { get; private set; } = string.Empty;
+
+    public override void OnBlockPlaced(ItemStack byItemStack = null!)
+    {
+        base.OnBlockPlaced(byItemStack);
+        if (Api?.Side == EnumAppSide.Server) { PlacementId = System.Guid.NewGuid().ToString("N"); MarkDirty(true); }
+    }
 
     public bool SetOwnerUid(string? ownerUid)
     {
@@ -69,12 +88,14 @@ public sealed class BlockEntityFeralKinshipPackCart : BlockEntity
     {
         base.FromTreeAttributes(tree, worldForResolving);
         OwnerUid = tree.GetString(OwnerUidAttribute, string.Empty).Trim();
+        PlacementId = tree.GetString("feralKinshipCartPlacement", string.Empty);
     }
 
     public override void ToTreeAttributes(ITreeAttribute tree)
     {
         base.ToTreeAttributes(tree);
         tree.SetString(OwnerUidAttribute, OwnerUid);
+        tree.SetString("feralKinshipCartPlacement", PlacementId);
     }
 }
 
@@ -126,6 +147,12 @@ public sealed class BlockFeralKinshipWorkCart : Block
 /// </summary>
 public sealed class BlockFeralKinshipFoxFlap : Block, IClaimTraverseable
 {
+    private Cuboidf[]? sealedBoxes;
+    public override Cuboidf[] GetCollisionBoxes(IBlockAccessor accessor, BlockPos pos)
+        => CompanionFlapAccess.Permitted ? base.GetCollisionBoxes(accessor, pos)
+            : sealedBoxes ??= new[] { Variant["side"] is "east" or "west"
+                ? new Cuboidf(.4375f, 0, 0, .5625f, 1, 1)
+                : new Cuboidf(0, 0, .4375f, 1, 1, .5625f) };
     public override int GetRetention(BlockPos pos, BlockFacing facing, EnumRetentionType type)
     {
         return 3;

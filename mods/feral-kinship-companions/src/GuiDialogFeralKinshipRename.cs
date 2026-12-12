@@ -42,11 +42,11 @@ public sealed class GuiDialogFeralKinshipRename : GuiDialog
 
         SingleComposer = capi.Gui
             .CreateCompo("feralkinship-rename", dialogBounds)
-            .AddShadedDialogBG(contentBounds)
-            .AddDialogTitleBar("Rename companion", OnTitleBarClose)
+            .AddCompanionDialogBG(contentBounds)
+            .AddDialogTitleBar(CompanionLang.Get("ui-rename-companion"), OnTitleBarClose)
             .BeginChildElements(contentBounds)
                 .AddStaticText(
-                    "Choose a name, or leave it blank to clear the custom name.",
+                    CompanionLang.Get("ui-choose-a-name-or-leave-it-blank-to-clear-the-custom-name"),
                     CairoFont.WhiteSmallText().WithFontSize(15),
                     ElementBounds.Fixed(24, 34, 382, 28))
                 .AddTextInput(
@@ -55,11 +55,11 @@ public sealed class GuiDialogFeralKinshipRename : GuiDialog
                     CairoFont.TextInput().WithFontSize(18),
                     "name")
                 .AddSmallButton(
-                    "Cancel",
+                    CompanionLang.Get("ui-cancel"),
                     OnCancel,
                     ElementBounds.Fixed(24, 120, 150, 32))
                 .AddSmallButton(
-                    "Save",
+                    CompanionLang.Get("ui-save"),
                     OnSave,
                     ElementBounds.Fixed(256, 120, 150, 32))
             .EndChildElements()
@@ -68,6 +68,7 @@ public sealed class GuiDialogFeralKinshipRename : GuiDialog
         SingleComposer.GetTextInput("name").SetValue(currentName);
         SingleComposer.GetTextInput("name").SetMaxLength(32);
         base.OnGuiOpened();
+        capi.Gui.RequestFocus(this);
         SingleComposer.FocusElement(SingleComposer.GetTextInput("name").TabIndex);
     }
 

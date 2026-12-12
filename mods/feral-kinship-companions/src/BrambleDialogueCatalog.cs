@@ -59,11 +59,10 @@ internal sealed class BrambleDialogueCatalog
         }
     }
 
-    public string Line(string id, string fallback = "")
+    public string Line(string id, string fallback = "", string? locale = null)
     {
-        return entries.TryGetValue(id, out BrambleDialogueEntry? entry)
-            ? entry.Line
-            : fallback;
+        return CompanionLang.Dialogue(id, entries.TryGetValue(id, out BrambleDialogueEntry? entry)
+            ? entry.Line : fallback, locale);
     }
 
     public BrambleDialogueEntry? Get(string id)

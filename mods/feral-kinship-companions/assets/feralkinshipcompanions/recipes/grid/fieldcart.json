@@ -1,0 +1,12 @@
+{
+  "ingredientPattern": "CBW",
+  "width": 3,
+  "height": 1,
+  "shapeless": true,
+  "ingredients": {
+    "C": { "type": "block", "code": "feralkinshipcompanions:workcart-north" },
+    "B": { "type": "block", "code": "game:woodbucket" },
+    "W": { "type": "block", "code": "game:wateringcan-*-fired" }
+  },
+  "output": { "type": "block", "code": "feralkinshipcompanions:workcart-field-north" }
+}

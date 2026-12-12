@@ -27,6 +27,7 @@ public partial class FeralKinshipCompanionSystem
     // hydration. A completed marker permanently keeps inventory on that body.
     private bool ReconcileRetainedBody(Entity e)
     {
+        ReconcileGiftOwner(e);
         if (EmergencyBodyAdmission(e, out bool blocked)) return blocked;
         if(QuarantineRetiredRecoveryOriginal(e))return true;
         if(!RetainedNativeSuspension.Enabled)return false;

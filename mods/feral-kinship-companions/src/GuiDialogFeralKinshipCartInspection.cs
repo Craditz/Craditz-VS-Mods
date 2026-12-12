@@ -48,20 +48,20 @@ public sealed class GuiDialogFeralKinshipCartInspection : GuiDialog
         content.BothSizing = ElementSizing.Fixed;
         GuiComposer composer = capi.Gui.CreateCompo("feralkinship-cart-inspection",
                 ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle))
-            .AddShadedDialogBG(content)
-            .AddDialogTitleBar("Pack Cart - Player administration", () => TryClose())
+            .AddCompanionDialogBG(content)
+            .AddDialogTitleBar(CompanionLang.Get("ui-pack-cart-player-administration"), () => TryClose())
             .BeginChildElements(content);
 
         composer.AddStaticText(state?.Available == true
-                ? $"{state.Records.Count} active records - Page {page + 1}/{PageCount}"
-                : "Pack Cart inspection", CairoFont.WhiteMediumText(), ElementBounds.Fixed(0, 12, 640, 28));
-        composer.AddStaticText(state == null ? "Reading saved pack records from the server..." : state.Message,
+                ? CompanionLang.Get("ui-active-records-page", state.Records.Count, page + 1, PageCount)
+                : CompanionLang.Get("ui-pack-cart-inspection"), CairoFont.WhiteMediumText(), ElementBounds.Fixed(0, 12, 640, 28));
+        composer.AddStaticText(state == null ? CompanionLang.Get("ui-reading-saved-pack-records-from-the-server") : state.Message,
             CairoFont.WhiteSmallText(), ElementBounds.Fixed(0, 48, 640, 42));
         composer.AddInset(ElementBounds.Fixed(0, 100, 640, 462), 2, 0.72f);
 
         if (state?.Available == true && state.Records.Count == 0)
         {
-            composer.AddStaticText("This cart's owner has no active Companion records.",
+            composer.AddStaticText(CompanionLang.Get("ui-this-cart-s-owner-has-no-active-companion-records"),
                 CairoFont.WhiteSmallText(), ElementBounds.Fixed(14, 120, 612, 42));
         }
         for (int slot = 0; state?.Available == true && slot < PageSize; slot++)
@@ -73,16 +73,16 @@ public sealed class GuiDialogFeralKinshipCartInspection : GuiDialog
             string name = string.IsNullOrWhiteSpace(record.Name) ? "Unnamed Companion" : record.Name;
             composer.AddStaticText($"#{record.Number}  {Clip(name, 36)}  -  {Clip(record.Species, 24)}",
                 CairoFont.WhiteSmallishText(), ElementBounds.Fixed(14, y, 612, 24));
-            composer.AddStaticText($"{(record.EntityLoaded ? "In world" : "Saved / not loaded")}  -  Saved status: {Clip(record.Status, 52)}",
+            composer.AddStaticText(CompanionLang.Get("ui-saved-status", (record.EntityLoaded ? "In world" : "Saved / not loaded"), Clip(record.Status, 52)),
                 CairoFont.WhiteSmallText(), ElementBounds.Fixed(14, y + 25, 612, 24));
         }
 
-        composer.AddSmallButton("Previous", () => ChangePage(-1), ElementBounds.Fixed(0, 578, 144, 32),
+        composer.AddSmallButton(CompanionLang.Get("ui-previous"), () => ChangePage(-1), ElementBounds.Fixed(0, 578, 144, 32),
                 EnumButtonStyle.Normal, "previous")
-            .AddSmallButton("Next", () => ChangePage(1), ElementBounds.Fixed(154, 578, 144, 32),
+            .AddSmallButton(CompanionLang.Get("ui-next"), () => ChangePage(1), ElementBounds.Fixed(154, 578, 144, 32),
                 EnumButtonStyle.Normal, "next")
-            .AddSmallButton("Refresh", Refresh, ElementBounds.Fixed(308, 578, 154, 32), EnumButtonStyle.Normal, "refresh")
-            .AddSmallButton("Administer player", () => { if (state != null) system.OpenDeveloperCartAdministration(state); return true; }, ElementBounds.Fixed(472, 578, 168, 32), EnumButtonStyle.Normal, "administer")
+            .AddSmallButton(CompanionLang.Get("breeding-current-refresh"), Refresh, ElementBounds.Fixed(308, 578, 154, 32), EnumButtonStyle.Normal, "refresh")
+            .AddSmallButton(CompanionLang.Get("ui-administer-player"), () => { if (state != null) system.OpenDeveloperCartAdministration(state); return true; }, ElementBounds.Fixed(472, 578, 168, 32), EnumButtonStyle.Normal, "administer")
             .EndChildElements();
         SingleComposer = composer.Compose();
         SingleComposer.GetButton("administer").Enabled = state?.Available == true;

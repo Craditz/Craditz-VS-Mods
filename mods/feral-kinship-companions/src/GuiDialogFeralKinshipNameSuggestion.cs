@@ -45,21 +45,21 @@ public sealed class GuiDialogFeralKinshipNameSuggestion : GuiDialog
 
         SingleComposer = capi.Gui
             .CreateCompo("feralkinship-name-suggestion", dialogBounds)
-            .AddShadedDialogBG(contentBounds)
-            .AddDialogTitleBar(isNewborn ? "A new child" : "A new companion", OnTitleBarClose)
+            .AddCompanionDialogBG(contentBounds)
+            .AddDialogTitleBar(isNewborn ? CompanionLang.Get("ui-a-new-child") : CompanionLang.Get("ui-a-new-companion"), OnTitleBarClose)
             .BeginChildElements(contentBounds)
                 .AddStaticText(
                     isNewborn
-                        ? $"\"{suggestedName}\" is a suggestion for your new child. Keep it, or choose a name yourself."
-                        : $"\"{suggestedName}\" is only a suggestion. Keep it, or choose a name yourself.",
+                        ? CompanionLang.Get("ui-is-a-suggestion-for-your-new-child-keep-it-or-choose-a-nam", suggestedName)
+                        : CompanionLang.Get("ui-is-only-a-suggestion-keep-it-or-choose-a-name-yourself", suggestedName),
                     CairoFont.WhiteSmallText().WithFontSize(15),
                     ElementBounds.Fixed(24, 38, 382, 46))
                 .AddSmallButton(
-                    "Pick a name",
+                    CompanionLang.Get("ui-pick-a-name"),
                     OnPickName,
                     ElementBounds.Fixed(24, 120, 170, 32))
                 .AddSmallButton(
-                    $"Keep {suggestedName}",
+                    CompanionLang.Get("ui-keep", suggestedName),
                     OnKeepSuggestion,
                     ElementBounds.Fixed(236, 120, 170, 32))
             .EndChildElements()

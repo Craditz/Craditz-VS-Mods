@@ -150,7 +150,7 @@ internal static class FoxExpeditionCatalog
                 Id = FoxExpeditionType.Recruitment,
                 Name = "Recruitment",
                 Description = "Search for a wild companion willing to meet the pack.",
-                MinimumFoxes = 3,
+                MinimumFoxes = 1,
                 MaximumFoxes = 6,
                 TargetStrength = 6f,
                 BaseDurationHours = 18f,

@@ -20,7 +20,7 @@ public sealed partial class FeralKinshipCompanionSystem
         if (api.Side == EnumAppSide.Server && GetWorkCartKind(placed.Code) == "generic"
             && packRepository?.Loaded == true
             && packRepository.GetWorkCart(pos) is FoxWorkCartRecord record
-            && record.Kind is "logging" or "mining" or "quarrying")
+            && record.Kind is "logging" or "mining" or "quarrying" or "digging" or "ruins" or "field")
         {
             string side = placed.LastCodePart();
             if (side is "north" or "east" or "south" or "west")
@@ -56,7 +56,8 @@ public sealed partial class FeralKinshipCompanionSystem
             || !IsWorkCartCode(serverApi.World.BlockAccessor.GetBlock(pos).Code)
             || serverApi.World.BlockAccessor.GetChunkAtBlockPos(pos) == null) return false;
         FoxWorkCartRecord? cart = packRepository.GetWorkCart(pos);
-        return cart != null && cart.OwnerUid == player.PlayerUID && (cart.Kind is "generic" or "logging" or "quarrying" or "mining")
+        return cart != null && cart.OwnerUid == player.PlayerUID
+            && cart.Kind is "generic" or "logging" or "quarrying" or "mining" or "digging" or "ruins" or "field"
             && serverApi.World.Claims.TestAccess(player, pos, EnumBlockAccessFlags.Use)
                 == EnumWorldAccessResponse.Granted;
     }

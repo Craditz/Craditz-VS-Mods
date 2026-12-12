@@ -81,8 +81,8 @@ internal static class CompanionFertilizer
     }
 }
 
-// The public player interface has an internal range member in 1.22.7. Inherit
-// its native implementation and explicitly forward the public identity surface.
+// Inherit native range handling and forward the common player identity surface.
+// Build against the oldest supported API so later interface members stay inherited.
 // No real owner's selected slot, inventories or world data are changed.
 internal sealed class FertilizerPlayer : Vintagestory.Server.ServerPlayer, IPlayer
 {
@@ -111,7 +111,6 @@ internal sealed class FertilizerPlayer : Vintagestory.Server.ServerPlayer, IPlay
     PlayerGroupMembership[] IPlayer.GetGroups() => owner.GetGroups();
     PlayerGroupMembership IPlayer.GetGroup(int id) => owner.GetGroup(id);
     bool IPlayer.HasPrivilege(string privilege) => owner.HasPrivilege(privilege);
-    bool IPlayer.IsInInteractionRangeOf(Vintagestory.API.Common.Entities.Entity entity, float slack) => owner.IsInInteractionRangeOf(entity, slack);
 }
 public class FertilizerInventory : DispatchProxy
 {

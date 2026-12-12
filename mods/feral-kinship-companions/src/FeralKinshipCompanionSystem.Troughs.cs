@@ -51,6 +51,12 @@ public sealed partial class FeralKinshipCompanionSystem
             || serverApi.World.Claims.TestAccess(owner, pos, EnumBlockAccessFlags.Use) != EnumWorldAccessResponse.Granted) return false;
         if (IsFoxAssignedToWorkCart(entity)
             && (!TryGetAssignedWorkCart(entity, false, out var cart, out _) || cart?.OwnerUid != ownerUid)) return false;
+        return IsAccessibleTroughFootprint(owner, pos);
+    }
+
+    private bool IsAccessibleTroughFootprint(IPlayer owner, BlockPos pos)
+    {
+        if (serverApi == null) return false;
         if (serverApi.World.BlockAccessor.GetBlock(pos) is BlockTroughDoubleBlock large)
         {
             var other = large.OtherPartPos(pos);
@@ -93,7 +99,7 @@ public sealed partial class FeralKinshipCompanionSystem
             foreach (var supplyRecord in packRepository!.GetAmenitiesForOwner(GetCompanionOwnerUid(entity)))
             {
                 var source = new BlockPos(supplyRecord.X, supplyRecord.Y, supplyRecord.Z, supplyRecord.Dimension);
-                if (!TryFertilizerSupply(entity, source, out var container)
+                if (!TryGetDutySupply(entity, source, out var container)
                     || !TryGetFoxStorageApproachTarget(entity, source, out var sourceApproach) || sourceApproach == null) continue;
                 for (int i = 0; i < container!.Inventory.Count; i++)
                 {
@@ -113,7 +119,7 @@ public sealed partial class FeralKinshipCompanionSystem
         if (HasFoxStorageCargo(entity) || entity.Pos.SquareDistanceTo(job.SourceApproach) > 4
             || !TryRefillTarget(entity, job.Trough, job.Token, out _, out var state, out int portion) || portion != job.Portion
             || !CompanionTroughCare.SameFood(serverApi!.World, job.Food, state!.Food)
-            || !TryFertilizerSupply(entity, job.Source, out var source) || job.Slot < 0 || job.Slot >= source!.Inventory.Count) return false;
+            || !TryGetDutySupply(entity, job.Source, out var source) || job.Slot < 0 || job.Slot >= source!.Inventory.Count) return false;
         var slot = source.Inventory[job.Slot]; var food = slot?.Itemstack;
         if (!CompanionFertilizer.SupportedSourceSlot(slot) || food?.StackSize < portion
             || !CompanionTroughCare.SameFood(serverApi.World, food, state.Food)

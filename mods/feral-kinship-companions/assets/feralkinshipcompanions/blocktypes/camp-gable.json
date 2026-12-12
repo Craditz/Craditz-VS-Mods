@@ -1,0 +1,137 @@
+{
+  "class": "FeralKinshipCampDecor",
+  "drops": [],
+  "attributes": {
+    "handbook": {
+      "exclude": true
+    }
+  },
+  "code": "planks",
+  "variantgroups": [
+    {
+      "code": "wood",
+      "states": [
+        "pine"
+      ]
+    },
+    {
+      "code": "orientation",
+      "states": [
+        "ud"
+      ]
+    }
+  ],
+  "shape": {
+    "base": "game:block/basic/cube"
+  },
+  "blockmaterial": "Wood",
+  "drawtype": "cube",
+  "texturesByType": {
+    "*-aged-ud": {
+      "all": {
+        "base": "game:block/wood/planks/aged/aged*",
+        "rotation": 90
+      }
+    },
+    "*-aged-we": {
+      "all": {
+        "base": "game:block/wood/planks/aged/aged*",
+        "rotation": 0
+      }
+    },
+    "*-aged-ns": {
+      "all": {
+        "base": "game:block/wood/planks/aged/aged*"
+      },
+      "verticals": {
+        "base": "game:block/wood/planks/aged/aged*",
+        "rotation": 90
+      }
+    },
+    "*-veryaged-ud": {
+      "all": {
+        "base": "game:block/wood/planks/aged/veryaged*",
+        "rotation": 90
+      }
+    },
+    "*-veryaged-we": {
+      "all": {
+        "base": "game:block/wood/planks/aged/veryaged*",
+        "rotation": 0
+      }
+    },
+    "*-veryaged-ns": {
+      "all": {
+        "base": "game:block/wood/planks/aged/veryaged*"
+      },
+      "verticals": {
+        "base": "game:block/wood/planks/aged/veryaged*",
+        "rotation": 90
+      }
+    },
+    "*-agedebony-ud": {
+      "all": {
+        "base": "game:block/wood/planks/aged/ebony*",
+        "rotation": 90
+      }
+    },
+    "*-agedebony-we": {
+      "all": {
+        "base": "game:block/wood/planks/aged/ebony*",
+        "rotation": 0
+      }
+    },
+    "*-agedebony-ns": {
+      "all": {
+        "base": "game:block/wood/planks/aged/ebony*"
+      },
+      "verticals": {
+        "base": "game:block/wood/planks/aged/ebony*",
+        "rotation": 90
+      }
+    },
+    "*-agedacacia-ud": {
+      "all": {
+        "base": "game:block/wood/planks/aged/acacia*",
+        "rotation": 90
+      }
+    },
+    "*-agedacacia-we": {
+      "all": {
+        "base": "game:block/wood/planks/aged/acacia*",
+        "rotation": 0
+      }
+    },
+    "*-agedacacia-ns": {
+      "all": {
+        "base": "game:block/wood/planks/aged/acacia*"
+      },
+      "verticals": {
+        "base": "game:block/wood/planks/aged/acacia*",
+        "rotation": 90
+      }
+    },
+    "*-ud": {
+      "all": {
+        "base": "game:block/wood/planks/{wood}*",
+        "rotation": 90
+      }
+    },
+    "*-we": {
+      "all": {
+        "base": "game:block/wood/planks/{wood}*",
+        "rotation": 0
+      }
+    },
+    "*-ns": {
+      "all": {
+        "base": "game:block/wood/planks/{wood}*"
+      },
+      "verticals": {
+        "base": "game:block/wood/planks/{wood}*",
+        "rotation": 90
+      }
+    }
+  },
+  "resistance": 3.5
+}

@@ -53,8 +53,8 @@ public sealed class GuiDialogFeralKinshipMoodDetails : GuiDialog
         content.BothSizing = ElementSizing.Fixed;
         SingleComposer = capi.Gui.CreateCompo("feralkinship-mood-details",
             ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle))
-            .AddShadedDialogBG(content)
-            .AddDialogTitleBar("Mood details", () => TryClose())
+            .AddCompanionDialogBG(content)
+            .AddDialogTitleBar(CompanionLang.Get("ui-mood-details"), () => TryClose())
             .BeginChildElements(content)
             .AddInteractiveElement(surface, "mood-surface")
             .EndChildElements().Compose();

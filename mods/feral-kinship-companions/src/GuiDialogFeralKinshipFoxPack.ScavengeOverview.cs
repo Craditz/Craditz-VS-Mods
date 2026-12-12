@@ -19,11 +19,11 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
         DrawRect(ctx, 18, SiteTop, 240, 499, TextPanel);
         DrawRect(ctx, 270, SiteTop, 540, 499, TextPanel);
         DrawRect(ctx, 822, SiteTop, 340, 499, TextPanel);
-        DrawText(ctx, "Scavenge workflow", 32, SiteTop + 30, 18, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-scavenge-workflow"), 32, SiteTop + 30, 18, TextGold);
         FoxGuiTheme.DrawSectionRule(ctx, 32, SiteTop + 40, 212);
-        string[] steps = { "1  Discover a site", "2  Scout for clues", "3  Search for finds", "4  Forget it when dry" };
-        string[] descriptions = { "Find new locations in the world.", "Learn more about the outside.",
-            "Send a party inside for salvage.", "Free a memory slot when done." };
+        string[] steps = { CompanionLang.Get("ui-1-discover-a-site"), CompanionLang.Get("ui-2-scout-for-clues"), CompanionLang.Get("ui-3-search-for-finds"), CompanionLang.Get("ui-4-forget-it-when-dry") };
+        string[] descriptions = { CompanionLang.Get("ui-find-new-locations-in-the-world"), CompanionLang.Get("ui-learn-more-about-the-outside"),
+            CompanionLang.Get("ui-send-a-party-inside-for-salvage"), CompanionLang.Get("ui-free-a-memory-slot-when-done") };
         for (int i = 0; i < steps.Length; i++)
         {
             double y = SiteTop + 68 + i * 92;
@@ -31,10 +31,10 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
             DrawText(ctx, steps[i], 40, y + 26, 15, TextWhite);
             DrawWrapped(ctx, descriptions[i], 40, y + 50, 190, 17, TextMuted, 2, 12);
         }
-        DrawText(ctx, $"Remembered sites: {sites.Count}/{FoxScavengeSites.MaximumRememberedSites}",
+        DrawText(ctx, CompanionLang.Get("ui-remembered-sites", sites.Count, FoxScavengeSites.MaximumRememberedSites),
             32, SiteTop + 465, 14, TextGold);
-        DrawText(ctx, "Known sites", 284, SiteTop + 30, 18, TextGold);
-        DrawText(ctx, $"{sites.Count} sites", 724, SiteTop + 30, 12, TextMuted);
+        DrawText(ctx, CompanionLang.Get("ui-known-sites"), 284, SiteTop + 30, 18, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-sites-2", sites.Count), 724, SiteTop + 30, 12, TextMuted);
         FoxGuiTheme.DrawSectionRule(ctx, 284, SiteTop + 40, 512);
         for (int i = 0; i < FoxScavengeSites.MaximumRememberedSites; i++)
         {
@@ -44,37 +44,37 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
                 site != null && site.SiteId == selectedScavengeSiteId ? TextSelectedPanel : TextPanel);
             if (site == null)
             {
-                DrawText(ctx, "Undiscovered", 302, y + 40, 17, TextMuted);
-                DrawText(ctx, "Send scouts to find a new lead.", 302, y + 69, 13, TextMuted);
+                DrawText(ctx, CompanionLang.Get("ui-undiscovered"), 302, y + 40, 17, TextMuted);
+                DrawText(ctx, CompanionLang.Get("ui-send-scouts-to-find-a-new-lead"), 302, y + 69, 13, TextMuted);
                 continue;
             }
             DrawSimpleSiteSketch(ctx, site.Label, 289, y + 10, 153, 106);
             DrawText(ctx, Trim(site.Label, 28), 454, y + 34, 17, TextWhite);
-            DrawText(ctx, site.Busy ? "Party at site" : site.Barren ? "Barren"
-                    : site.OutsideSurveyComplete ? "Outside survey complete" : "Available to search",
+            DrawText(ctx, site.Busy ? CompanionLang.Get("ui-party-at-site") : site.Barren ? CompanionLang.Get("ui-barren")
+                    : site.OutsideSurveyComplete ? CompanionLang.Get("ui-outside-survey-complete") : CompanionLang.Get("ui-available-to-search"),
                 454, y + 58, 13, site.Barren || site.Busy ? TextRed : TextGold);
-            DrawText(ctx, $"{site.SearchesStarted} searches inside  ·  {site.Clues?.Count ?? 0} field notes",
+            DrawText(ctx, CompanionLang.Get("ui-searches-inside-field-notes", site.SearchesStarted, site.Clues?.Count ?? 0),
                 454, y + 84, 12, TextMuted);
             DrawText(ctx, Trim(site.ProspectHint, 43), 454, y + 106, 12, TextMuted);
         }
-        DrawText(ctx, "Site details", 836, SiteTop + 30, 18, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-site-details"), 836, SiteTop + 30, 18, TextGold);
         FoxGuiTheme.DrawSectionRule(ctx, 836, SiteTop + 40, 312);
         FoxScavengeSitePacket selected = SelectedScavengeSite(current);
         if (selected == null)
         {
-            DrawWrapped(ctx, "Select a known site to read its field notes, or discover a new one.",
+            DrawWrapped(ctx, CompanionLang.Get("ui-select-a-known-site-to-read-its-field-notes-or-discover-a"),
                 836, SiteTop + 85, 306, 20, TextMuted, 5, 14);
         }
         else
         {
             DrawText(ctx, Trim(selected.Label, 27), 836, SiteTop + 75, 19, TextWhite);
             DrawSimpleSiteSketch(ctx, selected.Label, 836, SiteTop + 90, 312, 132);
-            DrawText(ctx, $"Searches sent inside: {selected.SearchesStarted}",
+            DrawText(ctx, CompanionLang.Get("ui-searches-sent-inside", selected.SearchesStarted),
                 836, SiteTop + 245, 13, TextGold);
             int pages = Math.Max(1, (int)Math.Ceiling((selected.Clues?.Count ?? 0) / 3d));
             scavengeIntelPage = Math.Clamp(scavengeIntelPage, 0, pages - 1);
-            DrawButton(ctx, "Previous", 836, SiteTop + 262, 102, 27, scavengeIntelPage > 0);
-            DrawButton(ctx, $"{scavengeIntelPage + 1}/{pages} Next", 948, SiteTop + 262, 116, 27,
+            DrawButton(ctx, CompanionLang.Get("ui-previous"), 836, SiteTop + 262, 102, 27, scavengeIntelPage > 0);
+            DrawButton(ctx, CompanionLang.Get("ui-next-3", scavengeIntelPage + 1, pages), 948, SiteTop + 262, 116, 27,
                 scavengeIntelPage < pages - 1);
             for (int i = 0; i < 3; i++)
             {
@@ -88,20 +88,20 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
             DrawWrapped(ctx, info, 836, SiteTop + 435, 310, 17, TextMuted, 3, 12);
         }
         double actionWidth = 276;
-        DrawButton(ctx, "Discover new site", 18, SiteActionsTop, actionWidth, 42,
+        DrawButton(ctx, CompanionLang.Get("ui-discover-new-site"), 18, SiteActionsTop, actionWidth, 42,
             sites.Count < FoxScavengeSites.MaximumRememberedSites);
-        DrawButton(ctx, "Scout selected site", 308, SiteActionsTop, actionWidth, 42,
+        DrawButton(ctx, CompanionLang.Get("ui-scout-selected-site"), 308, SiteActionsTop, actionWidth, 42,
             selected is { Busy: false, OutsideSurveyComplete: false });
-        DrawButton(ctx, "Search selected site", 598, SiteActionsTop, actionWidth, 42,
+        DrawButton(ctx, CompanionLang.Get("ui-search-selected-site"), 598, SiteActionsTop, actionWidth, 42,
             selected is { Busy: false, Barren: false });
         DrawButton(ctx, selected != null && pendingAbandonScavengeSiteId == selected.SiteId
-                ? "CONFIRM abandon" : "Abandon site", 888, SiteActionsTop, actionWidth, 42,
+                ? CompanionLang.Get("ui-confirm-abandon") : CompanionLang.Get("ui-abandon-site"), 888, SiteActionsTop, actionWidth, 42,
             selected is { Busy: false });
         DrawText(ctx, selected != null && pendingAbandonScavengeSiteId == selected.SiteId
-                ? "This site may still contain salvage. Click Abandon again to forget it."
+                ? CompanionLang.Get("ui-this-site-may-still-contain-salvage-click-abandon-again-to")
                 : selected?.OutsideSurveyComplete == true
-                ? "Scouts have found everything they can outside. A search inside may still find salvage."
-                : "Search focus changes ordinary finds. Breakthroughs roll separately.",
+                ? CompanionLang.Get("ui-scouts-have-found-everything-they-can-outside-a-search-ins")
+                : CompanionLang.Get("ui-search-focus-changes-ordinary-finds-breakthroughs-roll-sep"),
             24, SiteActionsTop + 56, 12,
             selected?.OutsideSurveyComplete == true ? TextGold : TextMuted);
     }

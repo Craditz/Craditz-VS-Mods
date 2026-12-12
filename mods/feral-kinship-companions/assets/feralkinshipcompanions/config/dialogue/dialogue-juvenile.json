@@ -1,0 +1,564 @@
+{
+  "schemaVersion": 3,
+  "entries": [
+    {
+      "event": "command.at_ease",
+      "age": "juvenile",
+      "priority": 40,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "command.at_ease",
+      "variants": [
+        {"id":"bubble.juvenile.command.at_ease.01","text":"Can I look around now?"},
+        {"id":"bubble.juvenile.command.at_ease.02","text":"Okay! I'll be over here."},
+        {"id":"bubble.juvenile.command.at_ease.03","text":"I'm going to see what I can find."}
+      ]
+    },
+    {
+      "event": "command.follow",
+      "age": "juvenile",
+      "priority": 40,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "command.follow",
+      "variants": [
+        {"id":"bubble.juvenile.command.follow.01","text":"Wait for my little legs!"},
+        {"id":"bubble.juvenile.command.follow.02","text":"I'm coming! I know which way you went."},
+        {"id":"bubble.juvenile.command.follow.03","text":"Look, I'm following in your steps!"}
+      ]
+    },
+    {
+      "event": "command.follow_distance.back",
+      "age": "juvenile",
+      "priority": 40,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "command.follow_distance.back",
+      "variants": [
+        {"id":"bubble.juvenile.command.follow_distance.back.01","text":"This far back? Okay!"},
+        {"id":"bubble.juvenile.command.follow_distance.back.02","text":"I'll leave a bit of room."},
+        {"id":"bubble.juvenile.command.follow_distance.back.03","text":"I'll stay back here. I can still see you!"}
+      ]
+    },
+    {
+      "event": "command.follow_distance.close",
+      "age": "juvenile",
+      "priority": 40,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "command.follow_distance.close",
+      "variants": [
+        {"id":"bubble.juvenile.command.follow_distance.close.01","text":"Right next to you? I can do that."},
+        {"id":"bubble.juvenile.command.follow_distance.close.02","text":"I'll stick close. Really close."},
+        {"id":"bubble.juvenile.command.follow_distance.close.03","text":"Okay. Tell me if I get underfoot."}
+      ]
+    },
+    {
+      "event": "command.follow_distance.normal",
+      "age": "juvenile",
+      "priority": 40,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "command.follow_distance.normal",
+      "variants": [
+        {"id":"bubble.juvenile.command.follow_distance.normal.01","text":"I'll stay where I can see you."},
+        {"id":"bubble.juvenile.command.follow_distance.normal.02","text":"A little space. Got it."},
+        {"id":"bubble.juvenile.command.follow_distance.normal.03","text":"I'll be just behind you."}
+      ]
+    },
+    {
+      "event": "command.rest",
+      "age": "juvenile",
+      "priority": 40,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "command.rest",
+      "variants": [
+        {"id":"bubble.juvenile.command.rest.01","text":"Do I get to pick where I curl up?"},
+        {"id":"bubble.juvenile.command.rest.02","text":"I'll lie down. You can sit with me."},
+        {"id":"bubble.juvenile.command.rest.03","text":"Just a little nap, okay?"}
+      ]
+    },
+    {
+      "event": "command.return_home",
+      "age": "juvenile",
+      "priority": 40,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "command.return_home",
+      "variants": [
+        {"id":"bubble.juvenile.command.return_home.01","text":"I'll go home. Are you coming too?"},
+        {"id":"bubble.juvenile.command.return_home.02","text":"I remember the way home!"},
+        {"id":"bubble.juvenile.command.return_home.03","text":"I hope my spot is still there."}
+      ]
+    },
+    {
+      "event": "command.stand_still",
+      "age": "juvenile",
+      "priority": 40,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "command.stand_still",
+      "variants": [
+        {"id":"bubble.juvenile.command.stand_still.01","text":"I'll hold still. Watch!"},
+        {"id":"bubble.juvenile.command.stand_still.02","text":"Okay. All my feet are staying here."},
+        {"id":"bubble.juvenile.command.stand_still.03","text":"I'll wait right here."}
+      ]
+    },
+    {
+      "event": "food.hungry_getting_food",
+      "age": "juvenile",
+      "priority": 40,
+      "chance": 1,
+      "cooldownSeconds": 120,
+      "semanticGroup": "food.hungry_getting_food",
+      "variants": [
+        {"id":"bubble.juvenile.food.hungry_getting_food.01","text":"I found something to eat! All by myself."},
+        {"id":"bubble.juvenile.food.hungry_getting_food.02","text":"My tummy can stop making that noise now."},
+        {"id":"bubble.juvenile.food.hungry_getting_food.03","text":"I found a bite. I'm going to eat it right here."}
+      ]
+    },
+    {
+      "event": "food.hungry_low_food",
+      "age": "juvenile",
+      "priority": 40,
+      "chance": 1,
+      "cooldownSeconds": 120,
+      "semanticGroup": "food.hungry_low_food",
+      "variants": [
+        {"id":"bubble.juvenile.food.hungry_low_food.01","text":"There's only a little left. Is there more somewhere?"},
+        {"id":"bubble.juvenile.food.hungry_low_food.02","text":"I checked the food spot twice. It's still nearly empty."},
+        {"id":"bubble.juvenile.food.hungry_low_food.03","text":"Are we saving that last bite for somebody?"}
+      ]
+    },
+    {
+      "event": "food.hungry_no_food",
+      "age": "juvenile",
+      "priority": 40,
+      "chance": 1,
+      "cooldownSeconds": 120,
+      "semanticGroup": "food.hungry_no_food",
+      "variants": [
+        {"id":"bubble.juvenile.food.hungry_no_food.01","text":"My tummy hurts a bit. Can we find something to eat?"},
+        {"id":"bubble.juvenile.food.hungry_no_food.02","text":"I looked where the food goes. There's nothing there."},
+        {"id":"bubble.juvenile.food.hungry_no_food.03","text":"Could you help me find breakfast?"}
+      ]
+    },
+    {
+      "event": "food.owner_fed_hungry",
+      "age": "juvenile",
+      "priority": 40,
+      "chance": 1,
+      "cooldownSeconds": 120,
+      "semanticGroup": "food.owner_fed_hungry",
+      "variants": [
+        {"id":"bubble.juvenile.food.owner_fed_hungry.01","text":"I was so hungry. Can I eat it here with you?"},
+        {"id":"bubble.juvenile.food.owner_fed_hungry.02","text":"You remembered I was hungry!"},
+        {"id":"bubble.juvenile.food.owner_fed_hungry.03","text":"Mmm. Can I sit by you while I eat?"}
+      ]
+    },
+    {
+      "event": "food.owner_fed_not_hungry",
+      "age": "juvenile",
+      "priority": 40,
+      "chance": 1,
+      "cooldownSeconds": 120,
+      "semanticGroup": "food.owner_fed_not_hungry",
+      "variants": [
+        {"id":"bubble.juvenile.food.owner_fed_not_hungry.01","text":"Thanks! My tummy's still pretty full."},
+        {"id":"bubble.juvenile.food.owner_fed_not_hungry.02","text":"I like it. I just don't have much room left."},
+        {"id":"bubble.juvenile.food.owner_fed_not_hungry.03","text":"I already ate, but I'm glad you came over."}
+      ]
+    },
+    {
+      "event": "food.starving_no_food",
+      "age": "juvenile",
+      "priority": 40,
+      "chance": 1,
+      "cooldownSeconds": 120,
+      "semanticGroup": "food.starving_no_food",
+      "variants": [
+        {"id":"bubble.juvenile.food.starving_no_food.01","text":"I really need something to eat. Please help me."},
+        {"id":"bubble.juvenile.food.starving_no_food.02","text":"I'm too hungry to play. Can you bring me food?"},
+        {"id":"bubble.juvenile.food.starving_no_food.03","text":"I can't find any food. Will you stay and help?"}
+      ]
+    },
+    {
+      "event": "idle.follow.attention",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 90,
+      "semanticGroup": "idle.follow",
+      "variants": [
+        {"id":"bubble.juvenile.idle.follow.attention.01","text":"Hey. Guess how many steps I counted."},
+        {"id":"bubble.juvenile.idle.follow.attention.02","text":"Can I show you something when we stop?"},
+        {"id":"bubble.juvenile.idle.follow.attention.03","text":"I can see you! Can you see me?"}
+      ]
+    },
+    {
+      "event": "idle.follow.close_rest",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 90,
+      "semanticGroup": "idle.follow",
+      "variants": [
+        {"id":"bubble.juvenile.idle.follow.close_rest.01","text":"I like this spot next to you."},
+        {"id":"bubble.juvenile.idle.follow.close_rest.02","text":"I'm closing my eyes for just a little bit."},
+        {"id":"bubble.juvenile.idle.follow.close_rest.03","text":"My feet needed a sit-down."}
+      ]
+    },
+    {
+      "event": "idle.follow.easteregg",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 1800,
+      "semanticGroup": "idle.follow",
+      "variants": [
+        {"id":"bubble.juvenile.idle.follow.easteregg.01","text":"I named that pebble Pebble. It took me a while to think of it."},
+        {"id":"bubble.juvenile.idle.follow.easteregg.02","text":"I tried to count my steps. I got to lots."},
+        {"id":"bubble.juvenile.idle.follow.easteregg.03","text":"I was going to tell you a secret, but I forgot which one."}
+      ]
+    },
+    {
+      "event": "idle.follow.pacing",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 90,
+      "semanticGroup": "idle.follow",
+      "variants": [
+        {"id":"bubble.juvenile.idle.follow.pacing.01","text":"My feet keep wanting to go."},
+        {"id":"bubble.juvenile.idle.follow.pacing.02","text":"I did a little lap. Did you see?"},
+        {"id":"bubble.juvenile.idle.follow.pacing.03","text":"I'm only walking a tiny circle."}
+      ]
+    },
+    {
+      "event": "idle.follow.restless",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 90,
+      "semanticGroup": "idle.follow",
+      "variants": [
+        {"id":"bubble.juvenile.idle.follow.restless.01","text":"Are we going soon? I'm ready again."},
+        {"id":"bubble.juvenile.idle.follow.restless.02","text":"I've stood still for ages. Well, a little while."},
+        {"id":"bubble.juvenile.idle.follow.restless.03","text":"Can I go first when we start walking?"}
+      ]
+    },
+    {
+      "event": "idle.follow.waiting",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 90,
+      "semanticGroup": "idle.follow",
+      "variants": [
+        {"id":"bubble.juvenile.idle.follow.waiting.01","text":"What are we waiting for? Can I help watch?"},
+        {"id":"bubble.juvenile.idle.follow.waiting.02","text":"Is this the part where we stay very quiet?"},
+        {"id":"bubble.juvenile.idle.follow.waiting.03","text":"I can wait. Can I sit while I do it?"}
+      ]
+    },
+    {
+      "event": "thought.alarmed_anxious.rightclick",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "thought.alarmed_anxious.rightclick",
+      "variants": [
+        {"id":"bubble.juvenile.thought.alarmed_anxious.rightclick.01","text":"Can I stay close till it feels okay?"},
+        {"id":"bubble.juvenile.thought.alarmed_anxious.rightclick.02","text":"I heard something. Did you hear it too?"},
+        {"id":"bubble.juvenile.thought.alarmed_anxious.rightclick.03","text":"I want to stand on this side of you."}
+      ]
+    },
+    {
+      "event": "thought.alarmed_anxious.rightclick.alarmed",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "thought.alarmed_anxious.rightclick.alarmed",
+      "variants": [
+        {"id":"bubble.juvenile.thought.alarmed_anxious.rightclick.alarmed.01","text":"That scared me! Can I stand by you?"},
+        {"id":"bubble.juvenile.thought.alarmed_anxious.rightclick.alarmed.02","text":"I heard it again. Please stay here."},
+        {"id":"bubble.juvenile.thought.alarmed_anxious.rightclick.alarmed.03","text":"Can we be quiet a minute and listen?"}
+      ]
+    },
+    {
+      "event": "thought.alarmed_anxious.rightclick.anxious",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "thought.alarmed_anxious.rightclick.anxious",
+      "variants": [
+        {"id":"bubble.juvenile.thought.alarmed_anxious.rightclick.anxious.01","text":"Will you tell me when it's okay to move?"},
+        {"id":"bubble.juvenile.thought.alarmed_anxious.rightclick.anxious.02","text":"I want to stay where I can see you."},
+        {"id":"bubble.juvenile.thought.alarmed_anxious.rightclick.anxious.03","text":"Can we go together? I'm a little scared."}
+      ]
+    },
+    {
+      "event": "thought.alarmed_anxious.spontaneous",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 0.15,
+      "cooldownSeconds": 900,
+      "semanticGroup": "thought.alarmed_anxious.spontaneous",
+      "variants": [
+        {"id":"bubble.juvenile.thought.alarmed_anxious.spontaneous.01","text":"Please don't go far. I'm still a little scared."},
+        {"id":"bubble.juvenile.thought.alarmed_anxious.spontaneous.02","text":"Can I stay on your side for a bit?"},
+        {"id":"bubble.juvenile.thought.alarmed_anxious.spontaneous.03","text":"I'll feel better if you wait with me."}
+      ]
+    },
+    {
+      "event": "thought.alert_rallied.rightclick",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "thought.alert_rallied.rightclick",
+      "variants": [
+        {"id":"bubble.juvenile.thought.alert_rallied.rightclick.01","text":"I'm listening really hard."},
+        {"id":"bubble.juvenile.thought.alert_rallied.rightclick.02","text":"Do you want me to watch this way?"},
+        {"id":"bubble.juvenile.thought.alert_rallied.rightclick.03","text":"Call me when it's time to go."}
+      ]
+    },
+    {
+      "event": "thought.alert_rallied.rightclick.alert",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "thought.alert_rallied.rightclick.alert",
+      "variants": [
+        {"id":"bubble.juvenile.thought.alert_rallied.rightclick.alert.01","text":"I can be quiet and listen. See?"},
+        {"id":"bubble.juvenile.thought.alert_rallied.rightclick.alert.02","text":"Something made a little sound over there."},
+        {"id":"bubble.juvenile.thought.alert_rallied.rightclick.alert.03","text":"I'll watch this way. You can watch that way."}
+      ]
+    },
+    {
+      "event": "thought.alert_rallied.rightclick.rallied",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "thought.alert_rallied.rightclick.rallied",
+      "variants": [
+        {"id":"bubble.juvenile.thought.alert_rallied.rightclick.rallied.01","text":"I'm ready! I think. Are you ready?"},
+        {"id":"bubble.juvenile.thought.alert_rallied.rightclick.rallied.02","text":"If you go, I'll go too."},
+        {"id":"bubble.juvenile.thought.alert_rallied.rightclick.rallied.03","text":"I can help. Show me where to stand."}
+      ]
+    },
+    {
+      "event": "thought.alert_rallied.spontaneous",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 0.15,
+      "cooldownSeconds": 900,
+      "semanticGroup": "thought.alert_rallied.spontaneous",
+      "variants": [
+        {"id":"bubble.juvenile.thought.alert_rallied.spontaneous.01","text":"I'm watching. Tell me if you want me close."},
+        {"id":"bubble.juvenile.thought.alert_rallied.spontaneous.02","text":"I'm trying to be very good at listening."},
+        {"id":"bubble.juvenile.thought.alert_rallied.spontaneous.03","text":"I'll stay where you can call me."}
+      ]
+    },
+    {
+      "event": "thought.curious_restless.rightclick",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "thought.curious_restless.rightclick",
+      "variants": [
+        {"id":"bubble.juvenile.thought.curious_restless.rightclick.01","text":"Can we go see what's over there?"},
+        {"id":"bubble.juvenile.thought.curious_restless.rightclick.02","text":"I have a question about almost everything here."},
+        {"id":"bubble.juvenile.thought.curious_restless.rightclick.03","text":"Let's go look. I want to know what I saw."}
+      ]
+    },
+    {
+      "event": "thought.curious_restless.rightclick.curious",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "thought.curious_restless.rightclick.curious",
+      "variants": [
+        {"id":"bubble.juvenile.thought.curious_restless.rightclick.curious.01","text":"Where do tiny things go when it rains?"},
+        {"id":"bubble.juvenile.thought.curious_restless.rightclick.curious.02","text":"How come a leaf can float and a pebble can't?"},
+        {"id":"bubble.juvenile.thought.curious_restless.rightclick.curious.03","text":"I want to look under that. Will you come?"}
+      ]
+    },
+    {
+      "event": "thought.curious_restless.rightclick.restless",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "thought.curious_restless.rightclick.restless",
+      "variants": [
+        {"id":"bubble.juvenile.thought.curious_restless.rightclick.restless.01","text":"I've already looked at everything from here."},
+        {"id":"bubble.juvenile.thought.curious_restless.rightclick.restless.02","text":"My legs want another turn."},
+        {"id":"bubble.juvenile.thought.curious_restless.rightclick.restless.03","text":"Can we go somewhere I haven't seen yet?"}
+      ]
+    },
+    {
+      "event": "thought.curious_restless.spontaneous",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 0.15,
+      "cooldownSeconds": 900,
+      "semanticGroup": "thought.curious_restless.spontaneous",
+      "variants": [
+        {"id":"bubble.juvenile.thought.curious_restless.spontaneous.01","text":"Do you ever want to see what's on the other side of everything?"},
+        {"id":"bubble.juvenile.thought.curious_restless.spontaneous.02","text":"Can we look just a little farther?"},
+        {"id":"bubble.juvenile.thought.curious_restless.spontaneous.03","text":"I've got another question. It's a small one this time."}
+      ]
+    },
+    {
+      "event": "thought.easter_egg",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 0.002,
+      "cooldownSeconds": 21600,
+      "semanticGroup": "thought.easter_egg",
+      "variants": [
+        {"id":"bubble.juvenile.thought.easter_egg.01","text":"Do you think I was small enough to fit in a berry once?"},
+        {"id":"bubble.juvenile.thought.easter_egg.02","text":"I tried to remember being little. Then I remembered I still am."},
+        {"id":"bubble.juvenile.thought.easter_egg.03","text":"I had a dream I was taller than you. It was very high up there."}
+      ]
+    },
+    {
+      "event": "thought.neutral.rightclick",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "thought.neutral.rightclick",
+      "variants": [
+        {"id":"bubble.juvenile.thought.neutral.rightclick.01","text":"Hi! I was going to come find you."},
+        {"id":"bubble.juvenile.thought.neutral.rightclick.02","text":"Do you have a minute? I like when you stop by."},
+        {"id":"bubble.juvenile.thought.neutral.rightclick.03","text":"Oh! I didn't see you there."}
+      ]
+    },
+    {
+      "event": "thought.playful.rightclick",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "thought.playful.rightclick",
+      "variants": [
+        {"id":"bubble.juvenile.thought.playful.rightclick.01","text":"Can we play chase? You go first!"},
+        {"id":"bubble.juvenile.thought.playful.rightclick.02","text":"I know a good game. It's called catch me."},
+        {"id":"bubble.juvenile.thought.playful.rightclick.03","text":"Watch how fast I can turn around!"}
+      ]
+    },
+    {
+      "event": "thought.playful.rightclick.playful",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "thought.playful.rightclick.playful",
+      "variants": [
+        {"id":"bubble.juvenile.thought.playful.rightclick.playful.01","text":"Can we take turns being it?"},
+        {"id":"bubble.juvenile.thought.playful.rightclick.playful.02","text":"Let's see who can stand still the longest. I already lost."},
+        {"id":"bubble.juvenile.thought.playful.rightclick.playful.03","text":"I know a game. You have to guess what it is."}
+      ]
+    },
+    {
+      "event": "thought.playful.spontaneous",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 0.15,
+      "cooldownSeconds": 900,
+      "semanticGroup": "thought.playful.spontaneous",
+      "variants": [
+        {"id":"bubble.juvenile.thought.playful.spontaneous.01","text":"Does anybody want to be chased a little?"},
+        {"id":"bubble.juvenile.thought.playful.spontaneous.02","text":"I made up a game. It only has one rule so far."},
+        {"id":"bubble.juvenile.thought.playful.spontaneous.03","text":"Race you to that spot. Ready?"}
+      ]
+    },
+    {
+      "event": "thought.resting_content.rightclick",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "thought.resting_content.rightclick",
+      "variants": [
+        {"id":"bubble.juvenile.thought.resting_content.rightclick.01","text":"It's nice right here. Stay a bit?"},
+        {"id":"bubble.juvenile.thought.resting_content.rightclick.02","text":"I like sitting by you."},
+        {"id":"bubble.juvenile.thought.resting_content.rightclick.03","text":"This is a good spot. There's room for you."}
+      ]
+    },
+    {
+      "event": "thought.resting_content.rightclick.content",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "thought.resting_content.rightclick.content",
+      "variants": [
+        {"id":"bubble.juvenile.thought.resting_content.rightclick.content.01","text":"I'm glad we're both here."},
+        {"id":"bubble.juvenile.thought.resting_content.rightclick.content.02","text":"I could sit here a long time. Maybe."},
+        {"id":"bubble.juvenile.thought.resting_content.rightclick.content.03","text":"Can we stay like this a bit?"}
+      ]
+    },
+    {
+      "event": "thought.resting_content.rightclick.resting",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "thought.resting_content.rightclick.resting",
+      "variants": [
+        {"id":"bubble.juvenile.thought.resting_content.rightclick.resting.01","text":"I'm just resting my feet."},
+        {"id":"bubble.juvenile.thought.resting_content.rightclick.resting.02","text":"I found the comfiest spot. Want some of it?"},
+        {"id":"bubble.juvenile.thought.resting_content.rightclick.resting.03","text":"You can sit here too. I saved space."}
+      ]
+    },
+    {
+      "event": "thought.resting_content.spontaneous",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 0.15,
+      "cooldownSeconds": 900,
+      "semanticGroup": "thought.resting_content.spontaneous",
+      "variants": [
+        {"id":"bubble.juvenile.thought.resting_content.spontaneous.01","text":"I like it when nobody has to hurry."},
+        {"id":"bubble.juvenile.thought.resting_content.spontaneous.02","text":"This is a good quiet."},
+        {"id":"bubble.juvenile.thought.resting_content.spontaneous.03","text":"I'm happy just being here a while."}
+      ]
+    },
+    {
+      "event": "thought.sleepy.rightclick",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 1,
+      "cooldownSeconds": 0,
+      "semanticGroup": "thought.sleepy.rightclick",
+      "variants": [
+        {"id":"bubble.juvenile.thought.sleepy.rightclick.01","text":"Can you stay till I fall asleep?"},
+        {"id":"bubble.juvenile.thought.sleepy.rightclick.02","text":"I think my eyes are shutting by themselves."},
+        {"id":"bubble.juvenile.thought.sleepy.rightclick.03","text":"If I nap now, will you still be here when I wake up?"}
+      ]
+    },
+    {
+      "event": "thought.sleepy.spontaneous",
+      "age": "juvenile",
+      "priority": 10,
+      "chance": 0.15,
+      "cooldownSeconds": 900,
+      "semanticGroup": "thought.sleepy.spontaneous",
+      "variants": [
+        {"id":"bubble.juvenile.thought.sleepy.spontaneous.01","text":"I don't think I can keep both eyes open."},
+        {"id":"bubble.juvenile.thought.sleepy.spontaneous.02","text":"I'm going to close my eyes for a little bit."},
+        {"id":"bubble.juvenile.thought.sleepy.spontaneous.03","text":"Can I finish being awake after my nap?"}
+      ]
+    }
+  ]
+}

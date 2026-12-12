@@ -26,9 +26,11 @@ internal sealed class CompanionTerrainProbe : AStar
 
 internal sealed class CompanionJourneyTerrain : ICompanionJourneyGraph
 {
+    private readonly EntityAgent entity;
     private readonly ICoreServerAPI api;
     private readonly CompanionTerrainProbe probe;
     private readonly Cuboidf box;
+    private readonly Cuboidf probeBox;
     private readonly int dimension;
     private readonly float stepHeight;
     private readonly int maxFall;
@@ -39,8 +41,16 @@ internal sealed class CompanionJourneyTerrain : ICompanionJourneyGraph
         float speed, EnumAICreatureType creatureType, System.Func<BlockPos, JourneyDoor?> doorAt)
     {
         this.api = api;
+        this.entity = entity;
         this.probe = probe;
         box = entity.CollisionBox.Clone();
+        // Rotated open doors can protrude a few float ulps past their tangent
+        // face (e.g. 0.12500003). Give the native grid probe the same numerical
+        // contact tolerance as explicit door crossings; keep the physical box.
+        probeBox = box.Clone();
+        const float contactInset = 0.00001f;
+        probeBox.X1 += contactInset; probeBox.X2 -= contactInset;
+        probeBox.Z1 += contactInset; probeBox.Z2 -= contactInset;
         dimension = entity.Pos.Dimension;
         stepHeight = entity.GetBehavior<EntityBehaviorControlledPhysics>()?.StepHeight ?? 0.6f;
         bool avoidFall = entity.Properties.FallDamage && entity.Properties.Attributes?["reckless"].AsBool(false) != true;
@@ -92,6 +102,7 @@ internal sealed class CompanionJourneyTerrain : ICompanionJourneyGraph
 
     public bool TryEdge(JourneyCell from, int direction, out JourneyEdge edge)
     {
+        using var flapAccess = CompanionFlapAccess.Enter(entity);
         edge = default;
         Cardinal cardinal = Cardinal.ALL[direction];
         JourneyCell next = new(from.X + cardinal.Normali.X, from.Y, from.Z + cardinal.Normali.Z);
@@ -113,7 +124,7 @@ internal sealed class CompanionJourneyTerrain : ICompanionJourneyGraph
 
         PathNode node = new(Position(next));
         float extraCost = 0;
-        if (!probe.TryStep(node, cardinal, box, stepHeight, maxFall, ref extraCost)) return false;
+        if (!probe.TryStep(node, cardinal, probeBox, stepHeight, maxFall, ref extraCost)) return false;
         JourneyCell to = Cell(node);
         if (!LoadedAround(to) || DoorInBody(to) != null) return false;
         edge = new JourneyEdge(from, to, (cardinal.IsDiagonal ? Math.Sqrt(2) : 1) + Math.Max(0, extraCost));
@@ -134,6 +145,7 @@ internal sealed class CompanionJourneyTerrain : ICompanionJourneyGraph
 
     internal bool ClearDoorPassage(JourneyCell from, JourneyCell to, JourneyDoor door, bool ignoreClosedDoor)
     {
+        using var flapAccess = CompanionFlapAccess.Enter(entity);
         if (from.Y != to.Y || !LoadedAround(from) || !LoadedAround(to)) return false;
         Vec3d start = Waypoint(from);
         Vec3d end = Waypoint(to);
@@ -154,7 +166,20 @@ internal sealed class CompanionJourneyTerrain : ICompanionJourneyGraph
                         && point.Z - floor.Z >= supportBox.Z1 && point.Z - floor.Z <= supportBox.Z2;
             if (!supported || !support.CanStep || support.GetTraversalCost(floor, creatureType) > 10000) return false;
 
-            Cuboidd body = box.ToDouble().Translate(point.X, point.Y, point.Z);
+            if (!ClearDoorBody(point, from.Y, door, ignoreClosedDoor)) return false;
+        }
+        return true;
+    }
+
+    private bool ClearDoorBody(Vec3d point, int feetY, JourneyDoor door, bool ignoreClosedDoor)
+    {
+        // The native walker can step onto a low board/slab on the landing.
+        // Validate that lift and its headroom rather than treating every low
+        // collision beyond a door as a wall. Physics still performs the step.
+        double lift = 0;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            Cuboidd body = box.ToDouble().Translate(point.X, point.Y + lift, point.Z);
             // Rotating a wooden door's float collision box can put its tangent
             // face a few ulps inside the fox. Ignore only that numerical contact,
             // not meaningful penetration (the engine neighbour probe accepts it).
@@ -164,7 +189,9 @@ internal sealed class CompanionJourneyTerrain : ICompanionJourneyGraph
             body.Z1 += contactTolerance; body.Z2 -= contactTolerance;
             for (int x = (int)Math.Floor(body.X1); x <= (int)Math.Floor(body.X2); x++)
             for (int z = (int)Math.Floor(body.Z1); z <= (int)Math.Floor(body.Z2); z++)
-            for (int y = from.Y - 1; y <= from.Y + (int)Math.Ceiling(box.Y2); y++)
+            // BlockPos's four-argument constructor takes local Y. The body uses
+            // InternalY, so keep the scan local when the entity is in another dimension.
+            for (int y = feetY - 1; y <= feetY + (int)Math.Ceiling(box.Y2 + lift); y++)
             {
                 BlockPos pos = new(x, y, z, dimension);
                 Block fluid = api.World.BlockAccessor.GetBlock(pos, BlockLayersAccess.Fluid);
@@ -175,8 +202,15 @@ internal sealed class CompanionJourneyTerrain : ICompanionJourneyGraph
                 Cuboidf[]? collisions = block.GetCollisionBoxes(api.World.BlockAccessor, pos);
                 if (collisions == null) continue;
                 foreach (Cuboidf collision in collisions)
-                    if (body.Intersects(collision, pos.X, pos.InternalY, pos.Z)) return false;
+                {
+                    if (!body.Intersects(collision, pos.X, pos.InternalY, pos.Z)) continue;
+                    double requiredLift = pos.InternalY + collision.Y2 - (point.Y + box.Y1);
+                    if (pass != 0 || !block.CanStep || requiredLift <= 0
+                        || requiredLift > stepHeight + contactTolerance) return false;
+                    lift = Math.Max(lift, requiredLift);
+                }
             }
+            if (lift == 0) return true;
         }
         return true;
     }

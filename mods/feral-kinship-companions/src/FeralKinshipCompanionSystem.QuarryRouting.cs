@@ -43,16 +43,25 @@ public sealed partial class FeralKinshipCompanionSystem
         }
     }
 
+    private static string? QuarryCodeWithRock(QuarryStructureBlock part, string rock)
+    {
+        if (rock.Length == 0) return null;
+        if (part.Code == "game:cobblestone-" + part.Rock) return "game:cobblestone-" + rock;
+        string prefix = "game:cobblestonestairs-" + part.Rock + "-";
+        return part.Code.StartsWith(prefix, StringComparison.Ordinal)
+            ? "game:cobblestonestairs-" + rock + "-" + part.Code[prefix.Length..]
+            : null;
+    }
+
     private bool QuarryRouteSegment(BlockEntityFeralKinshipWorkCart cart, QuarryPoint a, QuarryPoint b,
         int dx, int dz, bool landing, List<QuarryStructureBlock> prefix,
         out List<QuarryStructureBlock> path, out string problem)
     {
         var q = cart.Quarry; var blocks = serverApi!.World.BlockAccessor;
         path = new(prefix); problem = "";
-        string rock = q.PreferredRock;
-        if (rock.Length == 0 && cart.Tools.Count > 4 && WorkCartAxeInventory.IsRock(cart.Tools[4].Itemstack))
-            rock = cart.Tools[4].Itemstack!.Collectible.Code.Path[6..];
-        if (rock.Length == 0) { problem = "Put matching rocks in the staircase buffer"; return false; }
+        string rock = QuarryStackRock(cart.Tools[4].Itemstack);
+        if (!QuarryCanBuildWith(cart, rock)) rock = q.PreferredRock;
+        if (!QuarryCanBuildWith(cart, rock)) { problem = "Put usable rocks in the staircase buffer"; return false; }
         var parts = WorkCartQuarryState.StepBlocks(a, b, dx, dz, rock, q.Layer);
         if (landing) foreach (var part in parts.Where(p => p.Point.Y == a.Y)) part.Code = "game:cobblestone-" + rock;
         foreach (var part in parts)
@@ -62,7 +71,7 @@ public sealed partial class FeralKinshipCompanionSystem
             var earlier = path.Concat(q.Structure).FirstOrDefault(s => s.Point == part.Point);
             if (earlier != null)
             {
-                if (earlier.Code != part.Code) { problem = "Existing staircase blocks this turn"; return false; }
+                if (QuarryCodeWithRock(part, earlier.Rock) != earlier.Code) { problem = "Existing staircase blocks this turn"; return false; }
                 continue; // Reuse one compatible paid support; never charge twice.
             }
             if (serverApi.World.GetBlock(new AssetLocation(part.Code)) is not Block desired || desired.Id == 0)

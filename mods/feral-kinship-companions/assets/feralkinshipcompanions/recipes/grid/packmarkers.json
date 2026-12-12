@@ -1,5 +1,20 @@
 [
   {
+    "ingredientPattern": "_S_\tSS_\tSSS",
+    "ingredients": {
+      "S": {
+        "type": "item",
+        "code": "*:stone-*"
+      }
+    },
+    "width": 3,
+    "height": 3,
+    "output": {
+      "type": "block",
+      "code": "feralkinshipcompanions:packcairn"
+    }
+  },
+  {
     "ingredientPattern": "BCT",
     "ingredients": {
       "B": {
@@ -240,16 +255,15 @@
     }
   },
   {
-    "ingredientPattern": "G_G\tPPP",
+    "ingredientPattern": "G_G\tFFF",
     "ingredients": {
       "G": {
         "type": "item",
         "code": "game:drygrass"
       },
-      "P": {
+      "F": {
         "type": "item",
-        "code": "game:plank-*",
-        "name": "wood"
+        "code": "game:firewood"
       }
     },
     "width": 3,
@@ -315,6 +329,60 @@
     "output": {
       "type": "block",
       "code": "feralkinshipcompanions:packamenity-lookout"
+    }
+  },
+  {
+    "ingredientPattern": "BFF\tS_S\t_F_",
+    "width": 3,
+    "height": 3,
+    "ingredients": {
+      "B": {
+        "type": "block",
+        "code": "feralkinshipcompanions:packcart-*"
+      },
+      "F": {
+        "type": "item",
+        "code": "game:flint"
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick"
+      }
+    },
+    "output": {
+      "type": "block",
+      "code": "feralkinshipcompanions:workcart-digging-north",
+      "quantity": 1
+    }
+  },
+  {
+    "ingredientPattern": "BPC\tS_S\t_P_",
+    "width": 3,
+    "height": 3,
+    "ingredients": {
+      "B": {
+        "type": "block",
+        "code": "feralkinshipcompanions:packcart-*"
+      },
+      "P": {
+        "type": "item",
+        "code": "game:plank-*",
+        "name": "wood"
+      },
+      "C": {
+        "type": "item",
+        "code": "game:clay-*",
+        "name": "clay"
+      },
+      "S": {
+        "type": "item",
+        "code": "game:stick"
+      }
+    },
+    "output": {
+      "type": "block",
+      "code": "feralkinshipcompanions:workcart-ruins-north",
+      "quantity": 1
     }
   }
 ]

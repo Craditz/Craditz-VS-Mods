@@ -23,17 +23,17 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
         }
         List<FoxExpeditionSummaryPacket> reports = GetExpeditionReports(current);
         FoxExpeditionSummaryPacket report = GetSelectedExpeditionReport(current);
-        DrawText(ctx, "Expedition reports", 26, ContentY + 21, 29, TextWhite);
-        DrawText(ctx, "Read what happened, then open the exact ledger for every calculation and cargo stack.",
+        DrawText(ctx, CompanionLang.Get("ui-expedition-reports"), 26, ContentY + 21, 29, TextWhite);
+        DrawText(ctx, CompanionLang.Get("ui-read-what-happened-then-open-the-exact-ledger-for-every-ca"),
             26, ContentY + 49, 15, TextMuted);
         DrawRect(ctx, 18, ReportsTop, 258, 558, TextPanel);
         DrawRect(ctx, 288, ReportsTop, 562, 558, TextPanel);
         DrawRect(ctx, 862, ReportsTop, 300, 558, TextPanel);
-        DrawText(ctx, "Recent reports", 32, ReportsTop + 29, 19, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-recent-reports"), 32, ReportsTop + 29, 19, TextGold);
         FoxGuiTheme.DrawSectionRule(ctx, 32, ReportsTop + 39, 230);
         if (reports.Count == 0)
         {
-            DrawWrapped(ctx, "No completed expedition has been recorded for this pack yet.",
+            DrawWrapped(ctx, CompanionLang.Get("ui-no-completed-expedition-has-been-recorded-for-this-pack-ye"),
                 32, ReportRowsTop + 31, 224, 20, TextMuted, 4, 15);
             return;
         }
@@ -54,15 +54,15 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
                 DrawSimpleMissionSketch(ctx, mission, 35, y + 9, 79, 74);
             DrawText(ctx, Trim(entry.Name, 17), 123, y + 24, 14, TextWhite);
             DrawText(ctx, Trim(ExpeditionName(entry.Type), 17), 123, y + 44, 12, TextGold);
-            DrawText(ctx, $"Party: {entry.Members?.Count ?? 0}", 123, y + 65, 12, TextMuted);
+            DrawText(ctx, CompanionLang.Get("ui-party-3", entry.Members?.Count ?? 0), 123, y + 65, 12, TextMuted);
             DrawText(ctx, Trim(FriendlyReportGrammar(entry.Result), 28), 35, y + 97, 11, TextMuted);
         }
         ctx.Restore();
         DrawScrollbar(ctx, 267, ReportRowsTop, reports.Count * ReportRowHeight,
             reportListScrollOffset, ReportRowsHeight);
-        DrawButton(ctx, confirmDeleteReportId == report?.ExpeditionId ? "CONFIRM delete" : "Delete selected report",
+        DrawButton(ctx, confirmDeleteReportId == report?.ExpeditionId ? CompanionLang.Get("ui-confirm-delete-2") : CompanionLang.Get("ui-delete-selected-report"),
             32, ReportsTop + 490, 230, 42, report != null);
-        DrawText(ctx, "Field report", 302, ReportsTop + 29, 19, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-field-report-2"), 302, ReportsTop + 29, 19, TextGold);
         FoxGuiTheme.DrawSectionRule(ctx, 302, ReportsTop + 39, 534);
         if (report == null) return;
         DrawText(ctx, Trim(report.Name, 34), 302, ReportsTop + 78, 22, TextWhite);
@@ -88,36 +88,36 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
             : string.Join(" ", events.Take(2).Select(StoryEventNarrative));
         DrawWrapped(ctx, eventText + " " + FriendlyReportGrammar(report.Result),
             302, ReportsTop + 397, 534, 19, TextWhite, 4, 14);
-        DrawText(ctx, "Quartermaster's note", 302, ReportsTop + 485, 16, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-quartermaster-s-note"), 302, ReportsTop + 485, 16, TextGold);
         string cargo = report.LootItems?.Count > 0
             ? "The cart held " + string.Join(", ", report.LootItems.OrderByDescending(item => item.Count)
                 .Take(4).Select(item => $"{item.Count} {item.Name}"))
                 + (report.LootItems.Count > 4 ? ", and smaller finds." : ".")
             : "The pack cart came home empty.";
         DrawWrapped(ctx, cargo, 302, ReportsTop + 511, 534, 19, TextMuted, 3, 13);
-        DrawText(ctx, "Report summary", 876, ReportsTop + 29, 19, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-report-summary"), 876, ReportsTop + 29, 19, TextGold);
         FoxGuiTheme.DrawSectionRule(ctx, 876, ReportsTop + 39, 272);
-        DrawText(ctx, $"Mission: {Trim(ExpeditionName(report.Type), 19)}", 876,
+        DrawText(ctx, CompanionLang.Get("ui-mission", Trim(ExpeditionName(report.Type), 19)), 876,
             ReportsTop + 72, 13, TextWhite);
-        DrawText(ctx, $"Party: {members.Count}", 876, ReportsTop + 95, 13, TextWhite);
-        DrawText(ctx, $"Strength: {report.ExpeditionStrength:0.#}/{report.TargetStrength:0.#}",
+        DrawText(ctx, CompanionLang.Get("ui-party-3", members.Count), 876, ReportsTop + 95, 13, TextWhite);
+        DrawText(ctx, CompanionLang.Get("ui-strength-2", report.ExpeditionStrength, report.TargetStrength),
             876, ReportsTop + 118, 13, TextWhite);
-        DrawText(ctx, $"Travel: {FormatExpeditionHours(report.PlannedDurationHours)}", 876,
+        DrawText(ctx, CompanionLang.Get("ui-travel", FormatExpeditionHours(report.PlannedDurationHours)), 876,
             ReportsTop + 141, 13, TextWhite);
-        DrawText(ctx, $"Protection: {(report.Prepared || report.PatrolProtected ? "Yes" : "None")}",
+        DrawText(ctx, CompanionLang.Get("ui-protection", (report.Prepared || report.PatrolProtected ? "Yes" : "None")),
             876, ReportsTop + 164, 13, TextWhite);
-        DrawText(ctx, $"Cargo: {report.LootItems?.Sum(item => Math.Max(0, item.Count)) ?? 0} items",
+        DrawText(ctx, CompanionLang.Get("ui-cargo-items", report.LootItems?.Sum(item => Math.Max(0, item.Count)) ?? 0),
             876, ReportsTop + 187, 13, TextWhite);
         FoxGuiTheme.DrawSectionRule(ctx, 876, ReportsTop + 205, 272);
-        DrawText(ctx, "Party outcome", 876, ReportsTop + 232, 16, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-party-outcome"), 876, ReportsTop + 232, 16, TextGold);
         for (int i = 0; i < Math.Min(7, members.Count); i++)
             DrawText(ctx, Trim(labels[members[i].FoxId] + " — " + members[i].Outcome, 34),
                 876, ReportsTop + 257 + i * 22, 12, TextMuted);
         if (members.Count > 7)
-            DrawText(ctx, $"and {members.Count - 7} more", 876,
+            DrawText(ctx, CompanionLang.Get("ui-and-more", members.Count - 7), 876,
                 ReportsTop + 257 + 7 * 22, 12, TextMuted);
-        DrawButton(ctx, "Open exact ledger", 876, ReportsTop + 443, 272, 42, true);
-        DrawButton(ctx, "View cache", 876, ReportsTop + 493, 272, 38, true);
+        DrawButton(ctx, CompanionLang.Get("ui-open-exact-ledger"), 876, ReportsTop + 443, 272, 42, true);
+        DrawButton(ctx, CompanionLang.Get("ui-view-cache"), 876, ReportsTop + 493, 272, 38, true);
     }
 
     private void HandleReportsOverviewClick(FoxPackStatePacket current, double x, double y)

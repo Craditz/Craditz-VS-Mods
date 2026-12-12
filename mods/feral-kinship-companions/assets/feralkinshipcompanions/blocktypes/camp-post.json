@@ -1,0 +1,62 @@
+{
+  "class": "FeralKinshipCampDecor",
+  "drops": [],
+  "attributes": {
+    "handbook": {
+      "exclude": true
+    }
+  },
+  "code": "lognarrow",
+  "variantgroups": [
+    {
+      "code": "type",
+      "states": [
+        "placed"
+      ]
+    },
+    {
+      "code": "wood",
+      "states": [
+        "cypress"
+      ]
+    },
+    {
+      "code": "rotation",
+      "states": [
+        "ud"
+      ]
+    }
+  ],
+  "shape": {
+    "base": "game:block/wood/log/narrow8"
+  },
+  "sideopaque": {
+    "all": false
+  },
+  "sidesolid": {
+    "all": false
+  },
+  "blockmaterial": "Wood",
+  "textures": {
+    "all": {
+      "base": "game:block/wood/treetrunk/fruit/{wood}"
+    }
+  },
+  "resistance": 4,
+  "collisionbox": {
+    "x1": 0.25,
+    "y1": 0,
+    "z1": 0.25,
+    "x2": 0.75,
+    "y2": 1,
+    "z2": 0.75
+  },
+  "selectionbox": {
+    "x1": 0.21,
+    "y1": 0,
+    "z1": 0.21,
+    "x2": 0.79,
+    "y2": 1,
+    "z2": 0.79
+  }
+}

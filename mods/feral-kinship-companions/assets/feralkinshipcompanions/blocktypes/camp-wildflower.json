@@ -1,0 +1,412 @@
+{
+  "class": "FeralKinshipCampDecor",
+  "drops": [],
+  "attributes": {
+    "handbook": {
+      "exclude": true
+    }
+  },
+  "code": "flower",
+  "variantgroups": [
+    {
+      "code": "flower",
+      "states": [],
+      "loadFromProperties": "game:block/flower"
+    },
+    {
+      "code": "cover",
+      "states": [
+        "free"
+      ]
+    }
+  ],
+  "renderpass": "OpaqueNoCull",
+  "drawtypeByType": {
+    "*-snow": "JSONAndSnowLayer",
+    "*": "JSON"
+  },
+  "shapeByType": {
+    "flower-redtopgrass-*": {
+      "base": "game:block/plant/flower/1patch-cross-24x24"
+    },
+    "flower-edelweiss-*": {
+      "base": "game:block/plant/flower/3patches-3faces-16x16"
+    },
+    "flower-forgetmenot-*": {
+      "base": "game:block/plant/flower/3patches-3faces-16x16"
+    },
+    "flower-ghostpipe-*": {
+      "base": "game:block/plant/flower/1patch-3faces-16x16"
+    },
+    "flower-mugwort-*": {
+      "base": "game:block/plant/flower/3patches-3faces-24x24"
+    },
+    "flower-bluebell-*": {
+      "base": "game:block/plant/flower/lilyofthevalley"
+    },
+    "flower-daffodil-*": {
+      "base": "game:block/plant/flower/lilyofthevalley"
+    },
+    "flower-lilyofthevalley-*": {
+      "base": "game:block/plant/flower/lilyofthevalley"
+    },
+    "*": {
+      "base": "game:block/plant/flower/1patch-3faces-24x24"
+    }
+  },
+  "lod2shapeByType": {
+    "@flower-(edelweiss|forgetmenot|ghostpipe)-*": {
+      "base": "game:block/plant/flower/1patch-3faces-16x16"
+    },
+    "*": {
+      "base": "game:block/plant/flower/1patch-cross-24x24"
+    }
+  },
+  "texturesByType": {
+    "flower-orangemallow-*": {
+      "north1": {
+        "base": "game:block/plant/flower/petal/{flower}1"
+      },
+      "south1": {
+        "base": "game:block/plant/flower/petal/{flower}3"
+      },
+      "northTinted1": {
+        "base": "game:block/plant/flower/stem/{flower}1"
+      },
+      "southTinted1": {
+        "base": "game:block/plant/flower/stem/{flower}3"
+      },
+      "flower2": {
+        "base": "game:block/plant/flower/petal/{flower}2"
+      },
+      "flower2Tinted": {
+        "base": "game:block/plant/flower/stem/{flower}2"
+      }
+    },
+    "@.*-(woad|horsetail|cowparsley|goldenpoppy)-.*": {
+      "north1": {
+        "base": "game:block/plant/flower/petal/{flower}1"
+      },
+      "south1": {
+        "base": "game:block/plant/flower/petal/{flower}1"
+      },
+      "northTinted1": {
+        "base": "game:block/plant/flower/stem/{flower}1"
+      },
+      "southTinted1": {
+        "base": "game:block/plant/flower/stem/{flower}1"
+      },
+      "north2": {
+        "base": "game:block/plant/flower/petal/{flower}2"
+      },
+      "south2": {
+        "base": "game:block/plant/flower/petal/{flower}2"
+      },
+      "northTinted2": {
+        "base": "game:block/plant/flower/stem/{flower}2"
+      },
+      "southTinted2": {
+        "base": "game:block/plant/flower/stem/{flower}2"
+      },
+      "north3": {
+        "base": "game:block/plant/flower/petal/{flower}3"
+      },
+      "south3": {
+        "base": "game:block/plant/flower/petal/{flower}3"
+      },
+      "northTinted3": {
+        "base": "game:block/plant/flower/stem/{flower}3"
+      },
+      "southTinted3": {
+        "base": "game:block/plant/flower/stem/{flower}3"
+      }
+    },
+    "flower-mugwort-*": {
+      "north1": {
+        "base": "game:block/plant/flower/petal/{flower}1"
+      },
+      "north2": {
+        "base": "game:block/plant/flower/petal/{flower}2"
+      },
+      "north3": {
+        "base": "game:block/plant/flower/petal/{flower}3"
+      },
+      "south1": {
+        "base": "game:block/plant/flower/petal/{flower}1"
+      },
+      "south2": {
+        "base": "game:block/plant/flower/petal/{flower}2"
+      },
+      "south3": {
+        "base": "game:block/plant/flower/petal/{flower}3"
+      },
+      "northTinted1": {
+        "base": "game:block/transparent"
+      },
+      "southTinted1": {
+        "base": "game:block/transparent"
+      },
+      "northTinted2": {
+        "base": "game:block/transparent"
+      },
+      "southTinted2": {
+        "base": "game:block/transparent"
+      },
+      "northTinted3": {
+        "base": "game:block/transparent"
+      },
+      "southTinted3": {
+        "base": "game:block/transparent"
+      }
+    },
+    "flower-ghostpipe*": {
+      "north1": {
+        "base": "game:block/plant/flower/petal/{flower}*"
+      },
+      "south1": {
+        "base": "game:block/plant/flower/petal/{flower}*"
+      },
+      "northTinted1": {
+        "base": "game:block/transparent"
+      },
+      "southTinted1": {
+        "base": "game:block/transparent"
+      }
+    },
+    "flower-lilyofthevalley-*": {
+      "stem1": {
+        "base": "game:block/plant/flower/stem/{flower}1"
+      },
+      "stem2": {
+        "base": "game:block/plant/flower/stem/{flower}2"
+      },
+      "stem3": {
+        "base": "game:block/plant/flower/stem/{flower}3"
+      },
+      "petal1": {
+        "base": "game:block/plant/flower/petal/{flower}1"
+      },
+      "petal2": {
+        "base": "game:block/plant/flower/petal/{flower}2"
+      },
+      "petal3": {
+        "base": "game:block/plant/flower/petal/{flower}3"
+      },
+      "leaves1": {
+        "base": "game:block/plant/flower/stem/{flower}leaves1"
+      },
+      "north1": {
+        "base": "game:block/transparent"
+      },
+      "south1": {
+        "base": "game:block/transparent"
+      },
+      "northTinted1": {
+        "base": "game:block/transparent"
+      },
+      "southTinted1": {
+        "base": "game:block/transparent"
+      }
+    },
+    "flower-daffodil-*": {
+      "stem1": {
+        "base": "game:block/plant/flower/stem/{flower}1"
+      },
+      "stem2": {
+        "base": "game:block/plant/flower/stem/{flower}2"
+      },
+      "stem3": {
+        "base": "game:block/plant/flower/stem/{flower}3"
+      },
+      "petal1": {
+        "base": "game:block/plant/flower/petal/{flower}1"
+      },
+      "petal2": {
+        "base": "game:block/plant/flower/petal/{flower}2"
+      },
+      "petal3": {
+        "base": "game:block/plant/flower/petal/{flower}3"
+      },
+      "leaves1": {
+        "base": "game:block/plant/flower/stem/{flower}leaves1"
+      },
+      "north1": {
+        "base": "game:block/transparent"
+      },
+      "south1": {
+        "base": "game:block/transparent"
+      },
+      "northTinted1": {
+        "base": "game:block/transparent"
+      },
+      "southTinted1": {
+        "base": "game:block/transparent"
+      }
+    },
+    "flower-bluebell-*": {
+      "stem1": {
+        "base": "game:block/plant/flower/stem/{flower}1"
+      },
+      "stem2": {
+        "base": "game:block/plant/flower/stem/{flower}2"
+      },
+      "stem3": {
+        "base": "game:block/plant/flower/stem/{flower}3"
+      },
+      "petal1": {
+        "base": "game:block/plant/flower/petal/{flower}1"
+      },
+      "petal2": {
+        "base": "game:block/plant/flower/petal/{flower}2"
+      },
+      "petal3": {
+        "base": "game:block/plant/flower/petal/{flower}3"
+      },
+      "leaves1": {
+        "base": "game:block/plant/flower/stem/{flower}leaves1"
+      },
+      "north1": {
+        "base": "game:block/transparent"
+      },
+      "south1": {
+        "base": "game:block/transparent"
+      },
+      "northTinted1": {
+        "base": "game:block/transparent"
+      },
+      "southTinted1": {
+        "base": "game:block/transparent"
+      }
+    },
+    "*": {
+      "north1": {
+        "base": "game:block/plant/flower/petal/{flower}*"
+      },
+      "south1": {
+        "base": "game:block/plant/flower/petal/{flower}*"
+      },
+      "northTinted1": {
+        "base": "game:block/plant/flower/stem/{flower}*"
+      },
+      "southTinted1": {
+        "base": "game:block/plant/flower/stem/{flower}*"
+      },
+      "north2": {
+        "base": "game:block/plant/flower/petal/{flower}*"
+      },
+      "south2": {
+        "base": "game:block/plant/flower/petal/{flower}*"
+      },
+      "northTinted2": {
+        "base": "game:block/plant/flower/stem/{flower}*"
+      },
+      "southTinted2": {
+        "base": "game:block/plant/flower/stem/{flower}*"
+      },
+      "north3": {
+        "base": "game:block/plant/flower/petal/{flower}*"
+      },
+      "south3": {
+        "base": "game:block/plant/flower/petal/{flower}*"
+      },
+      "northTinted3": {
+        "base": "game:block/plant/flower/stem/{flower}*"
+      },
+      "southTinted3": {
+        "base": "game:block/plant/flower/stem/{flower}*"
+      },
+      "flower2": {
+        "base": "game:block/plant/flower/petal/{flower}*"
+      },
+      "flower2Tinted": {
+        "base": "game:block/plant/flower/stem/{flower}*"
+      }
+    }
+  },
+  "randomDrawOffset": true,
+  "blockmaterialByType": {
+    "*-free": "Plant",
+    "*": "Snow"
+  },
+  "sideopaqueByType": {
+    "*-snow": {
+      "all": false,
+      "down": true
+    },
+    "*": {
+      "all": false
+    }
+  },
+  "sidesolid": {
+    "all": false
+  },
+  "lightAbsorption": 0,
+  "resistance": 0.5,
+  "collisionbox": null,
+  "selectionboxByType": {
+    "flower-cornflower-*": {
+      "x1": 0.125,
+      "y1": 0,
+      "z1": 0.125,
+      "x2": 0.875,
+      "y2": 0.75,
+      "z2": 0.875
+    },
+    "flower-cowparsley-*": {
+      "x1": 0.0625,
+      "y1": 0,
+      "z1": 0.125,
+      "x2": 0.875,
+      "y2": 0.875,
+      "z2": 0.9375
+    },
+    "flower-woad-*": {
+      "x1": 0.0625,
+      "y1": 0,
+      "z1": 0.125,
+      "x2": 0.875,
+      "y2": 0.875,
+      "z2": 0.9375
+    },
+    "flower-wilddaisy-*": {
+      "x1": 0.125,
+      "y1": 0,
+      "z1": 0.125,
+      "x2": 0.875,
+      "y2": 0.75,
+      "z2": 0.875
+    },
+    "flower-redtopgrass-*": {
+      "x1": 0.125,
+      "y1": 0,
+      "z1": 0.125,
+      "x2": 0.875,
+      "y2": 0.5,
+      "z2": 0.875
+    },
+    "flower-catmint-*": {
+      "x1": 0.125,
+      "y1": 0,
+      "z1": 0.125,
+      "x2": 0.875,
+      "y2": 0.625,
+      "z2": 0.875
+    },
+    "flower-heather-*": {
+      "x1": 0.0625,
+      "y1": 0,
+      "z1": 0.125,
+      "x2": 0.875,
+      "y2": 0.3125,
+      "z2": 0.9375
+    },
+    "*": {
+      "x1": 0.125,
+      "y1": 0,
+      "z1": 0.125,
+      "x2": 0.875,
+      "y2": 0.25,
+      "z2": 0.875
+    }
+  }
+}

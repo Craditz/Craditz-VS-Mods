@@ -36,8 +36,8 @@ public sealed class GuiDialogFeralKinshipWhistle : GuiDialog
         ElementBounds dialogBounds = ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle);
         GuiComposer composer = capi.Gui
             .CreateCompo("feralkinship-whistle", dialogBounds)
-            .AddShadedDialogBG(contentBounds)
-            .AddDialogTitleBar("Companion whistle", () => TryClose())
+            .AddCompanionDialogBG(contentBounds)
+            .AddDialogTitleBar(CompanionLang.Get("ui-companion-whistle"), () => TryClose())
             .BeginChildElements(contentBounds);
 
         surface = new GuiElementFeralKinshipWhistleSurface(
@@ -131,13 +131,13 @@ internal sealed class GuiElementFeralKinshipWhistleSurface : GuiElementFeralKins
 
         if (activeTab == "duties")
         {
-            if (y >= 400 && y <= 438 && x >= 18 && x <= 173)
+            if (y >= 476 && y <= 514 && x >= 18 && x <= 173)
             {
-                dutyMask = CompanionDuty.AllExceptSnowballsMask;
+                dutyMask = CompanionDuty.WhistleRoutineMask;
                 Redraw();
                 return;
             }
-            if (y >= 400 && y <= 438 && x >= 187 && x <= 342)
+            if (y >= 476 && y <= 514 && x >= 187 && x <= 342)
             {
                 dutyMask = 0;
                 Redraw();
@@ -154,7 +154,7 @@ internal sealed class GuiElementFeralKinshipWhistleSurface : GuiElementFeralKins
 
             if (y >= 690 && y <= 728 && x >= 18 && x <= 340)
             {
-                system.SelectWhistleCommand($"duty:custom-{dutyMask}");
+                system.SelectWhistleCommand($"duty:custom2-{dutyMask}");
                 system.CloseWhistleGui();
                 return;
             }
@@ -203,54 +203,56 @@ internal sealed class GuiElementFeralKinshipWhistleSurface : GuiElementFeralKins
     private void Draw(Context ctx, int width, int height)
     {
         FoxGuiTheme.DrawJournal(ctx, width, height, FoxGuiSurfaceKind.Whistle);
-        DrawText(ctx, "Companion whistle", 24, 34, 25, TextWhite);
-        DrawText(ctx, "Choose a command, then blow the whistle to apply it nearby.", 24, 58, 15, TextMuted);
+        DrawText(ctx, CompanionLang.Get("ui-companion-whistle"), 24, 34, 25, TextWhite);
+        DrawText(ctx, CompanionLang.Get("ui-choose-a-command-then-blow-the-whistle-to-apply-it-nearby"), 24, 58, 15, TextMuted);
 
         string selected = system.GetClientWhistleCommand();
         FoxGuiTheme.DrawPanel(ctx, 18, 72, width - 36, 66, !string.IsNullOrWhiteSpace(selected));
         DrawText(ctx,
             CompanionWhistleCommand.IsValid(selected)
-                ? $"Selected command: {CompanionWhistleCommand.DisplayName(selected)}"
-                : "No Companions command selected",
+                ? CompanionLang.Get("ui-selected-command", CompanionWhistleCommand.DisplayName(selected))
+                : CompanionLang.Get("ui-no-companions-command-selected"),
             32,
             99,
             17,
             CompanionWhistleCommand.IsValid(selected) ? TextGold : TextWhite);
         CompanionGuiParagraph.Draw(ctx, "Owned PetAI pets receive the closest matching command; risk settings only affect Companions.", 32, 107, width - 64, 29, 12, TextMuted);
 
-        DrawChoiceButton(ctx, "Usual commands", 18, 140, 323, 34, activeTab == "commands");
-        DrawChoiceButton(ctx, "Duties", 359, 140, 323, 34, activeTab == "duties");
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-usual-commands"), 18, 140, 323, 34, activeTab == "commands");
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-duties"), 359, 140, 323, 34, activeTab == "duties");
         if (activeTab == "duties") DrawDuties(ctx, width);
         else DrawUsualCommands(ctx, width, selected);
     }
 
     private void DrawUsualCommands(Context ctx, int width, string selected)
     {
-        DrawText(ctx, "Activity", 24, 198, 16, TextGold);
-        DrawChoiceButton(ctx, "Follow", 18, 210, 157, 34, selected == "activity:follow" || hoveredCommand == "activity:follow");
-        DrawChoiceButton(ctx, "At Ease", 187, 210, 157, 34, selected == "activity:atease" || hoveredCommand == "activity:atease");
-        DrawChoiceButton(ctx, "Rest", 356, 210, 157, 34, selected == "activity:rest" || hoveredCommand == "activity:rest");
-        DrawChoiceButton(ctx, "Return Home", 525, 210, 157, 34, selected == "activity:returnhome" || hoveredCommand == "activity:returnhome");
-        DrawText(ctx, "Combat style", 24, 270, 16, TextGold);
-        DrawChoiceButton(ctx, "Passive", 18, 282, 210, 34, selected == "combat:passive" || hoveredCommand == "combat:passive");
-        DrawChoiceButton(ctx, "Defensive", 245, 282, 210, 34, selected == "combat:defensive" || hoveredCommand == "combat:defensive");
-        DrawChoiceButton(ctx, "Protect", 472, 282, 210, 34, selected == "combat:protect" || hoveredCommand == "combat:protect");
-        DrawChoiceButton(ctx, "Assist", 18, 322, 210, 34, selected == "combat:assist" || hoveredCommand == "combat:assist");
-        DrawChoiceButton(ctx, "Aggressive", 245, 322, 210, 34, selected == "combat:aggressive" || hoveredCommand == "combat:aggressive");
-        DrawChoiceButton(ctx, "Flee", 472, 322, 210, 34, selected == "combat:flee" || hoveredCommand == "combat:flee");
-        DrawChoiceButton(ctx, "Attack target", 18, 362, 210, 34, selected == "target:attack" || hoveredCommand == "target:attack");
-        DrawText(ctx, "Risk tolerance", 24, 420, 16, TextGold);
-        DrawChoiceButton(ctx, "Cautious", 18, 432, 210, 34, selected == "risk:cautious" || hoveredCommand == "risk:cautious");
-        DrawChoiceButton(ctx, "Steady", 245, 432, 210, 34, selected == "risk:steady" || hoveredCommand == "risk:steady");
-        DrawChoiceButton(ctx, "Fearless", 472, 432, 210, 34, selected == "risk:fearless" || hoveredCommand == "risk:fearless");
-        DrawText(ctx, "Utility", 24, 500, 16, TextGold);
-        DrawChoiceButton(ctx, "Drop held items", 18, 512, 210, 34, selected == "utility:drop-held-items" || hoveredCommand == "utility:drop-held-items");
+        DrawText(ctx, CompanionLang.Get("tutorial-activity-heading"), 24, 198, 16, TextGold);
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-follow"), 18, 210, 157, 34, selected == "activity:follow" || hoveredCommand == "activity:follow");
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-at-ease"), 187, 210, 157, 34, selected == "activity:atease" || hoveredCommand == "activity:atease");
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-rest"), 356, 210, 157, 34, selected == "activity:rest" || hoveredCommand == "activity:rest");
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-return-home"), 525, 210, 157, 34, selected == "activity:returnhome" || hoveredCommand == "activity:returnhome");
+        DrawText(ctx, CompanionLang.Get("ui-combat-style"), 24, 270, 16, TextGold);
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-passive"), 18, 282, 210, 34, selected == "combat:passive" || hoveredCommand == "combat:passive");
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-defensive"), 245, 282, 210, 34, selected == "combat:defensive" || hoveredCommand == "combat:defensive");
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-protect"), 472, 282, 210, 34, selected == "combat:protect" || hoveredCommand == "combat:protect");
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-assist"), 18, 322, 210, 34, selected == "combat:assist" || hoveredCommand == "combat:assist");
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-aggressive"), 245, 322, 210, 34, selected == "combat:aggressive" || hoveredCommand == "combat:aggressive");
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-flee"), 472, 322, 210, 34, selected == "combat:flee" || hoveredCommand == "combat:flee");
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-attack-target"), 18, 362, 210, 34, selected == "target:attack" || hoveredCommand == "target:attack");
+        DrawText(ctx, CompanionLang.Get("ui-risk-tolerance-2"), 24, 420, 16, TextGold);
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-cautious"), 18, 432, 210, 34, selected == "risk:cautious" || hoveredCommand == "risk:cautious");
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-steady"), 245, 432, 210, 34, selected == "risk:steady" || hoveredCommand == "risk:steady");
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-fearless"), 472, 432, 210, 34, selected == "risk:fearless" || hoveredCommand == "risk:fearless");
+        DrawText(ctx, CompanionLang.Get("ui-utility"), 24, 500, 16, TextGold);
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-drop-held-items"), 18, 512, 210, 34, selected == "utility:drop-held-items" || hoveredCommand == "utility:drop-held-items");
+        DrawChoiceButton(ctx, CompanionLang.Get(system.GetClientGiveRoomEnabled() ? "ui-give-me-room-on" : "ui-give-me-room-off"),
+            245, 512, 210, 34, selected == "utility:give-me-room" || hoveredCommand == "utility:give-me-room");
         FoxGuiTheme.DrawPanel(ctx, 18, 556, width - 36, 104, false);
-        DrawWrapped(ctx, "Nearby commands reach owned Companions within 15 blocks horizontally and 5 blocks vertically. Select a duty from the Duties tab to apply several settings together.", 32, 580, width - 64, 17, TextMuted, 2);
+        DrawWrapped(ctx, CompanionLang.Get("ui-nearby-commands-reach-owned-companions-within-15-blocks-ho"), 32, 580, width - 64, 17, TextMuted, 2);
         string hoverDetails = string.IsNullOrWhiteSpace(hoveredCommand) ? "Hover over a command to see what it does." : GetCommandDescription(hoveredCommand);
         DrawWrapped(ctx, hoverDetails, 32, 620, width - 64, 17, TextGold, 2);
-        DrawText(ctx, "Select a command to close this menu, then right-click the whistle.", 32, 676, 13, TextWhite);
-        DrawButton(ctx, "Clear selection", 18, 690, 202, 38, string.IsNullOrWhiteSpace(selected));
+        DrawText(ctx, CompanionLang.Get("ui-select-a-command-to-close-this-menu-then-right-click-the-w"), 32, 676, 13, TextWhite);
+        DrawButton(ctx, CompanionLang.Get("ui-clear-selection"), 18, 690, 202, 38, string.IsNullOrWhiteSpace(selected));
         CompanionGuiParagraph.Draw(ctx, "Clearing returns the whistle to PetAI's normal command behavior.", 236, 690, width - 254, 38, 13, TextMuted);
     }
 
@@ -265,29 +267,20 @@ internal sealed class GuiElementFeralKinshipWhistleSurface : GuiElementFeralKins
             dutyMaskInitialized = true;
         }
 
-        DrawText(ctx, "Select duties to apply to nearby Companions", 24, 198, 16, TextGold);
-        DrawCheckbox(ctx, "Dropped items", 32, 216, CompanionDuty.IsSet(dutyMask, CompanionDuty.GroundDroppedItemsBit));
-        DrawCheckbox(ctx, "Cattails", 32, 246, CompanionDuty.IsSet(dutyMask, CompanionDuty.GroundCattailsBit));
-        DrawCheckbox(ctx, "Flint", 32, 276, CompanionDuty.IsSet(dutyMask, CompanionDuty.GroundFlintBit));
-        DrawCheckbox(ctx, "Sticks", 32, 306, CompanionDuty.IsSet(dutyMask, CompanionDuty.GroundSticksBit));
-        DrawCheckbox(ctx, "Boulders", 240, 216, CompanionDuty.IsSet(dutyMask, CompanionDuty.GroundBouldersBit));
-        DrawCheckbox(ctx, "Rocks", 240, 246, CompanionDuty.IsSet(dutyMask, CompanionDuty.GroundRocksBit));
-        DrawCheckbox(ctx, "Mow grass", 240, 276, CompanionDuty.IsSet(dutyMask, CompanionDuty.MowLawnBit));
-        DrawCheckbox(ctx, "Crops", 240, 306, CompanionDuty.IsSet(dutyMask, CompanionDuty.FinishedCropsBit));
-        DrawCheckbox(ctx, "Berries", 448, 216, CompanionDuty.IsSet(dutyMask, CompanionDuty.FinishedBerriesBit));
-        DrawCheckbox(ctx, "Mushrooms", 448, 246, CompanionDuty.IsSet(dutyMask, CompanionDuty.FinishedMushroomsBit));
-        DrawCheckbox(ctx, "Flowers", 448, 276, CompanionDuty.IsSet(dutyMask, CompanionDuty.FlowerRemovalBit));
-        DrawCheckbox(ctx, "Snow", 448, 306, CompanionDuty.IsSet(dutyMask, CompanionDuty.SnowShovelingBit));
-        DrawCheckbox(ctx, "Collect snowballs", 32, 350, CompanionDuty.IsSet(dutyMask, CompanionDuty.SnowballCollectionBit));
-        DrawCheckbox(ctx, "Sort storage", 240, 350, CompanionDuty.IsSet(dutyMask, CompanionDuty.StorageSortingBit));
-        DrawCheckbox(ctx, "Charcoal", 448, 350, CompanionDuty.IsSet(dutyMask, CompanionDuty.CharcoalShovelingBit));
-        DrawButton(ctx, "Enable all", 18, 400, 155, 38, false);
-        DrawButton(ctx, "Disable all", 187, 400, 155, 38, false);
-        FoxGuiTheme.DrawPanel(ctx, 18, 454, width - 36, 120, false);
-        DrawWrapped(ctx, "Enable all selects every normal duty, including storage sorting. Snowballs stay optional.", 32, 482, width - 64, 18, TextMuted, 3);
-        DrawWrapped(ctx, "The whistle reaches owned adult Companions within 15 blocks horizontally and 5 blocks vertically.", 32, 538, width - 64, 17, TextGold, 2);
-        DrawButton(ctx, "Apply selected duties", 18, 690, 322, 38, false);
-        DrawButton(ctx, "Clear selection", 360, 690, 202, 38, false);
+        DrawText(ctx, CompanionLang.Get("ui-select-duties-to-apply-to-nearby-companions"), 24, 198, 16, TextGold);
+        for (int i = 0; i < DutyOptions.Length; i++)
+        {
+            var option = DutyOptions[i];
+            string label = option.Label.StartsWith("=") ? option.Label[1..] : CompanionLang.Get(option.Label);
+            DrawCheckbox(ctx, label, 32 + i / 8 * 208, 216 + i % 8 * 30, CompanionDuty.IsSet(dutyMask, option.Bit));
+        }
+        DrawButton(ctx, "Enable routine", 18, 476, 155, 38, false);
+        DrawButton(ctx, CompanionLang.Get("ui-disable-all"), 187, 476, 155, 38, false);
+        FoxGuiTheme.DrawPanel(ctx, 18, 536, width - 36, 120, false);
+        DrawWrapped(ctx, "Routine selects normal gathering, storage, knapping, resin, eggs and scavenging. Reseeding, snowballs and tasks that use stored supplies stay optional.", 32, 562, width - 64, 18, TextMuted, 3);
+        DrawWrapped(ctx, "Apply to nearby adult Companions. Their usual wellbeing, range and storage requirements still apply.", 32, 622, width - 64, 17, TextGold, 2);
+        DrawButton(ctx, CompanionLang.Get("ui-apply-selected-duties"), 18, 690, 322, 38, false);
+        DrawButton(ctx, CompanionLang.Get("ui-clear-selection"), 360, 690, 202, 38, false);
     }
 
     private static void DrawCheckbox(Context ctx, string label, double x, double y, bool checkedValue)
@@ -302,23 +295,27 @@ internal sealed class GuiElementFeralKinshipWhistleSurface : GuiElementFeralKins
         DrawText(ctx, label, x + 30, y + 17, 14, checkedValue ? TextWhite : TextMuted, 160);
     }
 
+    private static readonly (string Label, int Bit)[] DutyOptions =
+    {
+        ("ui-dropped-items", CompanionDuty.GroundDroppedItemsBit), ("ui-cattails", CompanionDuty.GroundCattailsBit),
+        ("ui-flint", CompanionDuty.GroundFlintBit), ("ui-sticks", CompanionDuty.GroundSticksBit),
+        ("ui-boulders", CompanionDuty.GroundBouldersBit), ("ui-rocks", CompanionDuty.GroundRocksBit),
+        ("ui-mow-grass", CompanionDuty.MowLawnBit), ("ui-sort-storage", CompanionDuty.StorageSortingBit),
+        ("ui-crops", CompanionDuty.FinishedCropsBit), ("ui-berries", CompanionDuty.FinishedBerriesBit),
+        ("ui-mushrooms", CompanionDuty.FinishedMushroomsBit), ("ui-flowers", CompanionDuty.FlowerRemovalBit),
+        ("ui-snow", CompanionDuty.SnowShovelingBit), ("ui-charcoal", CompanionDuty.CharcoalShovelingBit),
+        ("ui-collect-snowballs", CompanionDuty.SnowballCollectionBit), ("=Reseed crops", CompanionDuty.ReseedingBit),
+        ("=Fertilize crops", CompanionDuty.FertilizerBit), ("=Refill troughs", CompanionDuty.TroughRefillBit),
+        ("=Assist knapping", CompanionDuty.KnappingBit), ("=Assist clay forming", CompanionDuty.ClayFormingBit),
+        ("=Collect resin", CompanionDuty.ResinBit), ("=Prep pit kilns", CompanionDuty.PitKilnPrepBit),
+        ("=Collect eggs", CompanionDuty.EggCollectionBit), ("=Scavenge rare finds", CompanionDuty.ScavengingBit)
+    };
     private static int FindDutyOption(double x, double y)
     {
-        (double X, double Y, int Bit)[] options =
+        for (int i = 0; i < DutyOptions.Length; i++)
         {
-            (32, 216, CompanionDuty.GroundDroppedItemsBit), (32, 246, CompanionDuty.GroundCattailsBit),
-            (32, 276, CompanionDuty.GroundFlintBit), (32, 306, CompanionDuty.GroundSticksBit),
-            (240, 216, CompanionDuty.GroundBouldersBit), (240, 246, CompanionDuty.GroundRocksBit),
-            (240, 276, CompanionDuty.MowLawnBit), (240, 306, CompanionDuty.FinishedCropsBit),
-            (448, 216, CompanionDuty.FinishedBerriesBit), (448, 246, CompanionDuty.FinishedMushroomsBit),
-            (448, 276, CompanionDuty.FlowerRemovalBit), (448, 306, CompanionDuty.SnowShovelingBit),
-            (32, 350, CompanionDuty.SnowballCollectionBit),
-            (240, 350, CompanionDuty.StorageSortingBit),
-            (448, 350, CompanionDuty.CharcoalShovelingBit)
-        };
-        foreach ((double X, double Y, int Bit) option in options)
-        {
-            if (x >= option.X && x <= option.X + 190 && y >= option.Y && y <= option.Y + 24) return option.Bit;
+            double left = 32 + i / 8 * 208, top = 216 + i % 8 * 30;
+            if (x >= left && x <= left + 190 && y >= top && y <= top + 24) return DutyOptions[i].Bit;
         }
         return 0;
     }
@@ -342,6 +339,7 @@ internal sealed class GuiElementFeralKinshipWhistleSurface : GuiElementFeralKins
             "risk:steady" => "Retreats home below 20% health.",
             "risk:fearless" => "Never retreats automatically.",
             "utility:drop-held-items" => "Drops each nearby Companion's carried cargo and holds them still for 10 seconds.",
+            "utility:give-me-room" => CompanionLang.Get("ui-give-me-room-description"),
             "duty:cleanup" => "Enable Ground Cleanup and disable the other background duties.",
             "duty:mow" => "Enable Mow the Lawn and disable the other background duties.",
             "duty:finished" => "Enable Gather Finished Products and disable the other background duties.",
@@ -387,9 +385,10 @@ internal sealed class GuiElementFeralKinshipWhistleSurface : GuiElementFeralKins
             if (x >= 245 && x < 455) return "risk:steady";
             if (x >= 472 && x < 682) return "risk:fearless";
         }
-        else if (y >= 512 && y < 546 && x >= 18 && x < 228)
+        else if (y >= 512 && y < 546)
         {
-            return "utility:drop-held-items";
+            if (x >= 18 && x < 228) return "utility:drop-held-items";
+            if (x >= 245 && x < 455) return "utility:give-me-room";
         }
         return string.Empty;
     }

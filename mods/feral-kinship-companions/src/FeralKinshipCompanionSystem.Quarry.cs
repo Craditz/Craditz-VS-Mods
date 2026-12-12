@@ -12,7 +12,6 @@ namespace FeralKinshipCompanions;
 public sealed partial class FeralKinshipCompanionSystem
 {
     internal const string QuarryCarryKey = "feralKinshipQuarryCarry";
-    private const string QuarryCarryBufferKey = "feralKinshipQuarryCarryBuffer";
     private const string QuarryCarryCartKey = "feralKinshipQuarryCarryCart";
 
     internal void PlayQuarryWorkSound(Entity fox) => serverApi?.World.PlaySoundAt(
@@ -20,11 +19,8 @@ public sealed partial class FeralKinshipCompanionSystem
 
     internal bool CanContinueQuarry(Entity fox, BlockEntityFeralKinshipWorkCart cart)
     {
-        if (serverApi == null || !fox.Alive || fox.State != EnumEntityState.Active
-            || !IsTamedFox(fox) || IsCompanionJuvenile(fox) || IsFoxAwayFromWorld(fox)
-            || IsFoxIncapacitated(fox) || IsCompanionFoodRestricted(fox) || !AllowsWellbeingDuty(fox, demanding: false)
-            || IsCartRescuePaused(fox, cart.Pos) || HasFoxStorageJob(fox) || GetCompanionActivityMode(fox) != CompanionActivityMode.AtEase
-            || ShouldFoxSeekDenShelter(fox) || GetMood(fox) is "sleepy" or "resting" or "anxious" or "alarmed") return false;
+        bool hauling = cart.Tools.QuarryMode && !cart.Tools.RuinsMode;
+        if (serverApi == null || !IsQuarryWorkerAvailable(fox, cart, hauling)) return false;
         var owner = serverApi.World.PlayerByUid(GetDomesticationStatus(fox)?.GetString("owner", "") ?? "");
         return owner != null && serverApi.World.Claims.TestAccess(owner, cart.Pos, EnumBlockAccessFlags.Use) == EnumWorldAccessResponse.Granted
             && TryGetAssignedWorkCart(fox, false, out var record, out var pos, requireFoxInsideRadius: false)
@@ -32,31 +28,58 @@ public sealed partial class FeralKinshipCompanionSystem
             && serverApi.World.BlockAccessor.GetBlockEntity(cart.Pos) == cart;
     }
 
+    private bool IsQuarryWorkerAvailable(Entity fox, BlockEntityFeralKinshipWorkCart cart, bool hauling = false) => !(
+        !fox.Alive || fox.State != EnumEntityState.Active
+            || !IsTamedFox(fox) || IsCompanionJuvenile(fox) || IsFoxAwayFromWorld(fox)
+            || IsFoxIncapacitated(fox) || IsCompanionFoodRestricted(fox) || !AllowsWellbeingDuty(fox, demanding: false)
+            || IsCartRescuePaused(fox, cart.Pos) || HasFoxStorageJob(fox) || GetCompanionActivityMode(fox) != CompanionActivityMode.AtEase
+            || ShouldFoxSeekDenShelter(fox) || GetMood(fox) is "alarmed"
+            || !hauling && GetMood(fox) is ("sleepy" or "resting" or "anxious"));
+
     internal bool TryCreateQuarryJob(Entity fox, out WorkCartQuarryJob? job)
     {
         job = null;
-        if (TryCreateCartToolJob(fox, out job)) return true;
-        if (TryCreateMiningJob(fox, out job)) return true;
-        if (serverApi == null || !TryGetAssignedWorkCart(fox, false, out var record, out var pos)
-            || record?.Kind != "quarrying" || pos == null) return false;
+        if (serverApi == null || !TryGetAssignedWorkCart(fox, false, out var record, out var pos) || pos == null)
+            return false;
+        if (record?.Kind == "mining") return TryCreateMiningJob(fox, out job);
+        if (record?.Kind != "quarrying") return TryCreateCartToolJob(fox, out job);
         var cart = EnsureWorkCartTools(pos);
         if (cart?.Tools.QuarryMode != true || !CanContinueQuarry(fox, cart)) return false;
         var q = cart.Quarry;
+        long now = serverApi.World.ElapsedMilliseconds;
+        if (q.Enabled && q.Started && q.UnreadablePayload == null) ReviewQuarrySweep(fox, cart, now);
         if (fox.WatchedAttributes.GetItemstack(QuarryCarryKey) is ItemStack cargo && cargo.StackSize > 0)
-            return TryCreateQuarryDelivery(fox, cart, cargo, out job);
+            return (!IsPriorityActiveOffscreen(fox) && TryCreateCartToolJob(fox, out job, allowStoneSupply: false))
+                || TryCreateQuarryDelivery(fox, cart, cargo, out job);
         if (!q.Enabled || !q.Started || q.UnreadablePayload != null)
             return TryCreateQuarryCompletionCleanup(fox, cart, out job);
-        if (!IsCartWindDown(fox) && TryCreateQuarrySupply(fox, cart, out job)) return true;
-        // Evening work is cleanup-only. Finish carried items before starting another cut.
-        if (IsCartWindDown(fox)) return TryCreateQuarryCollection(fox, cart, bufferOnly: true, out job)
-            || TryCreateQuarryCollection(fox, cart, bufferOnly: false, out job);
-        if (TryCreateQuarryCollection(fox, cart, bufferOnly: false, out job)) return true;
-        if (!AllowsWellbeingDuty(fox, demanding: true)) return false;
-        if (cart.QuarryJobs.Count > 0 && (cart.QuarryJobs.Any(j => j.Kind == QuarryJobKind.Build)
-            || cart.Tools.FindAvailable(0) < 0)) return TryJoinCartJob(fox, cart, out job);
-        long now = serverApi.World.ElapsedMilliseconds;
-        if (now < cart.NextQuarryPlanAt) return false;
-        cart.NextQuarryPlanAt = now + 250;
+        if (cart.QuarrySweep.Phase == QuarrySweepPhase.Closed) return false;
+        if (cart.QuarrySweep.Phase != QuarrySweepPhase.Working || cart.QuarrySweep.StorageBlocked)
+            return TryCreateQuarryCollection(fox, cart, bufferOnly: false, out job);
+        UpdateQuarryDebris(fox, cart, now);
+        bool canWorkFace = IsQuarryWorkerAvailable(fox, cart) && AllowsWellbeingDuty(fox, demanding: true)
+            && !IsQuarryShiftOnBreak(cart, fox.EntityId, now)
+            && cart.QuarryJobs.Count < cart.QuarrySweep.MinerLimit && !cart.QuarryJobs.Any(active => active.Kind == QuarryJobKind.Build);
+        // Only one fox owns a cut and its pickaxe. Keep other foxes available for hauling.
+        if (canWorkFace)
+        {
+            if (now < cart.NextQuarryPlanAt) return false;
+            cart.NextQuarryPlanAt = now + 250;
+            if (TryCreateQuarryFaceJob(fox, cart, now, out job)) return true;
+        }
+
+        return (cart.Tools[4].StackSize < 16 && TryCreateQuarrySupply(fox, cart, out job))
+            || TryCreateQuarryCollection(fox, cart, bufferOnly: false, out job)
+            || TryCreateCartToolJob(fox, out job, allowStoneSupply: false);
+    }
+
+    private bool TryCreateQuarryFaceJob(Entity fox, BlockEntityFeralKinshipWorkCart cart, long now,
+        out WorkCartQuarryJob? job)
+    {
+        job = null;
+        if (serverApi == null) return false;
+        var q = cart.Quarry;
+        var pos = cart.Pos;
         AdvanceQuarrySurvey(cart, 32);
 
         ActivateQuarryFoundations(cart);
@@ -69,11 +92,13 @@ public sealed partial class FeralKinshipCompanionSystem
             // Access work takes priority over optional old pillars. A cut is
             // atomic, so releasing unfinished cleanup loses no blocks or tool wear.
             foreach (var optional in cart.QuarryJobs.Where(j => j.IsRemnant).ToArray()) FinishQuarryPrimary(cart, optional);
-            if (cart.QuarryJobs.Count > 0) return TryJoinCartJob(fox, cart, out job);
-            q.PreferredRock = construction.Rock;
-            if (!QuarryBufferHas(cart, construction.Rock, 8))
+            if (cart.QuarryJobs.Count > 0) return false;
+            string rock = QuarryStackRock(cart.Tools[4].Itemstack);
+            string? buildCode = QuarryCodeWithRock(construction, rock);
+            if (cart.Tools[4].StackSize < 8 || buildCode == null
+                || serverApi.World.GetBlock(new AssetLocation(buildCode))?.Id is not > 0)
             {
-                q.Status = $"Waiting for 8 {construction.Rock} rocks in the buffer; staircase must be completed first.";
+                q.Status = "Waiting for 8 usable stones of one type in the staircase buffer.";
                 return false;
             }
             var target = construction.Point.Position(pos.dimension);
@@ -82,7 +107,7 @@ public sealed partial class FeralKinshipCompanionSystem
             if (!MiningPlacementClear(fox, target)) { q.Status = "Clear animals or players from the stair placement first."; return false; }
             if (TryQuarryApproach(fox, cart, target, construction: true, out var approach))
                 return CreateQuarryPrimary(fox, cart, target, approach!, QuarryJobKind.Build,
-                    construction.Rock, construction.Code, out job);
+                    rock, buildCode, out job);
             q.Status = "No reachable standing position for the staircase work.";
             return false;
         }
@@ -116,7 +141,7 @@ public sealed partial class FeralKinshipCompanionSystem
         if (TryCreateQuarryRemnantJob(fox, cart, out job)) return true;
         q.Status = q.Pending.Count > 0 ? "Waiting for a reachable work face and usable pickaxe."
             : q.Stage == "flattening" ? "Flattening the south footprint." : $"Preparing layer {q.Layer}/{q.Depth}.";
-        return TryJoinCartJob(fox, cart, out job);
+        return false;
     }
 
     private bool TryCreateQuarryCompletionCleanup(Entity fox, BlockEntityFeralKinshipWorkCart cart,
@@ -128,7 +153,7 @@ public sealed partial class FeralKinshipCompanionSystem
     }
 
     private bool TryQuarryApproach(Entity fox, BlockEntityFeralKinshipWorkCart cart,
-        BlockPos target, bool construction, out Vec3d? approach)
+        BlockPos target, bool construction, out Vec3d? approach, EntityItem? drop = null)
     {
         var reference = target.Copy();
         if (construction) reference.Y = Math.Max(target.Y, cart.Quarry.SurfaceY - cart.Quarry.Layer + 1);
@@ -148,7 +173,8 @@ public sealed partial class FeralKinshipCompanionSystem
             for (int h = -1; h < Math.Ceiling(clearance.Y2); h++)
                 if (blocks.GetChunkAtBlockPos(feet.AddCopy(0, h, 0)) == null) return false;
             return !serverApi.World.CollisionTester.IsColliding(blocks, clearance, point, false)
-                && (cart.Quarry.WasExcavated(new(feet.X, feet.Y, feet.Z)) || QuarryOpenToSky(feet, cart.Quarry));
+                && (cart.Quarry.WasExcavated(new(feet.X, feet.Y, feet.Z)) || QuarryOpenToSky(feet, cart.Quarry))
+                && (drop == null || CompanionNavigation.CanReachDroppedItemFrom(fox, drop, point));
         }
         // Search actual supported stands up to three blocks away. Recognize
         // stair surfaces too; a remnant near the rim can be reached from outside.
@@ -166,7 +192,9 @@ public sealed partial class FeralKinshipCompanionSystem
             Block floor = blocks.GetBlock(feet.DownCopy());
             if (!floor.SideSolid[BlockFacing.UP.Index] && !MiningStair(floor)) continue;
             var point = new Vec3d(feet.X + .5, feet.InternalY, feet.Z + .5);
-            if (!AlignMiningStandingPoint(fox, point, feet) || !Allowed(point)) continue;
+            if (!AlignMiningStandingPoint(fox, point, feet) || !Allowed(point)
+                || drop != null && cart.QuarrySweep.FailedStands.GetValueOrDefault(drop.EntityId)?.Contains(point.AsBlockPos) == true)
+                continue;
             approach = point; return true;
         }
         approach = null; return false;
@@ -203,9 +231,12 @@ public sealed partial class FeralKinshipCompanionSystem
         if (job.Kind is not (QuarryJobKind.Mine or QuarryJobKind.Build))
             return ExecuteQuarryResourceJob(fox, job);
         if (cart.MiningMode) return AdvanceMiningWork(fox, job, dt);
+        if (q.Enabled) ReviewQuarrySweep(fox, cart, serverApi.World.ElapsedMilliseconds);
+        if ((cart.QuarrySweep.Phase != QuarrySweepPhase.Working || cart.QuarrySweep.StorageBlocked) && job.Work <= 0)
+        { FinishQuarryPrimary(cart, job); return false; }
         if (!q.Enabled || !cart.QuarryJobs.Contains(job)
             || fox.Pos.SquareDistanceTo(job.Target.ToVec3d().Add(.5, .5, .5)) > (job.Kind == QuarryJobKind.Build ? 42.25 : 16)) return false;
-        if (job.IsRemnant && !MiningLineClear(fox.Pos.XYZ.AddCopy(0, .7, 0), job.Target))
+        if ((job.IsRemnant || job.ContinuedFromStand) && !MiningLineClear(fox.Pos.XYZ.AddCopy(0, .7, 0), job.Target))
         {
             cart.QuarryFailedTargets[new(job.Target.X, job.Target.Y, job.Target.Z)] = serverApi.World.ElapsedMilliseconds + 12000;
             FinishQuarryPrimary(cart, job); return false;
@@ -223,8 +254,16 @@ public sealed partial class FeralKinshipCompanionSystem
         double speed = block.Id == 0 ? 1 : pick!.Itemstack!.Collectible.GetMiningSpeed(pick.Itemstack, selection, block, owner);
         job.Work += Math.Clamp(dt, 0, .25f) * Math.Max(.05, speed);
         if (job.Work < (block.Id == 0 ? .8 : Math.Max(.15, block.GetResistance(serverApi.World.BlockAccessor, job.Target)))) return true;
-        if (CompleteQuarryBlock(fox, job)) RecordWellbeingDuty(fox, .1, label: "Quarrying");
-        return false;
+        if (!CompleteQuarryBlock(fox, job)) return false;
+        RecordWellbeingDuty(fox, .1, label: "Quarrying");
+        bool keepWorking = job.Kind == QuarryJobKind.Mine && !job.IsRemnant
+            && IsQuarryWorkerAvailable(fox, cart) && CanContinueQuarry(fox, cart)
+            && AllowsWellbeingDuty(fox, demanding: true)
+            && cart.QuarrySweep.Phase == QuarrySweepPhase.Working && !cart.QuarrySweep.StorageBlocked
+            && KeepQuarryShift(fox, cart) && TryContinueQuarryFace(fox, job);
+        if (!keepWorking) FinishQuarryPrimary(cart, job);
+        cart.MarkDirty(true);
+        return keepWorking;
     }
 
     private bool CompleteQuarryBlock(Entity fox, WorkCartQuarryJob job)
@@ -250,17 +289,24 @@ public sealed partial class FeralKinshipCompanionSystem
         {
             IWorldAccessor? previousWorld = BlockBehaviorQuarryRecovery.ActiveWorld;
             BlockPos? previousPosition = BlockBehaviorQuarryRecovery.ActivePosition;
+            var previousCut = activeQuarryCut;
             try
             {
+                activeQuarryCut = cart;
                 if (countedStone && q.WillRecover(job.Rock))
                 { BlockBehaviorQuarryRecovery.ActiveWorld = serverApi.World; BlockBehaviorQuarryRecovery.ActivePosition = job.Target; }
                 BreakCartWorkBlock(fox, pick!, selection);
+                if (serverApi.World.BlockAccessor.GetBlock(job.Target).Id == block.Id)
+                { FinishQuarryPrimary(cart, job); return false; }
+                SyncCartWorkBlock(job.Target);
             }
             finally
-            { BlockBehaviorQuarryRecovery.ActiveWorld = previousWorld; BlockBehaviorQuarryRecovery.ActivePosition = previousPosition; }
-            if (serverApi.World.BlockAccessor.GetBlock(job.Target).Id == block.Id)
-            { FinishQuarryPrimary(cart, job); return false; }
-            SyncCartWorkBlock(job.Target);
+            {
+                activeQuarryCut = previousCut;
+                BlockBehaviorQuarryRecovery.ActiveWorld = previousWorld;
+                BlockBehaviorQuarryRecovery.ActivePosition = previousPosition;
+            }
+            if (cart.QuarrySweep.Phase != QuarrySweepPhase.Working) cart.NextQuarryDebrisScan = 0;
             q.MinedBlocks++;
             if (countedStone) q.CountStone(job.Rock);
             q.Excavated.Add(new(job.Target.X, job.Target.Y, job.Target.Z));
@@ -278,20 +324,87 @@ public sealed partial class FeralKinshipCompanionSystem
             SyncCartWorkBlock(job.Target);
             q.RocksSpent += 8;
             var part = q.Structure.First(p => p.Point == new QuarryPoint(job.Target.X, job.Target.Y, job.Target.Z));
+            part.Rock = job.Rock;
+            part.Code = job.BuildCode;
             part.Placed = true;
+            q.PreferredRock = job.Rock;
         }
         else
         {
             var point = new QuarryPoint(job.Target.X, job.Target.Y, job.Target.Z);
             q.Pending.Remove(point); q.CleanupPending.Remove(point);
         }
-        FinishQuarryPrimary(cart, job); cart.MarkDirty(true);
         return true;
     }
 
     private static void FinishQuarryPrimary(BlockEntityFeralKinshipWorkCart cart, WorkCartQuarryJob job)
     {
         job.Done = true; cart.Tools.Release(job); cart.QuarryJobs.Remove(job);
+    }
+
+    private static bool IsQuarryShiftOnBreak(BlockEntityFeralKinshipWorkCart cart, long id, long now) =>
+        cart.QuarryShifts.TryGetValue(id, out var shift) && shift.BreakUntil > now;
+
+    private bool KeepQuarryShift(Entity fox, BlockEntityFeralKinshipWorkCart cart)
+    {
+        long now = serverApi!.World.ElapsedMilliseconds;
+        if (!cart.QuarryShifts.TryGetValue(fox.EntityId, out var shift))
+        {
+            shift = new();
+            cart.QuarryShifts.Add(fox.EntityId, shift);
+        }
+        if (shift.Cuts == 0 || now - shift.LastCut > 25000)
+        {
+            shift.Started = now;
+            shift.Cuts = 0;
+        }
+        shift.LastCut = now;
+        shift.Cuts++;
+        int active = cart.MiningMode ? cart.QuarryJobs.Sum(job => job.Workers.Count) : cart.QuarryJobs.Count;
+        bool needsHauler = active > cart.QuarrySweep.MinerLimit;
+        bool tired = shift.Cuts >= 8 + (int)(fox.EntityId % 4)
+            || (shift.Cuts >= 3 && now - shift.Started >= 45000);
+        if (!needsHauler && (!tired || cart.QuarrySweep.ReadyToMine <= active)) return true;
+        shift.Cuts = 0;
+        shift.Started = now;
+        shift.BreakUntil = now + 14000 + fox.EntityId % 6000;
+        return false;
+    }
+
+    private bool TryContinueQuarryFace(Entity fox, WorkCartQuarryJob job)
+    {
+        var cart = job.Cart;
+        var q = cart.Quarry;
+        var blocks = serverApi!.World.BlockAccessor;
+        if (q.Stage is not ("flattening" or "excavating") || !QuarryPastStairsIntact(cart)) return false;
+        if (job.ToolIndex < 0 || !cart.Tools.Owns(job.ToolIndex, job)) return false;
+        ItemSlot pick = cart.Tools[job.ToolIndex];
+        Vec3d stand = fox.Pos.XYZ;
+        foreach (var point in q.Pending.Where(p =>
+                Math.Abs(p.X - job.Target.X) <= 2 && Math.Abs(p.Z - job.Target.Z) <= 2 && p.Y == job.Target.Y)
+            .OrderBy(p => stand.SquareDistanceTo(p.Position(cart.Pos.dimension).ToVec3d().Add(.5, .5, .5))))
+        {
+            var target = point.Position(cart.Pos.dimension);
+            if (stand.SquareDistanceTo(target.ToVec3d().Add(.5, .5, .5)) > 5.0625d
+                || point.X == (int)Math.Floor(stand.X) && point.Z == (int)Math.Floor(stand.Z)
+                || q.IsProtected(point) || q.IsStructure(point) || QuarryEntrance(q, point)
+                || cart.QuarryFailedTargets.GetValueOrDefault(point) > serverApi.World.ElapsedMilliseconds
+                || cart.QuarryJobs.Any(other => other != job && (other.Target.Equals(target)
+                    || target.Equals(other.Approach.AsBlockPos.DownCopy())))) continue;
+            Block block = blocks.GetBlock(target);
+            if (block.Id == 0 || !cart.Tools.IsUsableTool(pick, block.RequiredMiningTier)
+                || !QuarryCutSafe(cart, target, structure: false)
+                || !MiningLineClear(stand.AddCopy(0, .7, 0), target)) continue;
+            // Keep the same real pickaxe and standing place. The next block starts with zero work.
+            job.Target = target;
+            job.Approach = stand;
+            job.OriginalBlockId = block.Id;
+            job.Rock = QuarryRockType(block);
+            job.Work = 0;
+            job.ContinuedFromStand = true;
+            return true;
+        }
+        return false;
     }
 
     internal void ReleaseQuarryJob(Entity fox, WorkCartQuarryJob job, bool failed)
@@ -309,7 +422,8 @@ public sealed partial class FeralKinshipCompanionSystem
         else if (job.Cart.QuarrySupplyWorker == fox.EntityId) job.Cart.QuarrySupplyWorker = 0;
         if (job.ItemEntityId != 0 && droppedItemReservations.GetValueOrDefault(job.ItemEntityId) == fox.EntityId)
             droppedItemReservations.Remove(job.ItemEntityId);
-        if (failed && job.Kind == QuarryJobKind.Collect && job.ItemEntityId != 0 && serverApi != null)
-            job.Cart.QuarryFailedDebris[job.ItemEntityId] = serverApi.World.ElapsedMilliseconds + 30000;
+        if (failed && job.Kind == QuarryJobKind.Collect && serverApi?.World.GetEntityById(job.ItemEntityId) is EntityItem { Alive: true } item)
+            RecordQuarryDebrisFailure(job.Cart, item, serverApi.World.ElapsedMilliseconds,
+                job.Cart.MiningMode ? 7000 : 4000, job.Approach.AsBlockPos);
     }
 }

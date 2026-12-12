@@ -84,7 +84,7 @@ public sealed partial class FeralKinshipCompanionSystem
         }
     }
 
-    private bool TryCreateCartToolJob(Entity fox, out WorkCartQuarryJob? job)
+    private bool TryCreateCartToolJob(Entity fox, out WorkCartQuarryJob? job, bool allowStoneSupply = true)
     {
         job = null;
         if (serverApi == null || packRepository == null
@@ -105,7 +105,7 @@ public sealed partial class FeralKinshipCompanionSystem
             || cart.QuarrySupplyWorker != 0 && cart.QuarrySupplyWorker != fox.EntityId
                 && cart.QuarrySupplyLease > serverApi.World.ElapsedMilliseconds) return false;
         // Keep the dedicated rock buffer's refill priority ahead of extra tools.
-        if (cart.Tools.QuarryMode && TryCreateQuarrySupply(fox, cart, out job)) return true;
+        if (allowStoneSupply && cart.Tools.QuarryMode && TryCreateQuarrySupply(fox, cart, out job)) return true;
         string owner = record.OwnerUid;
         foreach (var storage in packRepository.GetAmenitiesForOwner(owner).Where(a => a.Dimension == pos.dimension
             && a.Kind is "storage" or "storage-target").OrderBy(a => fox.Pos.SquareDistanceTo(new Vec3d(a.X, a.Y, a.Z))))
@@ -141,7 +141,7 @@ public sealed partial class FeralKinshipCompanionSystem
                 || !Enumerable.Range(0, 4).Any(i => job.Cart.Tools[i].Empty && !job.Cart.Tools.IsReserved(i))) return false;
             var taken = source.TakeOut(1);
             source.MarkDirty(); be?.MarkDirty(true);
-            if (taken != null) SetQuarryCargo(fox, job.Cart, taken, false);
+            if (taken != null) SetQuarryCargo(fox, job.Cart, taken);
         }
         else
         {
@@ -156,7 +156,7 @@ public sealed partial class FeralKinshipCompanionSystem
                 fox.WatchedAttributes.SetBool("cartToolReturn", true);
                 return false;
             }
-            SetQuarryCargo(fox, job.Cart, null, false); job.Cart.MarkDirty(true);
+            SetQuarryCargo(fox, job.Cart, null); job.Cart.MarkDirty(true);
         }
         job.Done = true; return false;
     }

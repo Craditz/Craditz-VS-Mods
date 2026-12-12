@@ -246,19 +246,34 @@ public sealed partial class FeralKinshipCompanionSystem
         var cart = EnsureWorkCartTools(pos);
         if (cart?.MiningMode != true || !CanContinueQuarry(fox, cart)) return false;
         var m = cart.Mining;
+        long now = serverApi.World.ElapsedMilliseconds;
+        if (m.Enabled && m.UnreadablePayload == null) ReviewQuarrySweep(fox, cart, now);
         if (fox.WatchedAttributes.GetItemstack(QuarryCarryKey) is ItemStack cargo && cargo.StackSize > 0)
-            return TryCreateQuarryDelivery(fox, cart, cargo, out job);
-        if (!m.Enabled || m.UnreadablePayload != null) return false;
+            return (!IsPriorityActiveOffscreen(fox) && TryCreateCartToolJob(fox, out job, allowStoneSupply: false))
+                || TryCreateQuarryDelivery(fox, cart, cargo, out job);
+        if (!m.Enabled || m.UnreadablePayload != null || cart.QuarrySweep.Phase == QuarrySweepPhase.Closed) return false;
+        if (cart.QuarrySweep.Phase != QuarrySweepPhase.Working)
+            return TryCreateQuarryCollection(fox, cart, false, out job);
+        if (TryCreateQuarrySupply(fox, cart, out job)) return true;
+        int activeWorkers = cart.QuarryJobs.Sum(active => active.Workers.Count);
+        if (activeWorkers < cart.QuarrySweep.MinerLimit && IsQuarryWorkerAvailable(fox, cart)
+            && !IsQuarryShiftOnBreak(cart, fox.EntityId, now)
+            && AllowsWellbeingDuty(fox, demanding: true)
+            && TryPlanMiningProduction(fox, cart, record, pos, out job)) return true;
+        return TryCreateQuarryCollection(fox, cart, false, out job)
+            || TryCreateCartToolJob(fox, out job, allowStoneSupply: false);
+    }
+
+    private bool TryPlanMiningProduction(Entity fox, BlockEntityFeralKinshipWorkCart cart,
+        FoxWorkCartRecord record, BlockPos pos, out WorkCartQuarryJob? job)
+    {
+        job = null;
+        var m = cart.Mining;
         if (m.EnsureProbePlan(GetOwnerWorkCartRadius(record.OwnerUid))) cart.MarkDirty(true);
         // Legacy numeric history is retained for display/progress, but the
         // adapted plan separately validates those passages in the real world.
         m.Cursor = Math.Max(m.Cursor, m.ProbeHistoryCount);
         SurveyMiningAccess(fox, cart);
-        if (!IsCartWindDown(fox) && TryCreateQuarrySupply(fox, cart, out job)) return true;
-        if (IsCartWindDown(fox)) return TryCreateQuarryCollection(fox, cart, true, out job)
-            || TryCreateQuarryCollection(fox, cart, false, out job);
-        if (TryCreateQuarryCollection(fox, cart, false, out job)) return true;
-        if (!AllowsWellbeingDuty(fox, demanding: true)) return false;
         if (cart.QuarryJobs.Count > 0 && (cart.QuarryJobs.Any(j => j.Kind == QuarryJobKind.Build)
             || cart.Tools.FindAvailable(0) < 0)) return TryJoinCartJob(fox, cart, out job);
         if (serverApi.World.ElapsedMilliseconds < cart.NextQuarryPlanAt) return false;
@@ -424,6 +439,9 @@ public sealed partial class FeralKinshipCompanionSystem
     private bool AdvanceMiningWork(Entity fox, WorkCartQuarryJob job, float dt)
     {
         var cart = job.Cart; var m = cart.Mining;
+        if (m.Enabled) ReviewQuarrySweep(fox, cart, serverApi!.World.ElapsedMilliseconds);
+        if (cart.QuarrySweep.Phase != QuarrySweepPhase.Working && job.Work <= 0)
+        { FinishQuarryPrimary(cart, job); return false; }
         if (!m.Enabled || !cart.QuarryJobs.Contains(job) || job.Done
             || fox.Pos.SquareDistanceTo(job.Target.ToVec3d().Add(.5, .5, .5)) > (job.Kind == QuarryJobKind.Build ? 42.25 : 16) || !MiningCutSafe(fox, cart, job.Target, job.Kind == QuarryJobKind.Build)) return false;
         var world = serverApi!.World;
@@ -463,6 +481,7 @@ public sealed partial class FeralKinshipCompanionSystem
             SyncCartWorkBlock(job.Target);
             if (world.BlockAccessor.GetBlock(job.Target).Id == block.Id) { FinishQuarryPrimary(cart, job); return false; }
             m.Mined++; m.Opened.Add(point); m.Shell.Remove(point);
+            KeepQuarryShift(fox, cart);
             if (MiningOre(block)) m.CompletedOre(point);
             if (wasFloor)
             {

@@ -40,7 +40,7 @@ The [November 14 microfix record](RELEASE_2026-11-14_MICROFIXES.md) covers the q
 | [Custom Music Radio](mods/custom-music-radio) | 1.2.4 | the stolen computer had music on it. i built a radio so the den could hear it too. |
 | [Druidry](mods/druidry) | 0.1.1 | one fox was apparently not enough. i borrowed the ritual altar and acquired options. |
 | [Feral Kinship](mods/feral-kinship) | 0.5.11 | the fox has filed a formal complaint about being treated as an ordinary stranger by other foxes. |
-| [Feral Kinship Companions](mods/feral-kinship-companions) | 0.5.101 | i gave the animals a roster, a cart and things to do. they now have better organization than the human. |
+| [Feral Kinship Companions](mods/feral-kinship-companions) | 0.5.123-pre.1 | i gave the animals a roster, a cart and things to do. they now have better organization than the human. |
 | [Hide Name Addon](mods/hide-name-addon) | 0.1.2 | the fox borrowed the nameplate. you may have it back when the settings say so. |
 | [Player Model Access](mods/player-model-access) | 0.2.3 | i found the character-selector guest list. some names now need permission from the human. |
 | [Squeeze Salve](mods/squeeze-salve) | 0.1.1 | crawl compatibility update. |

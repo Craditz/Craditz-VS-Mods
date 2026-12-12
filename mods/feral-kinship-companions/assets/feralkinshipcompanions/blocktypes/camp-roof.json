@@ -1,0 +1,372 @@
+{
+  "class": "FeralKinshipCampDecor",
+  "drops": [],
+  "attributes": {
+    "handbook": {
+      "exclude": true
+    }
+  },
+  "code": "slantedroofing",
+  "variantgroups": [
+    {
+      "code": "material",
+      "states": [
+        "thatch"
+      ]
+    },
+    {
+      "loadFromProperties": "game:abstract/horizontalorientation"
+    },
+    {
+      "code": "cover",
+      "states": [
+        "free"
+      ]
+    }
+  ],
+  "shapeByType": {
+    "@.*-(agedthatch|thatch)-north-.*": {
+      "base": "game:block/roofing/main/{material}-{cover}",
+      "rotateY": 90
+    },
+    "@.*-(agedthatch|thatch)-west-.*": {
+      "base": "game:block/roofing/main/{material}-{cover}",
+      "rotateY": 180
+    },
+    "@.*-(agedthatch|thatch)-south-.*": {
+      "base": "game:block/roofing/main/{material}-{cover}",
+      "rotateY": 270
+    },
+    "@.*-(agedthatch|thatch)-east-.*": {
+      "base": "game:block/roofing/main/{material}-{cover}",
+      "rotateY": 0
+    },
+    "@.*-(black|brown|cream|fire|gray|orange|red|tan)clay-north-.*": {
+      "base": "game:block/roofing/main/shingles-clay-{cover}",
+      "rotateY": 90
+    },
+    "@.*-(black|brown|cream|fire|gray|orange|red|tan)clay-west-.*": {
+      "base": "game:block/roofing/main/shingles-clay-{cover}",
+      "rotateY": 180
+    },
+    "@.*-(black|brown|cream|fire|gray|orange|red|tan)clay-south-.*": {
+      "base": "game:block/roofing/main/shingles-clay-{cover}",
+      "rotateY": 270
+    },
+    "@.*-(black|brown|cream|fire|gray|orange|red|tan)clay-east-.*": {
+      "base": "game:block/roofing/main/shingles-clay-{cover}",
+      "rotateY": 0
+    },
+    "*-bamboo-north-*": {
+      "base": "game:block/roofing/main/bamboo-{cover}",
+      "rotateY": 90
+    },
+    "*-bamboo-west-*": {
+      "base": "game:block/roofing/main/bamboo-{cover}",
+      "rotateY": 180
+    },
+    "*-bamboo-south-*": {
+      "base": "game:block/roofing/main/bamboo-{cover}",
+      "rotateY": 270
+    },
+    "*-bamboo-east-*": {
+      "base": "game:block/roofing/main/bamboo-{cover}",
+      "rotateY": 0
+    },
+    "*-sod-north-*": {
+      "base": "game:block/roofing/main/sod-{cover}",
+      "rotateY": 90
+    },
+    "*-sod-west-*": {
+      "base": "game:block/roofing/main/sod-{cover}",
+      "rotateY": 180
+    },
+    "*-sod-south-*": {
+      "base": "game:block/roofing/main/sod-{cover}",
+      "rotateY": 270
+    },
+    "*-sod-east-*": {
+      "base": "game:block/roofing/main/sod-{cover}",
+      "rotateY": 0
+    },
+    "@.*-(slate|copper)-north-.*": {
+      "base": "game:block/roofing/main/shingles-slate-copper-{cover}",
+      "rotateY": 90
+    },
+    "@.*-(slate|copper)-west-.*": {
+      "base": "game:block/roofing/main/shingles-slate-copper-{cover}",
+      "rotateY": 180
+    },
+    "@.*-(slate|copper)-south-.*": {
+      "base": "game:block/roofing/main/shingles-slate-copper-{cover}",
+      "rotateY": 270
+    },
+    "@.*-(slate|copper)-east-.*": {
+      "base": "game:block/roofing/main/shingles-slate-copper-{cover}",
+      "rotateY": 0
+    },
+    "*-north-*": {
+      "base": "game:block/roofing/main/wood-{cover}",
+      "rotateY": 90
+    },
+    "*-west-*": {
+      "base": "game:block/roofing/main/wood-{cover}",
+      "rotateY": 180
+    },
+    "*-south-*": {
+      "base": "game:block/roofing/main/wood-{cover}",
+      "rotateY": 270
+    },
+    "*-east-*": {
+      "base": "game:block/roofing/main/wood-{cover}",
+      "rotateY": 0
+    }
+  },
+  "texturesByType": {
+    "*-copper-*": {
+      "material": {
+        "base": "game:block/metal/shingles/copper*"
+      }
+    },
+    "*-slate-*": {
+      "material": {
+        "base": "game:block/stone/shingles/slate*"
+      }
+    },
+    "*-blackclay-*": {
+      "material": {
+        "base": "game:block/clay/shingles/black"
+      }
+    },
+    "*-brownclay-*": {
+      "material": {
+        "base": "game:block/clay/shingles/brown"
+      }
+    },
+    "*-creamclay-*": {
+      "material": {
+        "base": "game:block/clay/shingles/cream"
+      }
+    },
+    "*-fireclay-*": {
+      "material": {
+        "base": "game:block/clay/shingles/fire"
+      }
+    },
+    "*-grayclay-*": {
+      "material": {
+        "base": "game:block/clay/shingles/gray"
+      }
+    },
+    "*-orangeclay-*": {
+      "material": {
+        "base": "game:block/clay/shingles/orange"
+      }
+    },
+    "*-redclay-*": {
+      "material": {
+        "base": "game:block/clay/shingles/red"
+      }
+    },
+    "*-tanclay-*": {
+      "material": {
+        "base": "game:block/clay/shingles/tan"
+      }
+    },
+    "*-thatch-*": {
+      "normal-top": {
+        "base": "game:block/hay/normal-top"
+      },
+      "normal-side": {
+        "base": "game:block/hay/normal-side"
+      },
+      "straw1": {
+        "base": "game:block/plant/grassroofing/straw1"
+      }
+    },
+    "*-agedthatch-*": {
+      "normal-top": {
+        "base": "game:block/plant/grassroofing/thatch/bamboo-top"
+      },
+      "normal-side": {
+        "base": "game:block/plant/grassroofing/thatch/aged1"
+      },
+      "straw1": {
+        "base": "game:block/plant/grassroofing/thatch/agedstraw"
+      }
+    },
+    "*-bamboo-*": {
+      "bamboo-side": {
+        "base": "game:block/wood/planks/bamboo-side"
+      },
+      "bamboo-top": {
+        "base": "game:block/wood/planks/bamboo-top"
+      },
+      "bamboosmooth": {
+        "base": "game:block/wood/planks/bamboosmooth"
+      }
+    },
+    "@.*-(aged|veryaged)-.*": {
+      "acacia1": {
+        "base": "game:block/wood/planks/aged/{material}1"
+      },
+      "acacia-top": {
+        "base": "game:block/wood/shingles/{material}-top"
+      },
+      "acacia-side": {
+        "base": "game:block/wood/shingles/{material}-side"
+      }
+    },
+    "@.*-(acacia|baldcypress|birch|ebony|kapok|larch|maple|oak|pine|purpleheart|redwood|walnut)-.*": {
+      "acacia1": {
+        "base": "game:block/wood/planks/{material}1"
+      },
+      "acacia-top": {
+        "base": "game:block/wood/shingles/{material}-top"
+      },
+      "acacia-side": {
+        "base": "game:block/wood/shingles/{material}-side"
+      }
+    }
+  },
+  "drawtype": "json",
+  "faceCullMode": "NeverCull",
+  "renderpass": "OpaqueNoCull",
+  "sidesolidByType": {
+    "*-north-*": {
+      "north": true,
+      "south": false,
+      "east": false,
+      "west": false,
+      "up": false,
+      "down": true
+    },
+    "*-south-*": {
+      "north": false,
+      "south": true,
+      "east": false,
+      "west": false,
+      "up": false,
+      "down": true
+    },
+    "*-east-*": {
+      "north": false,
+      "south": false,
+      "east": true,
+      "west": false,
+      "up": false,
+      "down": true
+    },
+    "*-west-*": {
+      "north": false,
+      "south": false,
+      "east": false,
+      "west": true,
+      "up": false,
+      "down": true
+    }
+  },
+  "sideopaque": {
+    "all": false
+  },
+  "blockmaterialByType": {
+    "*-agedthatch-*": "Plant",
+    "*-thatch-*": "Plant",
+    "*-sod-*": "Plant",
+    "*-bamboo-*": "Wood",
+    "*-copper-*": "Metal",
+    "*clay-*": "Ceramic",
+    "*-slate-*": "Stone",
+    "*": "Wood"
+  },
+  "resistance": 2,
+  "lightAbsorption": 99,
+  "emitSideAo": {
+    "all": true
+  },
+  "sideAoByType": {
+    "*-sod-*": {
+      "all": false
+    }
+  },
+  "collisionSelectionBoxesByType": {
+    "*-north-*": [
+      {
+        "x1": 0,
+        "y1": 0,
+        "z1": 0,
+        "x2": 1,
+        "y2": 0.5625,
+        "z2": 1,
+        "rotateY": 90
+      },
+      {
+        "x1": 0.625,
+        "y1": 0.5625,
+        "z1": 0,
+        "x2": 1,
+        "y2": 1,
+        "z2": 1,
+        "rotateY": 90
+      }
+    ],
+    "*-west-*": [
+      {
+        "x1": 0,
+        "y1": 0,
+        "z1": 0,
+        "x2": 1,
+        "y2": 0.5625,
+        "z2": 1,
+        "rotateY": 180
+      },
+      {
+        "x1": 0.625,
+        "y1": 0.5625,
+        "z1": 0,
+        "x2": 1,
+        "y2": 1,
+        "z2": 1,
+        "rotateY": 180
+      }
+    ],
+    "*-south-*": [
+      {
+        "x1": 0,
+        "y1": 0,
+        "z1": 0,
+        "x2": 1,
+        "y2": 0.5625,
+        "z2": 1,
+        "rotateY": 270
+      },
+      {
+        "x1": 0.625,
+        "y1": 0.5625,
+        "z1": 0,
+        "x2": 1,
+        "y2": 1,
+        "z2": 1,
+        "rotateY": 270
+      }
+    ],
+    "*-east-*": [
+      {
+        "x1": 0,
+        "y1": 0,
+        "z1": 0,
+        "x2": 1,
+        "y2": 0.5625,
+        "z2": 1
+      },
+      {
+        "x1": 0.625,
+        "y1": 0.5625,
+        "z1": 0,
+        "x2": 1,
+        "y2": 1,
+        "z2": 1
+      }
+    ]
+  }
+}

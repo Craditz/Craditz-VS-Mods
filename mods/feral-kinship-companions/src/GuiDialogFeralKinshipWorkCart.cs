@@ -38,7 +38,7 @@ public sealed class GuiDialogFeralKinshipWorkCart : GuiDialog
 
     public override void OnGuiOpened()
     {
-        toolCart = state.WorkCartKind is "generic" or "logging" or "quarrying" or "mining"
+        toolCart = state.WorkCartKind is "generic" or "logging" or "quarrying" or "mining" or "digging" or "ruins" or "field"
             ? system.EnsureWorkCartTools(new BlockPos(state.X, state.Y, state.Z, state.Dimension)) : null;
         if (toolCart != null)
         {
@@ -59,8 +59,8 @@ public sealed class GuiDialogFeralKinshipWorkCart : GuiDialog
         content.BothSizing = ElementSizing.Fixed;
         ElementBounds dialog = ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle);
         GuiComposer composer = capi.Gui.CreateCompo("feralkinship-work-cart", dialog)
-            .AddShadedDialogBG(content)
-            .AddDialogTitleBar("Work Cart", () => TryClose())
+            .AddCompanionDialogBG(content)
+            .AddDialogTitleBar(CompanionLang.Get("ui-work-cart"), () => TryClose())
             .BeginChildElements(content);
         surface = new GuiElementFeralKinshipWorkCartSurface(capi, ElementBounds.Fixed(0, 0, 520, 580),
             system, toolCart?.Tools, selectedTab, tab => capi.Event.EnqueueMainThreadTask(() =>
@@ -70,7 +70,7 @@ public sealed class GuiDialogFeralKinshipWorkCart : GuiDialog
                 ComposeCart();
             }, "feralkinship-workcart-tab"));
         composer.AddInteractiveElement(surface, "work-cart-surface");
-        if (toolCart != null && selectedTab == "duties")
+        if (toolCart != null && selectedTab == "duties" && state.WorkCartKind is not ("digging" or "field"))
         {
             toolGridsComposed = true;
             for (int i = 0; i < WorkCartAxeInventory.ToolSlotCount; i++)
@@ -81,10 +81,19 @@ public sealed class GuiDialogFeralKinshipWorkCart : GuiDialog
                     ElementStdBounds.SlotGrid(EnumDialogArea.None, 30 + i * 120, 250, 1, 1),
                     "workcart-tool-" + i);
             }
-            if (toolCart.Tools.QuarryMode)
+            if (toolCart.Tools.QuarryMode && state.WorkCartKind != "ruins")
                 composer.AddItemSlotGrid(toolCart.Tools,
                     packet => capi.Network.SendBlockEntityPacket(toolCart.Pos.X, toolCart.Pos.InternalY, toolCart.Pos.Z, packet),
                     1, new[] { 4 }, ElementStdBounds.SlotGrid(EnumDialogArea.None, 30, 350, 1, 1), "workcart-tool-4");
+        }
+        if (toolCart != null && selectedTab == "camp")
+        {
+            toolGridsComposed = true;
+            int slot = WorkCartAxeInventory.CampTrunkSlot;
+            composer.AddItemSlotGrid(toolCart.Tools,
+                packet => capi.Network.SendBlockEntityPacket(toolCart.Pos.X, toolCart.Pos.InternalY, toolCart.Pos.Z, packet),
+                1, new[] { slot }, ElementStdBounds.SlotGrid(EnumDialogArea.None, 24, 177, 1, 1),
+                "workcart-tool-" + slot);
         }
         SingleComposer = composer.Compose();
         surface.ApplyState(state);
@@ -105,6 +114,8 @@ public sealed class GuiDialogFeralKinshipWorkCart : GuiDialog
 
     public override void OnGuiClosed()
     {
+        if (state.WorkCartKind == "field")
+            capi.World.HighlightBlocks(capi.World.Player, FieldPreviewSlot, new List<BlockPos>());
         CloseSlotGrids();
         if (toolCart != null)
         {
@@ -127,7 +138,22 @@ public sealed class GuiDialogFeralKinshipWorkCart : GuiDialog
     public void ApplyState(FoxWorkCartAssignmentStatePacket packet)
     {
         state = packet;
+        if (packet.WorkCartKind == "field") DrawFieldPreview();
         RefreshTools();
+    }
+
+    private const int FieldPreviewSlot = 14812;
+    private void DrawFieldPreview()
+    {
+        var positions = new List<BlockPos>();
+        if (state.FieldPreviewRadius > 0 && state.FieldRadius <= 0)
+        {
+            float radius = state.FieldPreviewRadius;
+            foreach (var (x, z) in FieldLayout.Circle(radius))
+                if (x * x + z * z >= (radius - 1) * (radius - 1))
+                    positions.Add(new BlockPos(state.X + x, state.FieldPreviewY, state.Z + z, state.Dimension));
+        }
+        capi.World.HighlightBlocks(capi.World.Player, FieldPreviewSlot, positions);
     }
 }
 
@@ -182,7 +208,9 @@ internal sealed class GuiElementFeralKinshipWorkCartSurface : GuiElementFeralKin
 
     public override void OnMouseDownOnElement(ICoreClientAPI api, MouseEvent args)
     {
-        if (selectedTab == "duties" && tools != null
+        if (selectedTab == "camp" && tools != null && CanvasMouseX(args.X) is >= 18 and <= 88
+            && CanvasMouseY(args.Y) is >= 171 and <= 244) return;
+        if (selectedTab == "duties" && tools != null && state?.WorkCartKind is not ("digging" or "field")
             && ((CanvasMouseY(args.Y) >= 244 && CanvasMouseY(args.Y) <= 312)
                 || (tools.QuarryMode && CanvasMouseY(args.Y) >= 344 && CanvasMouseY(args.Y) <= 412
                     && CanvasMouseX(args.X) >= 24 && CanvasMouseX(args.X) <= 94))) return;
@@ -193,7 +221,7 @@ internal sealed class GuiElementFeralKinshipWorkCartSurface : GuiElementFeralKin
         if (HandleFontScaleClick(x, y)) { Redraw(); return; }
         if (y >= 38 && y <= 70)
         {
-            string nextTab = x < CanvasWidth / 2d ? "assign" : "duties";
+            string nextTab = x < 174 ? "assign" : x < 346 ? "duties" : "camp";
             if (!string.Equals(nextTab, selectedTab, StringComparison.Ordinal))
             {
                 FoxGuiTheme.PlayChoice(api);
@@ -201,8 +229,53 @@ internal sealed class GuiElementFeralKinshipWorkCartSurface : GuiElementFeralKin
             }
             return;
         }
+        if (selectedTab == "camp")
+        {
+            if (y is >= 120 and <= 154) system.SendWorkCampAction(state, 1);
+            else if (state.WorkCartKind == "quarrying" && y is >= 262 and <= 298)
+                system.SendWorkCampAction(state, x < 260 ? 2 : 3);
+            else if (y is >= 510 and <= 546) system.SendWorkCampAction(state, 4);
+            return;
+        }
         if (string.Equals(selectedTab, "duties", StringComparison.Ordinal))
         {
+            if (state.WorkCartKind == "field")
+            {
+                if (y >= 92 && y <= 126) system.SendFieldAction(state, x < 260 ? 1 : 2);
+                else if (y >= 202 && y < 407 && state.FieldMode == WorkCartFieldState.Forage && state.FieldPreviewRadius <= 0)
+                    system.SendFieldAction(state, 4, (int)((y - 202) / 41));
+                else if (y >= 266 && y <= 305 && state.FieldPreviewRadius > 0 && state.FieldRadius <= 0)
+                    system.SendFieldAction(state, 3);
+                else if (y >= 517 && y <= 552) system.SendFieldAction(state, 5);
+                return;
+            }
+            if (state.WorkCartKind == "ruins")
+            {
+                if (y >= 150 && y <= 190) system.SendFoxWorkCartRuins(state, !state.RuinsEnabled, state.RuinsTakeBlocks);
+                else if (y >= 198 && y <= 232) system.SendFoxWorkCartRuins(state, state.RuinsEnabled, !state.RuinsTakeBlocks);
+                else if (y >= 560 && y <= 580) system.SendFoxWorkCartMining(state, false, 0, 8, rescue: true);
+                return;
+            }
+            if (state.WorkCartKind == "digging")
+            {
+                if (y >= 150 && y < 190) system.SendFoxWorkCartDigging(state, "", !state.DigEnabled);
+                else if (y >= 225 && y < 489)
+                {
+                    int digIndex = digPage * 16 + (int)((y - 225) / 33) * 2 + (x >= 260 ? 1 : 0);
+                    if (digIndex < state.DigMaterials.Count)
+                    {
+                        var option = state.DigMaterials[digIndex];
+                        system.SendFoxWorkCartDigging(state, option.Code, !option.Enabled);
+                    }
+                }
+                else if (y >= 492 && y < 518)
+                {
+                    digPage = Math.Clamp(digPage + (x < 260 ? -1 : 1), 0, Math.Max(0, (state.DigMaterials.Count - 1) / 16));
+                    Redraw();
+                }
+                else if (y >= 560 && y <= 580) system.SendFoxWorkCartMining(state, false, 0, 8, rescue: true);
+                return;
+            }
             if (x >= 400 && y >= 198 && y <= 232 && (tools?.MiningState?.Started == true || tools?.QuarryState?.Started == true))
             { system.RequestCartReport(state.X, state.Y, state.Z, state.Dimension); return; }
             if (y >= 560 && y <= 580 && tools != null)
@@ -276,7 +349,7 @@ internal sealed class GuiElementFeralKinshipWorkCartSurface : GuiElementFeralKin
 
     public override void OnMouseWheel(ICoreClientAPI api, MouseWheelEventArgs args)
     {
-        if (selectedTab == "duties" && tools != null
+        if (selectedTab == "duties" && tools != null && state?.WorkCartKind is not ("digging" or "field")
             && ((CanvasMouseY(api.Input.MouseY) >= 244 && CanvasMouseY(api.Input.MouseY) <= 312)
                 || (tools.QuarryMode && CanvasMouseY(api.Input.MouseY) >= 344 && CanvasMouseY(api.Input.MouseY) <= 412))) return;
         double amount = args.deltaPrecise != 0f ? args.deltaPrecise : args.delta;
@@ -308,25 +381,32 @@ internal sealed class GuiElementFeralKinshipWorkCartSurface : GuiElementFeralKin
         FoxGuiTheme.DrawJournal(ctx, (int)CanvasWidth, (int)CanvasHeight, FoxGuiSurfaceKind.Den);
         FoxGuiTheme.DrawWindowControls(ctx, api, CanvasWidth);
         DrawText(ctx, WorkCartTitle(), 10, 25, 18, White);
-        DrawTab(ctx, 10, 38, 248, 32, "Assignments", string.Equals(selectedTab, "assign", StringComparison.Ordinal));
-        DrawTab(ctx, 262, 38, 248, 32, "Duties", string.Equals(selectedTab, "duties", StringComparison.Ordinal));
+        DrawTab(ctx, 10, 38, 162, 32, CompanionLang.Get("ui-assignments"), selectedTab == "assign");
+        DrawTab(ctx, 179, 38, 162, 32, CompanionLang.Get("ui-duties"), selectedTab == "duties");
+        DrawTab(ctx, 348, 38, 162, 32, CompanionLang.Get("ui-workcamp-tab"), selectedTab == "camp");
+        if (selectedTab == "camp")
+        {
+            DrawCamp(ctx);
+            generateTexture(image, ref textureId);
+            return;
+        }
         if (state != null)
         {
             if (string.Equals(selectedTab, "duties", StringComparison.Ordinal))
             {
                 DrawDuties(ctx);
-                if (selectedTab == "duties" && tools != null) {
+                if (selectedTab == "duties" && tools != null && state.WorkCartKind != "field") {
             DrawRect(ctx, 10, 560, 500, 20, Panel);
-            DrawText(ctx, "Resume rescued workers after checking access", 24, 574, 12, Gold);
+            DrawText(ctx, CompanionLang.Get("ui-resume-rescued-workers-after-checking-access"), 24, 574, 12, Gold);
         }
         generateTexture(image, ref textureId);
                 return;
             }
 
-            DrawText(ctx, $"Assigned: {state.AssignedCount} | At cart: {state.WorkersAtCartCount}", 10, 92, 15, Gold);
-            DrawWrapped(ctx, $"Horizontal radius: {state.Radius:0.#} blocks. Vertical distance does not matter.", 10, 108,
+            DrawText(ctx, CompanionLang.Get("ui-assigned-at-cart", state.AssignedCount, state.WorkersAtCartCount), 10, 92, 15, Gold);
+            DrawWrapped(ctx, CompanionLang.Get("ui-horizontal-radius-blocks-vertical-distance-does-not-matter", state.Radius), 10, 108,
                 CanvasWidth - 20, 12, Muted, 1);
-            DrawButton(ctx, 10, 120, 500, 33, "Assign animals within radius", Gold);
+            DrawButton(ctx, 10, 120, 500, 33, CompanionLang.Get("ui-assign-animals-within-radius"), Gold);
             FoxGuiTheme.DrawSectionRule(ctx, 10, 157, CanvasWidth - 30);
             List<FoxBedCandidatePacket> candidates = state.Candidates ?? new List<FoxBedCandidatePacket>();
             Dictionary<string, int> totals = candidates.GroupBy(c => DisplayName(c.Name), StringComparer.Ordinal)
@@ -353,27 +433,106 @@ internal sealed class GuiElementFeralKinshipWorkCartSurface : GuiElementFeralKin
         }
         if (selectedTab == "duties" && tools != null) {
             DrawRect(ctx, 10, 560, 500, 20, Panel);
-            DrawText(ctx, "Resume rescued workers after checking access", 24, 574, 12, Gold);
+            DrawText(ctx, CompanionLang.Get("ui-resume-rescued-workers-after-checking-access"), 24, 574, 12, Gold);
         }
         generateTexture(image, ref textureId);
     }
 
+    private void DrawCamp(Context ctx)
+    {
+        var camp = tools?.CampState;
+        bool strict = camp?.Strict == true;
+        DrawText(ctx, CompanionLang.Get("ui-workcamp-title"), 10, 96, 17, Gold);
+        if (state == null || !WorkCartCampState.Supported(state.WorkCartKind))
+        {
+            DrawText(ctx, CompanionLang.Get("ui-workcamp-unavailable"), 10, 123, 14, Muted);
+            return;
+        }
+        DrawButton(ctx, 10, 120, 500, 34, CompanionLang.Get(strict ? "ui-workcamp-strict" : "ui-workcamp-modular"), Gold);
+        DrawText(ctx, CompanionLang.Get("ui-workcamp-trunk-slot"), 111, 195, 15, White);
+        string layout = WorkCartCampState.BelowGround(state.WorkCartKind) ? "ui-workcamp-dugout" : "ui-workcamp-shelter";
+        DrawWrapped(ctx, CompanionLang.Get(layout), 111, 216, 390, 13, Muted, 2);
+        if (state.WorkCartKind == "quarrying")
+        {
+            DrawButton(ctx, 10, 262, 242, 36, CompanionLang.Get(camp?.Fence == true ? "ui-workcamp-fence-on" : "ui-workcamp-fence-off"), Gold);
+            DrawButton(ctx, 268, 262, 242, 36, CompanionLang.Get(camp?.Torches == true ? "ui-workcamp-torches-on" : "ui-workcamp-torches-off"), Gold);
+        }
+        if (camp?.Radius > 0)
+            DrawText(ctx, CompanionLang.Get("ui-workcamp-radius", camp.Radius), 10, 327, 13, Muted);
+        if (strict)
+            DrawWrapped(ctx, CompanionLang.Get("ui-workcamp-bed-limit", WorkCartCampState.BedLimit(state.WorkCartKind)),
+                10, 346, 500, 13, Muted, 2);
+        if (strict)
+            DrawWrapped(ctx, CompanionLang.Get("ui-workcamp-output-trunks", WorkCartCampState.StorageTrunkCount),
+                10, 365, 500, 13, Muted, 2);
+        double statusY = strict ? 396 : 345;
+        FoxGuiTheme.DrawPanel(ctx, 10, statusY, 500, strict ? 94 : 112, true);
+        DrawWrapped(ctx, string.IsNullOrWhiteSpace(camp?.Status) ? CompanionLang.Get("ui-workcamp-ready") : camp!.Status,
+            22, statusY + 27, 473, 15, White, 4);
+        DrawButton(ctx, 10, 510, 500, 36, CompanionLang.Get("ui-workcamp-refresh"), Muted);
+    }
+
+    private void DrawRuinsDuties(Context ctx)
+    {
+        DrawText(ctx, CompanionLang.Get("ui-ruins-cart"), 10, 94, 17, Gold);
+        DrawWrapped(ctx, CompanionLang.Get("ui-ruins-description"), 10, 116, 500, 14, Muted, 2);
+        DrawRect(ctx, 10, 150, 500, 40, state.RuinsEnabled ? Selected : Panel);
+        DrawText(ctx, (state.RuinsEnabled ? "☑ " : "☐ ") + CompanionLang.Get("ui-ruins-enabled"), 22, 177, 16, White);
+        DrawRect(ctx, 10, 198, 500, 34, state.RuinsTakeBlocks ? Selected : Panel);
+        DrawText(ctx, (state.RuinsTakeBlocks ? "☑ " : "☐ ") + CompanionLang.Get("ui-ruins-take-blocks"), 22, 221, 15, White);
+        for (int i = 0; i < 4; i++)
+        {
+            double x = 24 + i * 120;
+            DrawText(ctx, CompanionLang.Get("ui-ruins-pickaxe", i + 1), x, 329, 12, Gold);
+            if (tools?.IsReserved(i) == true) DrawText(ctx, CompanionLang.Get("ui-ruins-in-use"), x, 347, 11, Gold);
+        }
+        DrawWrapped(ctx, CompanionLang.Get("ui-ruins-tools"), 10, 376, 500, 14, Muted, 3);
+        DrawWrapped(ctx, tools?.RuinsState?.Status ?? state.RuinsStatus, 10, 432, 500, 14, White, 3);
+        DrawText(ctx, CompanionLang.Get("ui-ruins-progress", tools?.RuinsState?.LootTrips ?? state.RuinsLootTrips,
+            tools?.RuinsState?.Excavated ?? state.RuinsExcavated, tools?.RuinsState?.Salvaged ?? state.RuinsSalvaged), 10, 490, 13, Gold);
+    }
+
+    private int digPage;
+    private void DrawDigDuties(Context ctx)
+    {
+        DrawText(ctx, CompanionLang.Get("ui-dig-cart"), 10, 94, 17, Gold);
+        DrawWrapped(ctx, CompanionLang.Get("ui-dig-description"), 10, 116, 500, 14, Muted, 2);
+        DrawRect(ctx, 10, 150, 500, 40, state.DigEnabled ? Selected : Panel);
+        DrawText(ctx, (state.DigEnabled ? "☑ " : "☐ ") + CompanionLang.Get("ui-dig-enabled"), 22, 177, 16, White);
+        DrawText(ctx, CompanionLang.Get("ui-dig-materials"), 10, 215, 15, Gold);
+        for (int row = 0; row < 16; row++)
+        {
+            int index = digPage * 16 + row;
+            if (index >= state.DigMaterials.Count) break;
+            var option = state.DigMaterials[index];
+            double x = 10 + row % 2 * 250, y = 225 + row / 2 * 33;
+            DrawRect(ctx, x, y, 245, 30, option.Enabled ? Selected : Panel);
+            DrawText(ctx, option.Enabled ? "☑" : "☐", x + 8, y + 21, 15, Gold);
+            DrawWrapped(ctx, option.Label, x + 33, y + 20, 205, 13, White, 1);
+        }
+        int pages = Math.Max(1, (state.DigMaterials.Count + 15) / 16);
+        if (pages > 1) DrawText(ctx, "◀     " + (digPage + 1) + " / " + pages + "     ▶", 195, 511, 15, Gold);
+    }
+
     private void DrawDuties(Context ctx)
     {
+        if (state.WorkCartKind == "field") { DrawFieldDuties(ctx); return; }
+        if (state.WorkCartKind == "ruins") { DrawRuinsDuties(ctx); return; }
+        if (state.WorkCartKind == "digging") { DrawDigDuties(ctx); return; }
         if (state.WorkCartKind is "quarrying" or "mining") { DrawQuarryDuties(ctx); return; }
-        DrawText(ctx, $"{WorkCartTitle()} duties", 10, 94, 17, Gold);
+        DrawText(ctx, CompanionLang.Get("ui-duties-2", WorkCartTitle()), 10, 94, 17, Gold);
         DrawWrapped(ctx,
-            "These jobs belong to this Work Cart and are shared by its assigned adult companions.",
+            CompanionLang.Get("ui-these-jobs-belong-to-this-work-cart-and-are-shared-by-its"),
             10, 116, CanvasWidth - 20, 15, Muted, 2);
 
         if (state.WorkCartKind is not ("generic" or "logging"))
         {
             FoxGuiTheme.DrawPanel(ctx, 10, 150, 500, 186, true);
-            DrawText(ctx, "Not available yet", 24, 180, 16, Gold);
+            DrawText(ctx, CompanionLang.Get("ui-not-available-yet"), 24, 180, 16, Gold);
             DrawWrapped(ctx,
                 state.WorkCartKind == "mining"
-                    ? "Mining duties are planned for this cart, but are not implemented yet."
-                    : "Quarrying duties are planned for this cart, but are not implemented yet.",
+                    ? CompanionLang.Get("ui-mining-duties-are-planned-for-this-cart-but-are-not-implem")
+                    : CompanionLang.Get("ui-quarrying-duties-are-planned-for-this-cart-but-are-not-imp"),
                 24, 208, 470, 18, White, 4);
             if (!string.IsNullOrWhiteSpace(state.Message))
             {
@@ -388,10 +547,10 @@ internal sealed class GuiElementFeralKinshipWorkCartSurface : GuiElementFeralKin
         ctx.Rectangle(10, 150, 500, 48);
         ctx.Stroke();
         DrawText(ctx, state.LoggingEnabled ? "●" : "○", 22, 180, 17, state.LoggingEnabled ? Gold : Muted);
-        DrawText(ctx, "Logging", 50, 179, 16, White);
+        DrawText(ctx, CompanionLang.Get("ui-logging"), 50, 179, 16, White);
 
         FoxGuiTheme.DrawPanel(ctx, 10, 210, 500, 148, true);
-        DrawText(ctx, "Axes · used from left to right", 24, 234, 15, Gold);
+        DrawText(ctx, CompanionLang.Get("ui-axes-used-from-left-to-right"), 24, 234, 15, Gold);
         for (int i = 0; tools != null && i < WorkCartAxeInventory.ToolSlotCount; i++)
         {
             double x = 24 + i * 120;
@@ -420,16 +579,16 @@ internal sealed class GuiElementFeralKinshipWorkCartSurface : GuiElementFeralKin
         int available = tools == null ? 0 : Enumerable.Range(0, WorkCartAxeInventory.ToolSlotCount)
             .Count(i => !tools.IsReserved(i) && WorkCartAxeInventory.IsUsable(tools[i], 0));
         DrawText(ctx, available == 0 && tools?.ReservedMask == 0
-            ? "Needs an axe · add a usable axe to a tool slot"
-            : $"{available} usable axes available · one reserved axe per tree", 24, 348, 12, Muted);
+            ? CompanionLang.Get("ui-needs-an-axe-add-a-usable-axe-to-a-tool-slot")
+            : CompanionLang.Get("ui-usable-axes-available-one-reserved-axe-per-tree", available), 24, 348, 12, Muted);
         FoxGuiTheme.DrawPanel(ctx, 10, 366, 500, 130, true);
         string job = hoveredTool >= 0 && tools?.IsReserved(hoveredTool) == true
             ? tools.ClientDescriptions[hoveredTool] : string.Empty;
         DrawWrapped(ctx, string.IsNullOrEmpty(job)
-            ? $"Ordinary trees within {state.Radius:0.#} blocks; fruit trees are ignored. Helpers share one axe."
+            ? CompanionLang.Get("ui-ordinary-trees-within-blocks-fruit-trees-are-ignored-helpe", state.Radius)
             : job, 24, 388, 470, 17, White, 2);
         DrawWrapped(ctx,
-            "One durability per wood block. Unlocked axes replace broken ones. Stop logging to remove reserved axes. Enable Ground Cleanup and provide storage for tree debris.",
+            CompanionLang.Get("ui-one-durability-per-wood-block-unlocked-axes-replace-broken"),
             24, 432, 470, 17, Muted, 4);
 
         if (!string.IsNullOrWhiteSpace(state.Message))
@@ -443,13 +602,13 @@ internal sealed class GuiElementFeralKinshipWorkCartSurface : GuiElementFeralKin
     {
         WorkCartQuarryState q = tools?.QuarryState;
         var m = tools?.MiningState;
-        DrawText(ctx, m != null ? "Mining Cart duties" : "Quarrying Cart duties", 10, 94, 17, Gold);
-        DrawWrapped(ctx, m != null ? "Extract reachable ore; probe fixed tunnels. Hidden ore sensed only within 2 blocks." : "A layered quarry south of this cart. Ore, cave barriers and the staircase remain protected.",
+        DrawText(ctx, m != null ? CompanionLang.Get("ui-mining-cart-duties") : CompanionLang.Get("ui-quarrying-cart-duties"), 10, 94, 17, Gold);
+        DrawWrapped(ctx, m != null ? CompanionLang.Get("ui-extract-reachable-ore-probe-fixed-tunnels-hidden-ore-sense") : CompanionLang.Get("ui-a-layered-quarry-south-of-this-cart-ore-cave-barriers-and"),
             10, 116, CanvasWidth - 20, 15, Muted, 2);
-        if (q == null) { DrawText(ctx, "Waiting for cart inventory…", 24, 180, 16, Muted); return; }
-        DrawButton(ctx, 10, 150, 500, 40, m != null ? m.Enabled ? "Pause mining" : m.Started ? "Resume mining" : "Start mining"
-            : q.Stage == "complete" ? "Quarry complete"
-            : q.Enabled ? "Pause quarrying" : q.Started ? "Resume quarrying" : "Start quarrying", Gold);
+        if (q == null) { DrawText(ctx, CompanionLang.Get("ui-waiting-for-cart-inventory"), 24, 180, 16, Muted); return; }
+        DrawButton(ctx, 10, 150, 500, 40, m != null ? m.Enabled ? CompanionLang.Get("ui-pause-mining") : m.Started ? CompanionLang.Get("ui-resume-mining") : CompanionLang.Get("ui-start-mining")
+            : q.Stage == "complete" ? CompanionLang.Get("ui-quarry-complete")
+            : q.Enabled ? CompanionLang.Get("ui-pause-quarrying") : q.Started ? CompanionLang.Get("ui-resume-quarrying") : CompanionLang.Get("ui-start-quarrying"), Gold);
         if (m != null ? !m.Started : !q.Started)
         {
             DrawButton(ctx, 24, 199, 36, 30, "−", Muted);
@@ -457,10 +616,10 @@ internal sealed class GuiElementFeralKinshipWorkCartSurface : GuiElementFeralKin
             DrawButton(ctx, 265, 199, 36, 30, "−", Muted);
             DrawButton(ctx, 425, 199, 36, 30, "+", Muted);
         }
-        DrawText(ctx, m != null ? $"{m.Depth} down" : $"{q.Width} × {q.Width}", 74, 220, 15, White);
-        DrawText(ctx, m != null ? $"{m.Length} long" : $"{q.Depth} deep", 319, 220, 15, White);
-        DrawText(ctx, "Pickaxes · used from left to right", 24, 244, 15, Gold);
-        if (m != null ? m.Started : q.Started) DrawButton(ctx, 400, 198, 110, 34, "Reports", Gold);
+        DrawText(ctx, m != null ? CompanionLang.Get("ui-down", m.Depth) : $"{q.Width} × {q.Width}", 74, 220, 15, White);
+        DrawText(ctx, m != null ? CompanionLang.Get("ui-long", m.Length) : CompanionLang.Get("ui-deep", q.Depth), 319, 220, 15, White);
+        DrawText(ctx, CompanionLang.Get("ui-pickaxes-used-from-left-to-right"), 24, 244, 15, Gold);
+        if (m != null ? m.Started : q.Started) DrawButton(ctx, 400, 198, 110, 34, CompanionLang.Get("ui-reports"), Gold);
         for (int i = 0; tools != null && i < 4; i++)
         {
             double x = 24 + i * 120;
@@ -484,16 +643,16 @@ internal sealed class GuiElementFeralKinshipWorkCartSurface : GuiElementFeralKin
                 x, 326, 12, reserved ? Gold : Muted);
         }
         FoxGuiTheme.DrawPanel(ctx, 10, 342, 500, 70, true);
-        DrawText(ctx, m != null ? "Access rock buffer" : "Staircase rock buffer", 110, 368, 15, Gold);
-        DrawWrapped(ctx, $"8 matching rocks per block · refilled first{(q.PreferredRock.Length == 0 ? "" : " · " + q.PreferredRock)}",
+        DrawText(ctx, m != null ? CompanionLang.Get("ui-access-rock-buffer") : CompanionLang.Get("ui-staircase-rock-buffer"), 110, 368, 15, Gold);
+        DrawWrapped(ctx, CompanionLang.Get("ui-8-matching-rocks-per-block-refilled-first", (q.PreferredRock.Length == 0 ? "" : " · " + q.PreferredRock)),
             110, 390, 380, 15, Muted, 2);
         FoxGuiTheme.DrawPanel(ctx, 10, 420, 500, 136, true);
         string job = hoveredTool >= 0 && hoveredTool < 4 && tools?.IsReserved(hoveredTool) == true
             ? tools.ClientDescriptions[hoveredTool] : "";
         DrawWrapped(ctx, job.Length > 0 ? job : m?.Status ?? q.Status, 24, 442, 470, 16, White, 3);
-        DrawText(ctx, m != null ? $"{m.Mode} · {m.Mined} mined · {m.OreMined} ore · probe {m.Cursor}/{m.ProbeStations().Count}" : $"Layer {q.Layer}/{q.Depth} · {q.MinedBlocks} mined · {q.RecoveredBlocks} recovered whole", 24, 510, 13, Gold);
-        DrawText(ctx, m != null ? $"{q.RocksSpent} rocks used · {m.Blocked.Count} blocked faces · within cart radius" : $"{q.RocksSpent} rocks used · {q.ProtectedColumns.Count} protected columns", 24, 532, 13, Muted);
-        if (m != null ? !m.Started : !q.Started) DrawText(ctx, m != null ? "Probe plan is fixed once mining starts." : "Size is fixed once quarrying starts.", 24, 552, 12, Muted);
+        DrawText(ctx, m != null ? CompanionLang.Get("ui-mined-ore-probe", m.Mode, m.Mined, m.OreMined, m.Cursor, m.ProbeStations().Count) : CompanionLang.Get("ui-layer-mined-recovered-whole", q.Layer, q.Depth, q.MinedBlocks, q.RecoveredBlocks), 24, 510, 13, Gold);
+        DrawText(ctx, m != null ? CompanionLang.Get("ui-rocks-used-blocked-faces-within-cart-radius", q.RocksSpent, m.Blocked.Count) : CompanionLang.Get("ui-rocks-used-protected-columns", q.RocksSpent, q.ProtectedColumns.Count), 24, 532, 13, Muted);
+        if (m != null ? !m.Started : !q.Started) DrawText(ctx, m != null ? CompanionLang.Get("ui-probe-plan-is-fixed-once-mining-starts") : CompanionLang.Get("ui-size-is-fixed-once-quarrying-starts"), 24, 552, 12, Muted);
     }
 
     private void DrawRow(Context ctx, string label, string note, int index, bool selected)
@@ -563,8 +722,46 @@ internal sealed class GuiElementFeralKinshipWorkCartSurface : GuiElementFeralKin
     private static string DisplayName(string name) => string.IsNullOrWhiteSpace(name) ? "Unnamed companion" : name.Trim();
     private static string Trim(string value, int maxLength) => value.Length <= maxLength ? value : value.Substring(0, maxLength - 1) + "…";
 
+    private void DrawFieldDuties(Context ctx)
+    {
+        bool preview = state.FieldRadius <= 0 && state.FieldPreviewRadius > 0;
+        bool forage = state.FieldMode == WorkCartFieldState.Forage && !preview;
+        DrawTab(ctx, 10, 92, 248, 34, CompanionLang.Get("ui-field-forage"), forage);
+        DrawTab(ctx, 262, 92, 248, 34, CompanionLang.Get(state.FieldRadius <= 0
+            ? "ui-field-preview" : "ui-field-farm"), !forage);
+        if (forage)
+        {
+            DrawWrapped(ctx, CompanionLang.Get("ui-field-forage-hint"), 10, 151, 500, 14, Muted, 2);
+            string[] options = { "grass", "sticks", "flint", "resin", "crops" };
+            for (int i = 0; i < options.Length; i++)
+            {
+                float y = 202 + i * 41;
+                bool enabled = (state.FieldGather & (1 << i)) != 0;
+                DrawRect(ctx, 10, y, 500, 36, enabled ? Selected : Panel);
+                DrawText(ctx, (enabled ? "☑ " : "☐ ") + CompanionLang.Get("ui-field-option-" + options[i]),
+                    22, y + 24, 15, White);
+            }
+        }
+        else if (preview)
+        {
+            DrawWrapped(ctx, CompanionLang.Get("ui-field-warning"), 10, 154, 500, 16, Gold, 3);
+            DrawText(ctx, CompanionLang.Get("ui-field-cut-height", state.FieldPreviewRadius, state.FieldPreviewY), 10, 234, 15, White);
+            DrawTab(ctx, 10, 266, 500, 39, CompanionLang.Get("ui-field-confirm"), true);
+        }
+        else
+        {
+            DrawText(ctx, CompanionLang.Get("ui-field-saved", state.FieldRadius, state.FieldGradeY), 10, 160, 15, Gold);
+            DrawWrapped(ctx, CompanionLang.Get("ui-field-supplies"), 10, 215, 500, 14, Muted, 5);
+        }
+        DrawWrapped(ctx, state.FieldStatus ?? "", 10, 441, 500, 14, White, 4);
+        DrawTab(ctx, 10, 517, 500, 35, CompanionLang.Get("ui-field-refresh"), false);
+    }
+
     private string WorkCartTitle() => state?.WorkCartKind switch
     {
+        "ruins" => CompanionLang.Get("ui-ruins-cart"),
+        "digging" => CompanionLang.Get("ui-dig-cart"),
+        "field" => CompanionLang.Get("ui-field-cart"),
         "logging" => "Logging Cart",
         "mining" => "Mining Cart",
         "quarrying" => "Quarrying Cart",

@@ -73,7 +73,7 @@ public sealed class AiTaskFeralKinshipCombatApproach : AiTaskBase
         }
         stopDistance = Math.Max(
             0.8f,
-            entity.SelectionBox.XSize * 0.5f + targetEntity.SelectionBox.XSize * 0.5f + 0.25f
+            entity.SelectionBox.XSize * 0.5f + targetEntity.SelectionBox.XSize * 0.5f + 0.55f
         );
         // Staying beside a live target is still combat work. If this task
         // releases slot 0 between melee swings, Follow takes over for a moment
@@ -214,9 +214,10 @@ public sealed class AiTaskFeralKinshipCombatApproach : AiTaskBase
 
     private bool IsAtCombatRange(Entity target)
     {
-        return Math.Abs(entity.Pos.Y - target.Pos.Y) <= 0.65d
+        double holdMargin = holdingCombatRange ? 0.2d : 0d;
+        return AiTaskFeralKinshipPetMeleeAttack.IsWithinBodyReach(entity, target, 0.55d + holdMargin, 0.55d)
             && CompanionNavigation.IsClearArrival(
-                entity, target.Pos.XYZ, stopDistance, allowTargetBlock: false);
+                entity, target.Pos.XYZ, stopDistance + holdMargin, allowTargetBlock: false);
     }
 
     private void StopAndRetry()

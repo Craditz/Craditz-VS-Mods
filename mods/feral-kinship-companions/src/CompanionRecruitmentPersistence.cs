@@ -12,7 +12,7 @@ namespace FeralKinshipCompanions;
 // combined reader admits retained50/51 and explicitly scoped base46/base51.
 internal static class CompanionLedgerSchema
 {
-    internal const int RecruitmentLedgerVersion = 61; // Combined recovery and return reader barrier.
+    internal const int RecruitmentLedgerVersion = 65; // Multi-owner membership, equity and independent cart retirement barrier.
     internal const int RecruitmentSectionTag = 100;
 
     internal static bool SupportedHere(int version) => version is >= 1 and <= 46

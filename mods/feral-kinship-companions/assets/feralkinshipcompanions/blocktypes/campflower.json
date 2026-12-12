@@ -1,0 +1,33 @@
+{
+  "code": "campflower",
+  "class": "FeralKinshipCampDecor",
+  "entityClass": "FeralKinshipCampFlower",
+  "shape": {
+    "base": "block/campflowerempty"
+  },
+  "blockmaterial": "Plant",
+  "resistance": 0.1,
+  "replaceable": 0,
+  "lightAbsorption": 0,
+  "sidesolid": {
+    "all": false
+  },
+  "sideopaque": {
+    "all": false
+  },
+  "collisionboxes": [],
+  "drops": [],
+  "selectionbox": {
+    "x1": 0.25,
+    "y1": 0,
+    "z1": 0.25,
+    "x2": 0.75,
+    "y2": 0.65,
+    "z2": 0.75
+  },
+  "attributes": {
+    "handbook": {
+      "exclude": true
+    }
+  }
+}

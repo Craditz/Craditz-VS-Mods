@@ -20,6 +20,11 @@ public sealed class AiTaskFeralKinshipSeekFood : AiTaskBase
     private bool stuck;
     private long nextCheckAtMs;
     private readonly CompanionNavigation navigation;
+    private const long DetourPlanningTimeoutMs = 2000;
+    private bool detourPending;
+    private bool detourTried;
+    private bool detourWalking;
+    private long detourStartedAtMs;
 
     public AiTaskFeralKinshipSeekFood(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
         : base(entity, taskConfig, aiConfig)
@@ -54,23 +59,22 @@ public sealed class AiTaskFeralKinshipSeekFood : AiTaskBase
         base.StartExecute();
         done = false;
         stuck = false;
+        detourPending = detourTried = detourWalking = false;
         if (target == null || diningPos == null)
         {
             done = true;
             return;
         }
 
+        StartRoute(resumable: false);
+    }
+
+    private void StartRoute(bool resumable)
+    {
         float arrival = Math.Max(0.75f, FeralKinshipCompanionSystem.GetCompanionArrivalRadius(entity));
-        bool queued = navigation.Start(
-            target,
-            moveSpeed,
-            arrival,
-            OnGoalReached,
-            OnFailed,
-            3000,
-            CompanionNavigationTargetKind.Position,
-            4);
-        if (!queued && !stuck) OnFailed();
+        bool queued = navigation.Start(target!, moveSpeed, arrival, OnGoalReached, OnFailed,
+            3000, CompanionNavigationTargetKind.Position, 4, resumableSearch: resumable);
+        if (!queued && !stuck && !detourPending) OnFailed();
     }
 
     // A completed or failed route still needs one ContinueExecute call so the
@@ -93,6 +97,26 @@ public sealed class AiTaskFeralKinshipSeekFood : AiTaskBase
             return false;
         }
 
+        // A native route through an unusable door should not consume repeated
+        // meal cooldowns. Plan one permission-aware detour before rejecting the board.
+        if (!detourTried && navigation.HasBlockedDoorRoute) QueueDetour("blocked-door");
+        if (detourPending)
+        {
+            detourPending = false;
+            detourStartedAtMs = entity.World.ElapsedMilliseconds;
+            StartRoute(resumable: true);
+        }
+        if (detourTried && !detourWalking)
+        {
+            if (navigation.HasActiveRoute) detourWalking = true;
+            else if (entity.World.ElapsedMilliseconds - detourStartedAtMs >= DetourPlanningTimeoutMs)
+            {
+                navigation.Cancel();
+                OnFailed();
+                return false;
+            }
+        }
+
         // A path callback can be deferred until after the task manager has
         // already asked us to continue. Consume on this tick when the
         // traverser has validated the destination, matching the reliable
@@ -104,17 +128,20 @@ public sealed class AiTaskFeralKinshipSeekFood : AiTaskBase
         }
 
         navigation.Tick();
+        if (!detourTried && navigation.HasBlockedDoorRoute) QueueDetour("blocked-door");
+        if (detourPending) return true;
         if (navigation.IsAtValidatedDestination)
         {
             OnGoalReached();
             return false;
         }
-        return navigation.IsRunning;
+        return navigation.IsRunning || detourPending;
     }
 
     public override void FinishExecute(bool cancelled)
     {
         navigation.Cancel();
+        detourPending = false;
         diningPos = null;
         target = null;
         base.FinishExecute(cancelled);
@@ -131,8 +158,25 @@ public sealed class AiTaskFeralKinshipSeekFood : AiTaskBase
         }
     }
 
+    private void QueueDetour(string reason)
+    {
+        detourTried = true;
+        detourPending = true;
+        detourStartedAtMs = entity.World.ElapsedMilliseconds;
+        navigation.Cancel();
+        var system = entity.Api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>();
+        if (system.DiagnosticLoggingEnabled)
+            system.LogCompanionNavigationDiagnostic(entity, $"food-detour reason={reason} planner=resumable");
+    }
+
     private void OnFailed()
     {
+        if (done || stuck) return;
+        if (!detourTried)
+        {
+            QueueDetour("native-failed");
+            return;
+        }
         stuck = true;
         // A failed route should not keep selecting the closest blocked board
         // while another board in this companion's existing care scope is reachable.

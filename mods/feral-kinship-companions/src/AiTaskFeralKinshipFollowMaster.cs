@@ -1,9 +1,13 @@
 #nullable enable
 
 using System;
+using System.Threading;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Datastructures;
+using Vintagestory.API.MathTools;
+using Vintagestory.API.Server;
+using Vintagestory.Essentials;
 using Vintagestory.GameContent;
 
 namespace FeralKinshipCompanions;
@@ -40,6 +44,12 @@ public sealed class AiTaskFeralKinshipFollowMaster : AiTaskBase
     private long pathSearchStartedAtMs;
     private int pathAttemptGeneration;
     private FeralKinshipCompanionSystem? system;
+    private PendingFollowRoute? replacementRoute;
+    private CompanionNavigation? doorNavigation;
+    private long nextDoorApproachAtMs;
+    private bool openedDoorNeedsRoute;
+
+    private sealed record PendingFollowRoute(PathfinderTask Search, Vec3d Target, long StartedAtMs);
 
     public AiTaskFeralKinshipFollowMaster(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
         : base(entity, taskConfig, aiConfig)
@@ -63,11 +73,7 @@ public sealed class AiTaskFeralKinshipFollowMaster : AiTaskBase
             return false;
         }
 
-        CompanionFollowDistance.GetRing(
-            FeralKinshipCompanionSystem.GetCompanionFollowDistance(entity),
-            out innerRadius,
-            out outerRadius
-        );
+        UpdateFollowRing();
         double distanceSquared = entity.Pos.SquareDistanceTo(owner.Pos);
         if (distanceSquared > ExtremeCatchUpDistanceSquared
             || (consecutiveFailures >= 3 && distanceSquared > FailedRouteCatchUpDistanceSquared))
@@ -87,6 +93,9 @@ public sealed class AiTaskFeralKinshipFollowMaster : AiTaskBase
     {
         base.StartExecute();
         stopped = false;
+        replacementRoute = null;
+        openedDoorNeedsRoute = false;
+        nextDoorApproachAtMs = 0;
         int generation = ++pathAttemptGeneration;
         pathSearchStartedAtMs = entity.World.ElapsedMilliseconds;
         nextRouteRefreshAtMs = entity.World.ElapsedMilliseconds + RouteRefreshIntervalMs;
@@ -124,7 +133,19 @@ public sealed class AiTaskFeralKinshipFollowMaster : AiTaskBase
             return false;
         }
 
+        if (!ReferenceEquals(owner, ResolveOwner()))
+            return false;
+
+        UpdateFollowRing();
+        if (owner != null && IsInsideFollowRing(owner, innerRadius))
+        {
+            consecutiveFailures = 0;
+            return false;
+        }
+
         long now = entity.World.ElapsedMilliseconds;
+        if (owner?.Alive == true && owner.Pos.Dimension == entity.Pos.Dimension && TryOpenDoorAhead(now))
+            openedDoorNeedsRoute = !pathTraverser.Active;
         if (!pathTraverser.Ready)
         {
             if (now - pathSearchStartedAtMs >= PathSearchTimeoutMs)
@@ -134,12 +155,6 @@ public sealed class AiTaskFeralKinshipFollowMaster : AiTaskBase
             }
 
             return true;
-        }
-
-        if (!pathTraverser.Active)
-        {
-            StopAndRetry(pathAttemptGeneration);
-            return false;
         }
 
         owner = ResolveOwner();
@@ -164,31 +179,119 @@ public sealed class AiTaskFeralKinshipFollowMaster : AiTaskBase
             }
         }
 
-        if (now >= nextRouteRefreshAtMs)
+        if (openedDoorNeedsRoute && replacementRoute == null && pathTraverser is WaypointsTraverser doorWaypoints)
+        {
+            openedDoorNeedsRoute = false;
+            QueueReplacementRoute(doorWaypoints, owner, now);
+        }
+
+        if (replacementRoute != null)
+        {
+            UpdateReplacementRoute(now);
+        }
+
+        if (!pathTraverser.Active && replacementRoute == null)
+        {
+            StopAndRetry(pathAttemptGeneration);
+            return false;
+        }
+
+        if (replacementRoute == null && now >= nextRouteRefreshAtMs)
         {
             nextRouteRefreshAtMs = now + RouteRefreshIntervalMs;
-            pathTraverser.CurrentTarget.Set(owner.Pos.X, owner.Pos.Y, owner.Pos.Z);
-
             double ownerMoveX = owner.Pos.X - plannedOwnerX;
             double ownerMoveY = owner.Pos.Y - plannedOwnerY;
             double ownerMoveZ = owner.Pos.Z - plannedOwnerZ;
             if (ownerMoveX * ownerMoveX + ownerMoveY * ownerMoveY + ownerMoveZ * ownerMoveZ
                 > RouteReplanDistanceSquared)
             {
-                // Retarget() skips every remaining A* waypoint and walks directly at
-                // the owner. End this task instead so the next pass computes a real
-                // route from the companion's current position.
-                stopped = true;
-                nextAttemptAtMs = now + RouteReplanDelayMs;
-                return false;
+                if (pathTraverser is not WaypointsTraverser waypoints
+                    || !QueueReplacementRoute(waypoints, owner, now))
+                {
+                    // Keep the legacy restart for traversers without a separate search.
+                    stopped = true;
+                    nextAttemptAtMs = now + RouteReplanDelayMs;
+                    return false;
+                }
+            }
+            else
+            {
+                pathTraverser.CurrentTarget?.Set(owner.Pos.X, owner.Pos.Y, owner.Pos.Z);
             }
         }
-        return pathTraverser.Active;
+        return pathTraverser.Active || replacementRoute != null;
+    }
+
+    private bool QueueReplacementRoute(WaypointsTraverser traverser, Entity target, long now)
+    {
+        var pathfinding = entity.Api.ModLoader.GetModSystem<PathfindingAsync>();
+        if (pathfinding == null) return false;
+
+        BlockPos start = entity.Pos.AsBlockPos;
+        if (entity.World.BlockAccessor.IsNotTraversable(start))
+        {
+            nextRouteRefreshAtMs = now + RetryIntervalMs;
+            return true;
+        }
+
+        // NavigateTo_Async manages a pending job on the live traverser and
+        // suspends its movement. Submit a separate vanilla job instead.
+        var search = traverser.PreparePathfinderTask(start, target.Pos.AsBlockPos,
+            0, PathSearchDepth, 1, EnumAICreatureType.LandCreature);
+        replacementRoute = new(search, target.Pos.XYZ, now);
+        pathfinding.EnqueuePathfinderTask(search);
+        return true;
+    }
+
+    private void UpdateReplacementRoute(long now)
+    {
+        PendingFollowRoute pending = replacementRoute!;
+        bool finished = Volatile.Read(ref pending.Search.Finished);
+        if (!finished && now - pending.StartedAtMs < PathSearchTimeoutMs) return;
+
+        replacementRoute = null;
+        if (!finished || now - pending.StartedAtMs >= PathSearchTimeoutMs || !InstallReplacementRoute(pending))
+        {
+            nextRouteRefreshAtMs = now + RetryIntervalMs;
+        }
+    }
+
+    private bool InstallReplacementRoute(PendingFollowRoute pending)
+    {
+        if (pathTraverser is not WaypointsTraverser traverser
+            || owner == null
+            || owner.Pos.XYZ.SquareDistanceTo(pending.Target) > RouteReplanDistanceSquared
+            || !FeralKinshipCompanionSystem.CanRunCompanionCommandTask(entity)
+            || pending.Search.waypoints is not { } waypoints)
+        {
+            return false;
+        }
+
+        // The companion may have advanced during the search. Only join the
+        // new route at a block it currently occupies, never across intervening terrain.
+        BlockPos current = entity.Pos.AsBlockPos;
+        if (current != pending.Search.startBlockPos)
+        {
+            int join = waypoints.FindIndex(point => (int)point.X == current.X
+                && (int)point.Y == current.InternalY && (int)point.Z == current.Z);
+            if (join < 0) return false;
+            waypoints.RemoveRange(0, join);
+        }
+
+        plannedOwnerX = pending.Target.X;
+        plannedOwnerY = pending.Target.Y;
+        plannedOwnerZ = pending.Target.Z;
+        waypoints.Add(pending.Target);
+        int generation = ++pathAttemptGeneration;
+        traverser.FollowRoute(waypoints, moveSpeed, PathfinderGoalRadius,
+            () => Stop(generation), () => StopAndRetry(generation));
+        return true;
     }
 
     public override void FinishExecute(bool cancelled)
     {
         pathAttemptGeneration++;
+        replacementRoute = null;
         pathTraverser.Stop();
         owner = null;
         base.FinishExecute(cancelled);
@@ -196,8 +299,20 @@ public sealed class AiTaskFeralKinshipFollowMaster : AiTaskBase
 
     private Entity? ResolveOwner()
     {
-        string ownerUid = FeralKinshipCompanionSystem.GetCompanionOwnerUid(entity);
+        string ownerUid = FeralKinshipCompanionSystem.GetCompanionFollowPlayerUid(entity);
         return string.IsNullOrWhiteSpace(ownerUid) ? null : entity.World.PlayerByUid(ownerUid)?.Entity;
+    }
+
+    private void UpdateFollowRing()
+    {
+        CompanionFollowDistance.GetRing(FeralKinshipCompanionSystem.GetCompanionFollowDistance(entity),
+            out innerRadius, out outerRadius);
+        system ??= entity.Api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>();
+        if (system.IsGiveRoomEnabled(entity))
+        {
+            innerRadius = Math.Max(innerRadius, CompanionPersonalSpace.ArrivalBuffer);
+            outerRadius = Math.Max(outerRadius, CompanionPersonalSpace.FollowOuterRadius);
+        }
     }
 
     private bool IsInsideFollowRing(Entity target, float radius)
@@ -215,9 +330,17 @@ public sealed class AiTaskFeralKinshipFollowMaster : AiTaskBase
     private void Stop(int generation)
     {
         if (generation != pathAttemptGeneration) return;
-        stopped = true;
+        stopped = replacementRoute == null;
         consecutiveFailures = 0;
         entity.Controls.StopAllMovement();
+    }
+
+    private bool TryOpenDoorAhead(long now)
+    {
+        if (owner == null || now < nextDoorApproachAtMs || pathTraverser is not WaypointsTraverser waypoints) return false;
+        nextDoorApproachAtMs = now + 250;
+        doorNavigation ??= new CompanionNavigation(entity, waypoints);
+        return doorNavigation.TryOpenNearbyDoor(owner.Pos.XYZ);
     }
 
     private void StopAndRetry(int generation)
@@ -226,7 +349,9 @@ public sealed class AiTaskFeralKinshipFollowMaster : AiTaskBase
         stopped = true;
         consecutiveFailures++;
         entity.Controls.StopAllMovement();
-        nextAttemptAtMs = entity.World.ElapsedMilliseconds + RetryIntervalMs;
+        long now = entity.World.ElapsedMilliseconds;
+        bool opened = TryOpenDoorAhead(now);
+        nextAttemptAtMs = now + (opened ? RouteReplanDelayMs : RetryIntervalMs);
     }
 
 }

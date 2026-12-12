@@ -271,7 +271,7 @@ public sealed partial class FeralKinshipCompanionSystem
             }
 
             BlockPos? camp = GetActiveCairnPosition(player.PlayerUID);
-            float playerCampRadius = GetOwnerCampRadius(player.PlayerUID);
+            float playerCampRadius = camp == null ? BaseCompanionCampRadius : GetOwnerCampRadius(player.PlayerUID, camp);
             if (camp == null || camp.dimension != player.Entity.Pos.Dimension
                 || HorizontalSquareDistance(player.Entity.Pos.XYZ, camp) > playerCampRadius * playerCampRadius)
             {
@@ -862,7 +862,7 @@ public sealed partial class FeralKinshipCompanionSystem
         {
             double angle = startAngle + index * GameMath.TWOPI / waypointCount;
             Vec3d? candidate = null;
-            float campRadius = GetCompanionCampRadius(companion);
+            float campRadius = GetCompanionCampRadius(companion, camp);
             foreach (double radius in new[] { campRadius - 2.75, campRadius - 4.5, campRadius - 6.0 })
             {
                 double x = camp.X + 0.5 + Math.Cos(angle) * radius;
@@ -902,7 +902,7 @@ public sealed partial class FeralKinshipCompanionSystem
     private bool TryGetCampEdgeTarget(Entity companion, BlockPos camp, double angle, out Vec3d? target)
     {
         target = null;
-        float campRadius = GetCompanionCampRadius(companion);
+        float campRadius = GetCompanionCampRadius(companion, camp);
         foreach (double radius in new[] { campRadius - 2.75, campRadius - 4.5, campRadius - 6.0 })
         {
             double x = camp.X + 0.5 + Math.Cos(angle) * radius;
@@ -916,12 +916,12 @@ public sealed partial class FeralKinshipCompanionSystem
         return false;
     }
 
-    private static bool IsInsideAmbientCamp(BlockPos camp, Entity entity)
+    private bool IsInsideAmbientCamp(BlockPos camp, Entity entity)
     {
         if (camp.dimension != entity.Pos.Dimension) return false;
         double dx = entity.Pos.X - (camp.X + 0.5);
         double dz = entity.Pos.Z - (camp.Z + 0.5);
-        float radius = GetCompanionCampRadius(entity);
+        float radius = GetCompanionCampRadius(entity, camp);
         return dx * dx + dz * dz <= radius * radius;
     }
 

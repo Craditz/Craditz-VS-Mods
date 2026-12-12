@@ -32,44 +32,44 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
         List<FoxPackLootItemPacket> loot = current.LootItems ?? new();
         int total = loot.Sum(item => Math.Max(0, item.Count));
         bool blocked = loot.Count > 0 || current.RecruitmentReady;
-        DrawText(ctx, "Expedition cache", 26, ContentY + 22, 29, TextWhite);
-        DrawText(ctx, "Rewards stay here until claimed. New expeditions cannot depart while the cache contains items.",
+        DrawText(ctx, CompanionLang.Get("ui-expedition-cache"), 26, ContentY + 22, 29, TextWhite);
+        DrawText(ctx, CompanionLang.Get("ui-rewards-stay-here-until-claimed-new-expeditions-cannot-dep"),
             26, ContentY + 49, 15, TextMuted);
         DrawRect(ctx, 18, CacheTop, 242, 558, TextPanel);
         DrawRect(ctx, 270, CacheTop, 588, 558, TextPanel);
         DrawRect(ctx, 870, CacheTop, 292, 558, TextPanel);
-        DrawText(ctx, "Cache summary", 32, CacheTop + 28, 20, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-cache-summary"), 32, CacheTop + 28, 20, TextGold);
         FoxGuiTheme.DrawSectionRule(ctx, 32, CacheTop + 38, 214);
         if (blocked)
         {
             DrawRect(ctx, 30, CacheTop + 56, 218, 116, TextRedPanel);
-            DrawText(ctx, "Expeditions blocked", 42, CacheTop + 82, 17, TextRed);
-            DrawWrapped(ctx, "Claim the cached rewards before sending another party.",
+            DrawText(ctx, CompanionLang.Get("ui-expeditions-blocked"), 42, CacheTop + 82, 17, TextRed);
+            DrawWrapped(ctx, CompanionLang.Get("ui-claim-the-cached-rewards-before-sending-another-party"),
                 42, CacheTop + 108, 192, 17, TextWhite, 3, 13);
         }
         else
-            DrawWrapped(ctx, "The cache is empty. New expeditions may begin.",
+            DrawWrapped(ctx, CompanionLang.Get("ui-the-cache-is-empty-new-expeditions-may-begin"),
                 32, CacheTop + 82, 210, 18, TextWhite, 3, 14);
-        DrawText(ctx, $"Total stacks: {loot.Count}", 32, CacheTop + 211, 16, TextWhite);
-        DrawText(ctx, $"Total items: {total}", 32, CacheTop + 243, 16, TextWhite);
-        DrawWrapped(ctx, "Last source: " + (current.LastExpedition?.Name ?? "None yet"),
+        DrawText(ctx, CompanionLang.Get("ui-total-stacks", loot.Count), 32, CacheTop + 211, 16, TextWhite);
+        DrawText(ctx, CompanionLang.Get("ui-total-items", total), 32, CacheTop + 243, 16, TextWhite);
+        DrawWrapped(ctx, CompanionLang.Get("ui-last-source", (current.LastExpedition?.Name ?? "None yet")),
             32, CacheTop + 285, 210, 19, TextMuted, 3, 14);
-        DrawButton(ctx, "Claim all items", 32, CacheTop + 370, 214, 39, loot.Count > 0);
+        DrawButton(ctx, CompanionLang.Get("ui-claim-all-items"), 32, CacheTop + 370, 214, 39, loot.Count > 0);
         if (cartAccess)
-            DrawButton(ctx, current.CargoUnloadingActive ? "Stop unloading" : "Empty cart with pack",
+            DrawButton(ctx, current.CargoUnloadingActive ? CompanionLang.Get("ui-stop-unloading") : CompanionLang.Get("ui-empty-cart-with-pack"),
                 32, CacheTop + 418, 214, 39, loot.Count > 0 || current.CargoUnloadingActive);
         if (current.RecruitmentReady)
         {
-            DrawWrapped(ctx, $"{current.PendingRecruitmentCount} companion recruitment reward(s) ready.",
+            DrawWrapped(ctx, CompanionLang.Get("ui-companion-recruitment-reward-s-ready", current.PendingRecruitmentCount),
                 32, CacheTop + 474, 212, 18, TextGold, 2, 13);
-            DrawButton(ctx, "Claim companion", 32, CacheTop + 511, 214, 35, true);
+            DrawButton(ctx, CompanionLang.Get("ui-claim-companion"), 32, CacheTop + 511, 214, 35, true);
         }
-        DrawText(ctx, "Cached items", 284, CacheTop + 28, 20, TextGold);
-        DrawText(ctx, $"{loot.Count} stacks  ·  {total} items", 650, CacheTop + 28, 13, TextMuted);
+        DrawText(ctx, CompanionLang.Get("ui-cached-items"), 284, CacheTop + 28, 20, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-stacks-items", loot.Count, total), 650, CacheTop + 28, 13, TextMuted);
         FoxGuiTheme.DrawSectionRule(ctx, 284, CacheTop + 38, 558);
-        DrawText(ctx, "Select stacks to claim specific items.", 284, CacheTop + 67, 13, TextMuted);
+        DrawText(ctx, CompanionLang.Get("ui-select-stacks-to-claim-specific-items"), 284, CacheTop + 67, 13, TextMuted);
         if (loot.Count == 0)
-            DrawText(ctx, "No items are waiting in the cart.", 288, CacheRowsTop + 34, 16, TextMuted);
+            DrawText(ctx, CompanionLang.Get("ui-no-items-are-waiting-in-the-cart"), 288, CacheRowsTop + 34, 16, TextMuted);
         ctx.Save();
         ctx.Rectangle(280, CacheRowsTop, 566, CacheRowsHeight);
         ctx.Clip();
@@ -85,29 +85,29 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
             DrawRect(ctx, 290, y + 17, 18, 18, selected ? TextGold : TextCheckbox);
             if (selected) DrawText(ctx, "✓", 292, y + 32, 16, TextDark);
             DrawText(ctx, Trim(item.Name, 42), 364, y + 24, 16, TextWhite);
-            DrawText(ctx, $"Quantity: {item.Count}", 364, y + 45, 12, TextMuted);
+            DrawText(ctx, CompanionLang.Get("ui-quantity", item.Count), 364, y + 45, 12, TextMuted);
         }
         ctx.Restore();
         DrawScrollbar(ctx, 846, CacheRowsTop, loot.Count * CacheRowHeight, cacheScrollOffset, CacheRowsHeight);
-        DrawText(ctx, "Item details", 884, CacheTop + 28, 20, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-item-details"), 884, CacheTop + 28, 20, TextGold);
         FoxGuiTheme.DrawSectionRule(ctx, 884, CacheTop + 38, 264);
         int selectedIndex = FindSelectedCacheIndex(current);
         if (selectedIndex < 0)
         {
-            DrawWrapped(ctx, "Select a cache row to inspect the item.", 884, CacheTop + 78,
+            DrawWrapped(ctx, CompanionLang.Get("ui-select-a-cache-row-to-inspect-the-item"), 884, CacheTop + 78,
                 260, 18, TextMuted, 3, 14);
             return;
         }
         FoxPackLootItemPacket detail = loot[selectedIndex];
         DrawWrapped(ctx, detail.Name, 884, CacheTop + 83, 258, 22, TextWhite, 2, 18);
         DrawRect(ctx, 968, CacheTop + 93, 100, 100, TextSelectedPanel);
-        DrawText(ctx, $"Quantity: {detail.Count}", 884, CacheTop + 224, 15, TextWhite);
-        DrawWrapped(ctx, "Source: " + (current.LastExpedition?.Name ?? "Recent expedition"),
+        DrawText(ctx, CompanionLang.Get("ui-quantity", detail.Count), 884, CacheTop + 224, 15, TextWhite);
+        DrawWrapped(ctx, CompanionLang.Get("ui-source", (current.LastExpedition?.Name ?? "Recent expedition")),
             884, CacheTop + 254, 258, 18, TextMuted, 3, 14);
-        DrawText(ctx, $"Selected stacks: {selectedCacheKeys.Count}", 884, CacheTop + 325, 14, TextGold);
-        DrawButton(ctx, selectedCacheKeys.Count == 1 ? "Claim selected item" : "Claim selected stacks",
+        DrawText(ctx, CompanionLang.Get("ui-selected-stacks", selectedCacheKeys.Count), 884, CacheTop + 325, 14, TextGold);
+        DrawButton(ctx, selectedCacheKeys.Count == 1 ? CompanionLang.Get("ui-claim-selected-item") : CompanionLang.Get("ui-claim-selected-stacks"),
             884, CacheTop + 430, 264, 42, selectedCacheKeys.Count > 0);
-        DrawButton(ctx, "Open source report", 884, CacheTop + 480, 264, 38,
+        DrawButton(ctx, CompanionLang.Get("ui-open-source-report"), 884, CacheTop + 480, 264, 38,
             GetExpeditionReports(current).Count > 0);
     }
 

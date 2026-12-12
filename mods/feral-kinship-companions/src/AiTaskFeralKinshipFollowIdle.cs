@@ -382,7 +382,7 @@ public sealed class AiTaskFeralKinshipFollowIdle : AiTaskBase
 
     private Entity? ResolveOwner()
     {
-        string uid = FeralKinshipCompanionSystem.GetCompanionOwnerUid(entity);
+        string uid = FeralKinshipCompanionSystem.GetCompanionFollowPlayerUid(entity);
         return string.IsNullOrWhiteSpace(uid) ? null : entity.World.PlayerByUid(uid)?.Entity;
     }
 

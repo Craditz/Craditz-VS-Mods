@@ -273,7 +273,7 @@ internal static class NativeChunkContractReader
 
     internal static bool Compare(NativeChunkContractSnapshot expected, NativeChunkContractSnapshot actual, out string reason)
     {
-        if (expected.Format != 1 || actual.Format != 1 || expected.GameVersion != "1.22.7" || actual.GameVersion != "1.22.7") { reason = "Unsupported native compatibility contract version"; return false; }
+        if (expected.Format != 1 || actual.Format != 1 || expected.GameVersion != actual.GameVersion) { reason = "Unsupported native compatibility contract version"; return false; }
         foreach (var group in new[] { ("field signature", expected.Fields, actual.Fields), ("native control/data-flow shape", expected.Methods, actual.Methods), ("adapter witness", expected.Witnesses, actual.Witnesses) })
         {
             foreach (var row in group.Item2) if (!group.Item3.TryGetValue(row.Key, out string? value) || value != row.Value) { reason = "Changed or missing " + group.Item1 + ": " + row.Key; return false; }

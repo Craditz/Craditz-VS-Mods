@@ -31,10 +31,14 @@ public sealed class AiTaskFeralKinshipFetchDroppedItem : AiTaskBase
     private bool headingToStorage;
     private bool done;
     private bool stuck;
-    private long nextCheckAtMs;
+    private long nextCheckAtMs, nextCrewHaulCheckAtMs;
     private bool observedAssignedJob;
     private bool breakingSnow;
     private long snowBreakAtMs;
+    private bool breakingRuin;
+    private long ruinWorkAtMs;
+    private bool breakingDig;
+    private long digBreakAtMs;
     private bool breakingCharcoal;
     private long charcoalBreakAtMs;
     private string attackAnimation = string.Empty;
@@ -73,6 +77,10 @@ public sealed class AiTaskFeralKinshipFetchDroppedItem : AiTaskBase
         MaxCooldownMs = BaseMaxCooldownMs;
     }
 
+    internal bool IsWorkCrewProducing => plan != null && !headingToStorage && !done && !stuck
+        && (plan.DigTarget != null || plan.RuinTarget != null);
+    internal bool IsWorkCrewHauling => plan?.WorkCrewCartPos != null && !done && !stuck;
+
     public override bool ShouldExecute()
     {
         FeralKinshipCompanionSystem system = entity.Api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>();
@@ -93,6 +101,12 @@ public sealed class AiTaskFeralKinshipFetchDroppedItem : AiTaskBase
             observedAssignedJob = false;
         }
         long now = entity.World.ElapsedMilliseconds;
+        if (!assignedJob && DutyCoordinator && system.IsWorkCrewHaulDue(entity))
+        {
+            if (now < nextCrewHaulCheckAtMs) return false;
+            nextCrewHaulCheckAtMs = now + 1000 + rand.Next(500);
+            return system.TryCreateFoxPriorityStoragePlan(entity, out plan) && plan != null;
+        }
         if (now < nextCheckAtMs || (!assignedJob && IsOnCooldown())) return false;
         if (!assignedJob && nextCheckAtMs == 0)
         {
@@ -140,6 +154,8 @@ public sealed class AiTaskFeralKinshipFetchDroppedItem : AiTaskBase
         {
             failedStorageTargets.Add(CopyBlockPos(failedTarget));
         }
+        breakingRuin = false;
+        breakingDig = false;
         breakingSnow = false;
         breakingCharcoal = false;
         headingToStorage = plan?.AlreadyCarrying == true;
@@ -161,7 +177,7 @@ public sealed class AiTaskFeralKinshipFetchDroppedItem : AiTaskBase
     public override bool ContinueExecute(float dt)
     {
         bool continuing = ContinueJourney(dt);
-        UpdateTravelAnimation(continuing && !breakingSnow && !breakingCharcoal && navigation.HasActiveRoute);
+        UpdateTravelAnimation(continuing && !breakingRuin && !breakingDig && !breakingSnow && !breakingCharcoal && navigation.HasActiveRoute);
         return continuing;
     }
 
@@ -183,6 +199,34 @@ public sealed class AiTaskFeralKinshipFetchDroppedItem : AiTaskBase
         if (!headingToStorage
             && plan.SnowTarget != null
             && !system.RefreshSnowTargetReservation(entity, plan.SnowTarget, plan.ItemTarget)) return false;
+        if (!headingToStorage && plan.RuinCartPos != null && !system.CanContinueRuinPlan(entity, plan)) return false;
+        if (breakingRuin)
+        {
+            entity.Controls.StopAllMovement();
+            if (entity.World.ElapsedMilliseconds < ruinWorkAtMs) return true;
+            breakingRuin = false;
+            bool collected = system.ExecuteRuinPlan(entity, plan);
+            system.ReleaseRuinPlan(entity, plan);
+            plan.RuinTarget = null;
+            if (!string.IsNullOrEmpty(attackAnimation)) entity.AnimManager?.StopAnimation(attackAnimation);
+            if (!collected) { done = true; return false; }
+            headingToStorage = true; NavigateToCurrentGoal(); return true;
+        }
+        if (!headingToStorage && plan.DigTarget != null && !system.CanContinueDigPlan(entity, plan)) return false;
+        if (breakingDig)
+        {
+            entity.Controls.StopAllMovement();
+            if (entity.World.ElapsedMilliseconds < digBreakAtMs) return true;
+            breakingDig = false;
+            bool collected = system.TryTakeDigCartBlock(entity, plan);
+            system.ReleaseNaturalCleanupTarget(entity, plan.DigTarget);
+            plan.DigTarget = null;
+            if (!string.IsNullOrEmpty(attackAnimation)) entity.AnimManager?.StopAnimation(attackAnimation);
+            if (!collected) { done = true; return false; }
+            headingToStorage = true;
+            NavigateToCurrentGoal();
+            return true;
+        }
         if (breakingSnow)
         {
             if (plan.SnowTarget == null
@@ -256,6 +300,11 @@ public sealed class AiTaskFeralKinshipFetchDroppedItem : AiTaskBase
             {
                 EntityItem? item = entity.World.GetEntityById(plan.ItemEntityId) as EntityItem;
                 if (item?.Alive != true || item.Itemstack == null || item.Pos.Dimension != entity.Pos.Dimension) return false;
+                if (CompanionNavigation.CanReachDroppedItem(entity, item))
+                {
+                    OnGoalReached();
+                    return !done && !stuck && navigation.IsRunning;
+                }
                 plan.ItemTarget.Set(item.Pos.X, item.Pos.Y, item.Pos.Z);
                 if (plannedTarget.SquareDistanceTo(plan.ItemTarget) > 1.5d * 1.5d)
                 {
@@ -289,8 +338,11 @@ public sealed class AiTaskFeralKinshipFetchDroppedItem : AiTaskBase
         {
             FeralKinshipCompanionSystem system =
                 entity.Api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>();
+            system.FinishWorkCrewPickup(entity, plan, stuck && !headingToStorage);
+            system.ReleaseRuinPlan(entity, plan);
             system.ReleaseDroppedItemReservation(entity, plan.ItemEntityId);
             system.ReleaseNaturalCleanupTarget(entity, plan.NaturalBlockTarget);
+            system.ReleaseNaturalCleanupTarget(entity, plan.DigTarget);
             system.ReleaseCharcoalTarget(entity, plan.CharcoalTarget);
             system.ReleaseSnowTargetReservation(entity, plan.SnowTarget, plan.ItemTarget);
         }
@@ -301,8 +353,8 @@ public sealed class AiTaskFeralKinshipFetchDroppedItem : AiTaskBase
             float cooldownMultiplier = FeralKinshipCompanionSystem.GetDutySuccessCooldownMultiplier(
                 entity,
                 GatherFinishedProducts);
-            MinCooldownMs = Math.Max(0, (int)Math.Round(BaseMinCooldownMs * cooldownMultiplier));
-            MaxCooldownMs = Math.Max(MinCooldownMs, (int)Math.Round(BaseMaxCooldownMs * cooldownMultiplier));
+            MinCooldownMs = Math.Max(0, (int)Math.Round((plan?.RuinCartPos != null ? 2000 : BaseMinCooldownMs) * cooldownMultiplier));
+            MaxCooldownMs = Math.Max(MinCooldownMs, (int)Math.Round((plan?.RuinCartPos != null ? 6000 : BaseMaxCooldownMs) * cooldownMultiplier));
         }
         FeralKinshipCompanionSystem dialogueSystem =
             entity.Api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>();
@@ -340,6 +392,12 @@ public sealed class AiTaskFeralKinshipFetchDroppedItem : AiTaskBase
         Vec3d target = CurrentTarget();
         plannedTarget.Set(target.X, target.Y, target.Z);
         bool rawDroppedItem = IsLooseDroppedItemPickupLeg();
+        if (rawDroppedItem && entity.World.GetEntityById(plan.ItemEntityId) is EntityItem item
+            && CompanionNavigation.CanReachDroppedItem(entity, item))
+        {
+            OnGoalReached();
+            return !done && !stuck && navigation.IsRunning;
+        }
         bool storageApproach = headingToStorage || plan.RouteStorage;
         bool naturalCleanup = !headingToStorage && plan.NaturalBlockTarget != null;
         bool queued = navigation.Start(
@@ -356,7 +414,8 @@ public sealed class AiTaskFeralKinshipFetchDroppedItem : AiTaskBase
                 : CompanionNavigationTargetKind.Position,
             storageApproach ? 6 : 5,
             adaptiveSearch: true,
-            resumableSearch: true);
+            resumableSearch: true,
+            exactTargetOnly: !headingToStorage && plan.RuinTarget != null && plan.RuinAction != "inspect");
         if (!queued && !stuck && !suppressImmediateStorageFailure) OnStuck();
         return queued;
     }
@@ -385,6 +444,28 @@ public sealed class AiTaskFeralKinshipFetchDroppedItem : AiTaskBase
         FeralKinshipCompanionSystem system = entity.Api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>();
         if (!headingToStorage)
         {
+            if (plan.RuinCartPos != null && !system.CanContinueRuinPlan(entity, plan))
+            { done = true; return; }
+            if (plan.RuinTarget != null)
+            {
+                breakingRuin = true;
+                ruinWorkAtMs = entity.World.ElapsedMilliseconds + plan.RuinWorkMs;
+                attackAnimation = FeralKinshipCompanionSystem.ResolveCompanionAnimation(entity, "attack");
+                entity.Controls.StopAllMovement();
+                entity.Pos.Yaw = (float)Math.Atan2(plan.RuinTarget.X + .5 - entity.Pos.X, plan.RuinTarget.Z + .5 - entity.Pos.Z);
+                if (plan.RuinAction != "inspect" && !string.IsNullOrEmpty(attackAnimation)) entity.AnimManager?.StartAnimation(attackAnimation);
+                return;
+            }
+            if (plan.DigTarget != null)
+            {
+                breakingDig = true;
+                digBreakAtMs = entity.World.ElapsedMilliseconds + 1200;
+                attackAnimation = FeralKinshipCompanionSystem.ResolveCompanionAnimation(entity, "attack");
+                entity.Controls.StopAllMovement();
+                entity.Pos.Yaw = (float)Math.Atan2(plan.DigTarget.X + .5 - entity.Pos.X, plan.DigTarget.Z + .5 - entity.Pos.Z);
+                if (!string.IsNullOrEmpty(attackAnimation)) entity.AnimManager?.StartAnimation(attackAnimation);
+                return;
+            }
             if (plan.SnowTarget != null)
             {
                 breakingSnow = true;
@@ -433,9 +514,12 @@ public sealed class AiTaskFeralKinshipFetchDroppedItem : AiTaskBase
                         ? system.TryTakeCharcoal(entity, plan.CharcoalTarget)
                     : plan.NaturalBlockTarget != null
                     ? system.TryTakeNaturalStorageItem(entity, plan.NaturalBlockTarget)
-                    : system.TryTakeReservedStorageItem(entity, plan.ItemEntityId, plan.StoragePos);
+                    : system.CanTakeWorkCrewPickup(entity, plan) && (plan.RuinAction == "pickup"
+                        ? system.TryTakeRuinDroppedItem(entity, plan)
+                        : system.TryTakeReservedStorageItem(entity, plan.ItemEntityId, plan.StoragePos));
             if (!collected)
             {
+                system.FinishWorkCrewPickup(entity, plan, failed: true);
                 done = true;
                 return;
             }
@@ -445,6 +529,7 @@ public sealed class AiTaskFeralKinshipFetchDroppedItem : AiTaskBase
         }
 
         BlockPos attemptedStoragePos = CopyBlockPos(plan.StoragePos);
+        int beforeCount = entity.WatchedAttributes.GetItemstack(FeralKinshipCompanionSystem.FoxStorageCarryKey)?.StackSize ?? 0;
         bool deposited = system.TryDepositFoxStorageCargo(
             entity,
             plan.StoragePos,
@@ -452,6 +537,9 @@ public sealed class AiTaskFeralKinshipFetchDroppedItem : AiTaskBase
             out bool allDeposited,
             out bool attemptIncompatible,
             out BlockPos? nextStoragePos);
+        if (!CommandedCourier && !plan.RouteStorage)
+            system.RecordOtherWorkCrewDeposit(entity, beforeCount
+                - (entity.WatchedAttributes.GetItemstack(FeralKinshipCompanionSystem.FoxStorageCarryKey)?.StackSize ?? 0));
         failedStorageTargets.Add(attemptedStoragePos);
         if (FeralKinshipCompanionSystem.HasFoxStorageCargo(entity))
         {
@@ -496,9 +584,10 @@ public sealed class AiTaskFeralKinshipFetchDroppedItem : AiTaskBase
 
     private float TargetDistance()
     {
+        if (!headingToStorage && plan?.RuinTarget != null && plan.RuinAction != "inspect") return .35f;
         float configured = headingToStorage
             ? 0.55f
-            : plan?.CollectFromPackCart == true ? 0.45f : 0.65f;
+            : plan?.CollectFromPackCart == true ? 0.45f : IsLooseDroppedItemPickupLeg() ? 1.5f : 0.65f;
         return Math.Max(configured, FeralKinshipCompanionSystem.GetCompanionArrivalRadius(entity));
     }
 
@@ -560,6 +649,10 @@ public sealed class AiTaskFeralKinshipFetchDroppedItem : AiTaskBase
 
         stuck = true;
         string phase = headingToStorage ? "storage-leg" : "source-leg";
+        if (!headingToStorage && plan?.RuinTarget != null)
+            system.MarkNaturalCleanupTargetFailed(entity, plan.RuinTarget, "ruin-path-failed");
+        if (!headingToStorage && plan?.DigTarget != null)
+            system.MarkNaturalCleanupTargetFailed(entity, plan.DigTarget, "dig-path-failed");
         if (!headingToStorage && plan?.NaturalBlockTarget != null)
         {
             system.MarkNaturalCleanupTargetFailed(
@@ -692,6 +785,18 @@ internal sealed class FoxStoragePlan
     public Vec3d StorageTarget = new();
     public long ItemEntityId;
     public Vec3d ItemTarget = new();
+    public BlockPos? WorkCrewCartPos;
+    public BlockPos? RuinTarget;
+    public BlockPos? RuinCartPos;
+    public BlockPos? RuinGoal;
+    public int RuinBlockId;
+    public int RuinToolIndex = -1;
+    public int RuinVisit;
+    public long RuinWorkMs = 1500;
+    public string RuinSiteId = "";
+    public string RuinAction = "";
+    public BlockPos? DigTarget;
+    public int DigBlockId;
     public BlockPos? NaturalBlockTarget;
     public BlockPos? FinishedProductTarget;
     public BlockPos? FlowerTarget;

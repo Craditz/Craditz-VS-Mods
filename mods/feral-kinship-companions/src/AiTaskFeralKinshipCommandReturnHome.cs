@@ -18,12 +18,14 @@ public sealed class AiTaskFeralKinshipCommandReturnHome : AiTaskBase
     private bool stopped;
     private long nextAttemptAtMs;
     private readonly CompanionNavigation navigation;
+    private readonly CompanionHomeDeparture departure;
 
     public AiTaskFeralKinshipCommandReturnHome(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
         : base(entity, taskConfig, aiConfig)
     {
         moveSpeed = taskConfig["movespeed"].AsFloat(0.045f);
         navigation = new CompanionNavigation(entity, pathTraverser);
+        departure = new CompanionHomeDeparture(entity, navigation, TryFinishDeparture, OnFailed);
     }
 
     public override bool ShouldExecute()
@@ -76,6 +78,7 @@ public sealed class AiTaskFeralKinshipCommandReturnHome : AiTaskBase
     {
         base.StartExecute();
         stopped = false;
+        if (target != null && departure.TryStart(target, moveSpeed)) return;
         if (target == null || !navigation.Start(
                 target,
                 moveSpeed,
@@ -110,6 +113,8 @@ public sealed class AiTaskFeralKinshipCommandReturnHome : AiTaskBase
             return false;
         }
 
+        if (departure.Active) return departure.Tick();
+
         if (FeralKinshipCompanionSystem.GetCompanionActivityElapsedMs(entity) >= 12000
             && system != null
             && system.TryTeleportCompanionToCommandHome(entity, target))
@@ -124,9 +129,21 @@ public sealed class AiTaskFeralKinshipCommandReturnHome : AiTaskBase
 
     public override void FinishExecute(bool cancelled)
     {
+        departure.Reset();
         navigation.Cancel();
         target = null;
         base.FinishExecute(cancelled);
+    }
+
+    private bool TryFinishDeparture()
+    {
+        if (system == null || !system.TryResolveCompanionCommandHome(entity, out Vec3d? home)
+            || home == null || !system.TryTeleportCompanionToCommandHome(entity, home))
+        {
+            return false;
+        }
+        OnArrived();
+        return true;
     }
 
     private void OnArrived()

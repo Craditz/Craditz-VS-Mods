@@ -30,8 +30,8 @@ public sealed class GuiDialogFeralKinshipIdleTest : GuiDialog
         ElementBounds dialogBounds = ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle);
         GuiComposer composer = capi.Gui
             .CreateCompo("feralkinship-idle-test", dialogBounds)
-            .AddShadedDialogBG(contentBounds)
-            .AddDialogTitleBar("Companion idle test", () => TryClose())
+            .AddCompanionDialogBG(contentBounds)
+            .AddDialogTitleBar(CompanionLang.Get("ui-companion-idle-test"), () => TryClose())
             .BeginChildElements(contentBounds);
 
         surface = new GuiElementFeralKinshipIdleTestSurface(
@@ -142,71 +142,71 @@ internal sealed class GuiElementFeralKinshipIdleTestSurface : GuiElementFeralKin
     private void Draw(Context ctx, int width, int height)
     {
         FoxGuiTheme.DrawJournal(ctx, width, height, FoxGuiSurfaceKind.Whistle);
-        DrawText(ctx, "Companion idle test", 24, 34, 25, TextWhite);
-        DrawText(ctx, "Select a harmless ambient behavior, then right-click one owned packmate.", 24, 58, 14, TextMuted);
+        DrawText(ctx, CompanionLang.Get("ui-companion-idle-test"), 24, 34, 25, TextWhite);
+        DrawText(ctx, CompanionLang.Get("ui-select-a-harmless-ambient-behavior-then-right-click-one-ow"), 24, 58, 14, TextMuted);
 
         string selected = system.GetClientIdleTestCommand();
         FoxGuiTheme.DrawPanel(ctx, 24, 78, width - 48, 58, CompanionIdleTestCommand.IsValid(selected));
         DrawText(ctx,
             CompanionIdleTestCommand.IsValid(selected)
-                ? $"Selected behavior: {CompanionIdleTestCommand.DisplayName(selected)}"
-                : "No idle behavior selected",
+                ? CompanionLang.Get("ui-selected-behavior", CompanionIdleTestCommand.DisplayName(selected))
+                : CompanionLang.Get("ui-no-idle-behavior-selected"),
             40,
             113,
             17,
             CompanionIdleTestCommand.IsValid(selected) ? TextGold : TextWhite);
 
-        DrawText(ctx, "Test behaviors", 24, 162, 16, TextGold);
-        DrawChoiceButton(ctx, "Paired rest", 24, 176, 244, 36,
+        DrawText(ctx, CompanionLang.Get("ui-test-behaviors"), 24, 162, 16, TextGold);
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-paired-rest"), 24, 176, 244, 36,
             selected == CompanionIdleTestCommand.PairedRest
                 || hoveredCommand == CompanionIdleTestCommand.PairedRest);
-        DrawChoiceButton(ctx, "Paired sleep", 292, 176, 244, 36,
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-paired-sleep"), 292, 176, 244, 36,
             selected == CompanionIdleTestCommand.PairedSleep
                 || hoveredCommand == CompanionIdleTestCommand.PairedSleep);
-        DrawChoiceButton(ctx, "Packmate play", 24, 220, 244, 36,
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-packmate-play"), 24, 220, 244, 36,
             selected == CompanionIdleTestCommand.PackmatePlay
                 || hoveredCommand == CompanionIdleTestCommand.PackmatePlay);
-        DrawChoiceButton(ctx, "Shadow walk", 292, 220, 244, 36,
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-shadow-walk"), 292, 220, 244, 36,
             selected == CompanionIdleTestCommand.ShadowFollow
                 || hoveredCommand == CompanionIdleTestCommand.ShadowFollow);
-        DrawChoiceButton(ctx, "Visit pack space", 24, 264, 244, 36,
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-visit-pack-space"), 24, 264, 244, 36,
             selected == CompanionIdleTestCommand.PackSpaceVisit
                 || hoveredCommand == CompanionIdleTestCommand.PackSpaceVisit);
-        DrawChoiceButton(ctx, "Sit on pack cart", 292, 264, 244, 36,
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-sit-on-pack-cart"), 292, 264, 244, 36,
             selected == CompanionIdleTestCommand.PackCartSit
                 || hoveredCommand == CompanionIdleTestCommand.PackCartSit);
 
-        DrawText(ctx, "Ambient life", 24, 310, 16, TextGold);
-        DrawChoiceButton(ctx, "See you off", 24, 324, 244, 36,
+        DrawText(ctx, CompanionLang.Get("ui-ambient-life"), 24, 310, 16, TextGold);
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-see-you-off"), 24, 324, 244, 36,
             selected == CompanionIdleTestCommand.SeeOff
                 || hoveredCommand == CompanionIdleTestCommand.SeeOff);
-        DrawChoiceButton(ctx, "Packmate greeting", 292, 324, 244, 36,
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-packmate-greeting"), 292, 324, 244, 36,
             selected == CompanionIdleTestCommand.PackmateGreeting
                 || hoveredCommand == CompanionIdleTestCommand.PackmateGreeting);
-        DrawChoiceButton(ctx, "Scent investigation", 24, 368, 244, 36,
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-scent-investigation"), 24, 368, 244, 36,
             selected == CompanionIdleTestCommand.ScentInvestigation
                 || hoveredCommand == CompanionIdleTestCommand.ScentInvestigation);
-        DrawChoiceButton(ctx, "Camp lookout", 292, 368, 244, 36,
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-camp-lookout"), 292, 368, 244, 36,
             selected == CompanionIdleTestCommand.CampLookout
                 || hoveredCommand == CompanionIdleTestCommand.CampLookout);
 
-        DrawText(ctx, "Basic idles", 24, 414, 16, TextGold);
-        DrawChoiceButton(ctx, "Sit", 24, 428, 244, 36,
+        DrawText(ctx, CompanionLang.Get("ui-basic-idles"), 24, 414, 16, TextGold);
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-sit"), 24, 428, 244, 36,
             selected == CompanionIdleTestCommand.BasicSit
                 || hoveredCommand == CompanionIdleTestCommand.BasicSit);
-        DrawChoiceButton(ctx, "Sleep", 292, 428, 244, 36,
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-sleep"), 292, 428, 244, 36,
             selected == CompanionIdleTestCommand.BasicSleep
                 || hoveredCommand == CompanionIdleTestCommand.BasicSleep);
-        DrawChoiceButton(ctx, "Sniff", 24, 472, 244, 36,
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-sniff"), 24, 472, 244, 36,
             selected == CompanionIdleTestCommand.BasicSniff
                 || hoveredCommand == CompanionIdleTestCommand.BasicSniff);
-        DrawChoiceButton(ctx, "Stand idle", 292, 472, 244, 36,
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-stand-idle"), 292, 472, 244, 36,
             selected == CompanionIdleTestCommand.BasicIdle
                 || hoveredCommand == CompanionIdleTestCommand.BasicIdle);
-        DrawChoiceButton(ctx, "Look around", 24, 516, 244, 36,
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-look-around"), 24, 516, 244, 36,
             selected == CompanionIdleTestCommand.BasicLookAround
                 || hoveredCommand == CompanionIdleTestCommand.BasicLookAround);
-        DrawChoiceButton(ctx, "Short wander", 292, 516, 244, 36,
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-short-wander"), 292, 516, 244, 36,
             selected == CompanionIdleTestCommand.BasicWander
                 || hoveredCommand == CompanionIdleTestCommand.BasicWander);
 
@@ -233,8 +233,8 @@ internal sealed class GuiElementFeralKinshipIdleTestSurface : GuiElementFeralKin
         };
         DrawWrapped(ctx, details, 40, 582, width - 80, 15, TextMuted, 2);
 
-        DrawButton(ctx, "Clear selection", 24, 616, 162, 32, !CompanionIdleTestCommand.IsValid(selected));
-        DrawText(ctx, "This item is a temporary creative testing tool.", 208, 637, 13, TextMuted);
+        DrawButton(ctx, CompanionLang.Get("ui-clear-selection"), 24, 616, 162, 32, !CompanionIdleTestCommand.IsValid(selected));
+        DrawText(ctx, CompanionLang.Get("ui-this-item-is-a-temporary-creative-testing-tool"), 208, 637, 13, TextMuted);
     }
 
     private static string FindCommand(double x, double y)

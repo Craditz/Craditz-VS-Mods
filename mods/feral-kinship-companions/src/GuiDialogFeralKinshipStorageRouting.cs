@@ -44,8 +44,8 @@ public sealed class GuiDialogFeralKinshipStorageRouting : GuiDialog
         ElementBounds dialog = ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle);
         GuiComposer composer = capi.Gui
             .CreateCompo("feralkinship-storage-routing", dialog)
-            .AddShadedDialogBG(content)
-            .AddDialogTitleBar("Pack Ledger", () => TryClose())
+            .AddCompanionDialogBG(content)
+            .AddDialogTitleBar(CompanionLang.Get("ui-pack-ledger"), () => TryClose())
             .BeginChildElements(content);
 
         surface = new GuiElementFeralKinshipStorageRoutingSurface(
@@ -354,9 +354,9 @@ internal sealed class GuiElementFeralKinshipStorageRoutingSurface : GuiElementFe
         FoxGuiTheme.DrawWindowControls(ctx, api, CanvasWidth);
         FoxGuiTheme.DrawHelpGlyph(ctx, CanvasWidth, helpHovered);
 
-        DrawText(ctx, "Configure storage", 20, 40, 22, White);
+        DrawText(ctx, CompanionLang.Get("ui-configure-storage"), 20, 40, 22, White);
         DrawWrapped(ctx,
-            "Choose what the pack should put here. Use broad categories for quick setup, or Advanced mode to refine by exact item.",
+            CompanionLang.Get("ui-choose-what-the-pack-should-put-here-use-broad-categories"),
             20, 66, CanvasWidth - 40, 16, Muted, 3);
 
         FoxGuiTheme.DrawPanel(ctx, 20, 112, 600, 54, true);
@@ -368,9 +368,9 @@ internal sealed class GuiElementFeralKinshipStorageRoutingSurface : GuiElementFe
             FeralKinshipCompanionUiSettings.TrimTextToWidth($"Rules: {CurrentRules()}", 300, 14),
             34, 155, 14, Gold);
 
-        DrawButton(ctx, 350, 126, 90, 36, state?.AdvancedMode == true ? "Categories" : "Advanced", state?.Supported == true);
-        DrawButton(ctx, 445, 126, 80, 36, "General", state?.Supported == true);
-        DrawButton(ctx, 530, 126, 90, 36, "Remove", state?.Supported == true);
+        DrawButton(ctx, 350, 126, 90, 36, state?.AdvancedMode == true ? CompanionLang.Get("ui-categories") : CompanionLang.Get("ui-advanced"), state?.Supported == true);
+        DrawButton(ctx, 445, 126, 80, 36, CompanionLang.Get("ui-general"), state?.Supported == true);
+        DrawButton(ctx, 530, 126, 90, 36, CompanionLang.Get("ui-remove"), state?.Supported == true);
 
         if (state?.AdvancedMode == true)
         {
@@ -378,7 +378,7 @@ internal sealed class GuiElementFeralKinshipStorageRoutingSurface : GuiElementFe
         }
         else
         {
-            DrawText(ctx, "Categories", 20, 180, 17, Gold);
+            DrawText(ctx, CompanionLang.Get("ui-categories"), 20, 180, 17, Gold);
             for (int i = 0; i < options.Count; i++)
             {
                 int column = i % 3;
@@ -477,8 +477,8 @@ internal sealed class GuiElementFeralKinshipStorageRoutingSurface : GuiElementFe
 
     private void DrawAdvancedRules(Context ctx)
     {
-        DrawText(ctx, "Exact item rules", 20, 194, 17, Gold);
-        DrawButton(ctx, 460, 174, 160, 30, "Add current contents", state?.Supported == true);
+        DrawText(ctx, CompanionLang.Get("ui-exact-item-rules"), 20, 194, 17, Gold);
+        DrawButton(ctx, 460, 174, 160, 30, CompanionLang.Get("ui-add-current-contents"), state?.Supported == true);
 
         List<FoxStorageRoutingItemRulePacket> items = state?.AdvancedItems
             ?? new List<FoxStorageRoutingItemRulePacket>();
@@ -512,18 +512,18 @@ internal sealed class GuiElementFeralKinshipStorageRoutingSurface : GuiElementFe
         {
             FoxGuiTheme.DrawPanel(ctx, 20, AdvancedListTop, 600, 74, true);
             DrawWrapped(ctx,
-                "No sample items found. Put items in this container, then use Add current contents.",
+                CompanionLang.Get("ui-no-sample-items-found-put-items-in-this-container-then-use"),
                 36, AdvancedListTop + 29, 560, 16, White, 2);
         }
 
         int pageCount = AdvancedPageCount;
-        DrawButton(ctx, 20, 518, 100, 30, "Previous", pageCount > 1 && advancedPage > 0);
-        DrawText(ctx, $"Page {advancedPage + 1} / {pageCount} · {items.Count} tracked types", 210, 538, 13, Muted);
-        DrawButton(ctx, 500, 518, 120, 30, "Next", pageCount > 1 && advancedPage < pageCount - 1);
+        DrawButton(ctx, 20, 518, 100, 30, CompanionLang.Get("ui-previous"), pageCount > 1 && advancedPage > 0);
+        DrawText(ctx, CompanionLang.Get("ui-page-tracked-types", advancedPage + 1, pageCount, items.Count), 210, 538, 13, Muted);
+        DrawButton(ctx, 500, 518, 120, 30, CompanionLang.Get("ui-next"), pageCount > 1 && advancedPage < pageCount - 1);
 
         FoxGuiTheme.DrawPanel(ctx, 20, 555, 600, 68, hoveredItemIndex >= 0);
         DrawWrapped(ctx,
-            "Advanced mode accepts only checked exact collectible types. New types stay blocked until added. Category labels are hints; item-family rules are not part of this first pass.",
+            CompanionLang.Get("ui-advanced-mode-accepts-only-checked-exact-collectible-types"),
             34, 580, 570, 16, Muted, 3);
     }
 

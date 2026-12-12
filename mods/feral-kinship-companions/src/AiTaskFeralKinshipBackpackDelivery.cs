@@ -13,6 +13,7 @@ public sealed class AiTaskFeralKinshipBackpackDelivery : AiTaskBase
     private const int PathSearchDepth = 5000;
     private readonly float moveSpeed;
     private readonly CompanionNavigation navigation;
+    private readonly CompanionHomeDeparture departure;
     private FeralKinshipCompanionSystem? system;
     private Vec3d? target;
     private bool stopped;
@@ -24,6 +25,7 @@ public sealed class AiTaskFeralKinshipBackpackDelivery : AiTaskBase
     {
         moveSpeed = taskConfig["movespeed"].AsFloat(0.045f);
         navigation = new CompanionNavigation(entity, pathTraverser);
+        departure = new CompanionHomeDeparture(entity, navigation, TryFinishDeparture, OnFailed);
     }
 
     public override bool ShouldExecute()
@@ -32,7 +34,13 @@ public sealed class AiTaskFeralKinshipBackpackDelivery : AiTaskBase
             || !FeralKinshipCompanionSystem.IsBackpackDeliveryActive(entity)
             || FeralKinshipCompanionSystem.IsFoxIncapacitated(entity)) return false;
         system ??= entity.Api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>();
+        string phase = entity.WatchedAttributes.GetString(FeralKinshipCompanionSystem.BackpackDeliveryPhaseKey);
         if (system.TryResolveBackpackDeliveryTarget(entity, out target) && target != null) return true;
+        if (FeralKinshipCompanionSystem.IsSupplySearch(phase) || phase == FeralKinshipCompanionSystem.SupplyWalkBack)
+        {
+            nextAttemptAtMs = entity.World.ElapsedMilliseconds + 500;
+            return false;
+        }
         return FeralKinshipCompanionSystem.IsBackpackDeliveryActive(entity);
     }
 
@@ -49,14 +57,19 @@ public sealed class AiTaskFeralKinshipBackpackDelivery : AiTaskBase
             entity.Pos.Motion.Set(0, 0, 0);
             return;
         }
+        if (phaseAtStart == "home"
+            && departure.TryStart(target, moveSpeed, system?.PreferSupplyDepartureHandoff(entity) == true)) return;
         if (!navigation.Start(
                 target,
                 moveSpeed,
-                FeralKinshipCompanionSystem.GetCompanionArrivalRadius(entity),
+                phaseAtStart == FeralKinshipCompanionSystem.SupplyWalkBack ? 2f
+                    : FeralKinshipCompanionSystem.IsSupplySearch(phaseAtStart) ? 0.8f
+                    : FeralKinshipCompanionSystem.GetCompanionArrivalRadius(entity),
                 OnArrived,
                 OnFailed,
                 PathSearchDepth,
-                CompanionNavigationTargetKind.Position,
+                FeralKinshipCompanionSystem.IsSupplySearch(phaseAtStart)
+                    ? CompanionNavigationTargetKind.StorageApproach : CompanionNavigationTargetKind.Position,
                 6,
                 adaptiveSearch: true))
         {
@@ -82,16 +95,20 @@ public sealed class AiTaskFeralKinshipBackpackDelivery : AiTaskBase
             entity.Pos.Motion.Set(0, 0, 0);
             return true;
         }
+        if (departure.Active) return departure.Tick();
         navigation.Tick();
         return navigation.IsRunning;
     }
 
     public override void FinishExecute(bool cancelled)
     {
+        departure.Reset();
         navigation.Cancel();
         target = null;
         base.FinishExecute(cancelled);
     }
+
+    private bool TryFinishDeparture() => system?.TryFinishBackpackHomeDeparture(entity) == true;
 
     private void OnArrived()
     {

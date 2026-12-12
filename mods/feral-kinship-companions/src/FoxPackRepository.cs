@@ -103,6 +103,11 @@ internal sealed partial class FoxPackRepository
             return;
         }
 
+        if (!LoadSharedPacks(saved?.SharedPacks ?? new List<SharedCompanionPack>(), saved?.RetiredPackCarts))
+        {
+            api.Logger.Error("[FeralKinshipCompanions] Invalid shared pack membership. The saved ledger was preserved.");
+            return;
+        }
         if (saved?.Version >= 2)
         {
             LoadVersion2(saved);
@@ -114,6 +119,7 @@ internal sealed partial class FoxPackRepository
 
         int highestKnownNumber = recordsById.Values.Select(record => record.Number).DefaultIfEmpty(0).Max();
         nextFoxNumber = Math.Max(nextFoxNumber, highestKnownNumber + 1);
+        InitializeSharedEquity();
         Loaded = true;
     }
 
@@ -138,6 +144,8 @@ internal sealed partial class FoxPackRepository
             new FoxPackSaveData
             {
                 Version = CurrentVersion,
+                SharedPacks = SharedPacks().ToList(),
+                RetiredPackCarts = retiredPackCarts.ToList(),
                 WellbeingHomes = wellbeingHomes.Values.OrderBy(home => home.OwnerUid).ToList(),
                 NextFoxNumber = nextFoxNumber,
                 Records = recordsById.Values
@@ -244,6 +252,7 @@ internal sealed partial class FoxPackRepository
     public FoxPackCairnRecord RegisterCairn(string ownerUid, BlockPos pos)
     {
         string key = PositionKey(pos.X, pos.Y, pos.Z, pos.dimension);
+        var marker = api.World.BlockAccessor.GetBlock(pos).Code;
         FoxPackCairnRecord record = new()
         {
             OwnerUid = ownerUid,
@@ -252,18 +261,18 @@ internal sealed partial class FoxPackRepository
             Z = pos.Z,
             Dimension = pos.dimension,
             PlacedSequence = nextCairnSequence++,
-            IsPackCart = api.World.BlockAccessor.GetBlock(pos).Code?.Domain == "feralkinshipcompanions"
-                && api.World.BlockAccessor.GetBlock(pos).Code?.Path.StartsWith("packcart", StringComparison.Ordinal) == true
+            IsPackCart = marker?.Domain == "feralkinshipcompanions" && marker.Path.StartsWith("packcart", StringComparison.Ordinal),
+            IsPackCairn = marker is { Domain: "feralkinshipcompanions", Path: "packcairn" }
         };
         cairnsByPosition[key] = record;
-        if (record.IsPackCart) MarkWellbeingHomeEstablished(ownerUid);
+        if (record.IsPackCart || record.IsPackCairn) MarkWellbeingHomeEstablished(ownerUid);
         return record;
     }
 
     public bool RemoveCairn(BlockPos pos)
     {
         string key = PositionKey(pos.X, pos.Y, pos.Z, pos.dimension);
-        if (cairnsByPosition.TryGetValue(key, out var record) && record.IsPackCart)
+        if (cairnsByPosition.TryGetValue(key, out var record) && (record.IsPackCart || record.IsPackCairn))
             MarkWellbeingHomeEstablished(record.OwnerUid);
         return cairnsByPosition.Remove(key);
     }
@@ -567,7 +576,7 @@ internal sealed partial class FoxPackRepository
         amenitiesByPosition.TryGetValue(PositionKey(pos.X, pos.Y, pos.Z, pos.dimension), out FoxPackAmenityRecord? record) ? record : null;
 
     public IReadOnlyList<FoxPackAmenityRecord> GetAmenitiesForOwner(string ownerUid) => amenitiesByPosition.Values
-        .Where(record => string.Equals(record.OwnerUid, ownerUid, StringComparison.Ordinal))
+        .Where(record => SamePack(record.OwnerUid, ownerUid))
         .ToList();
 
     public bool TryAssignBed(string ownerUid, BlockPos pos, string foxId, out string refusal)
@@ -784,6 +793,7 @@ internal sealed partial class FoxPackRepository
 
     public void RestoreRecord(FoxPackRecordV2 record)
     {
+        CompanionExpeditionStatus.NormalizeRecord(record);
         if (record == null || string.IsNullOrWhiteSpace(record.FoxId))
         {
             return;
@@ -987,6 +997,7 @@ internal sealed partial class FoxPackRepository
 
     public int GetPackPoints(string ownerUid)
     {
+        ownerUid = PackAccount(ownerUid);
         if (pointsByOwner.TryGetValue(ownerUid, out int points))
         {
             return points;
@@ -1002,6 +1013,7 @@ internal sealed partial class FoxPackRepository
 
     public bool HasLoot(string ownerUid)
     {
+        ownerUid = PackAccount(ownerUid);
         return lootByOwner.TryGetValue(ownerUid, out List<byte[]>? items)
             && items.Count > 0;
     }
@@ -1082,6 +1094,7 @@ internal sealed partial class FoxPackRepository
 
     public IReadOnlyList<byte[]> GetLootBytes(string ownerUid)
     {
+        ownerUid = PackAccount(ownerUid);
         return lootByOwner.TryGetValue(ownerUid, out List<byte[]>? items)
             ? items.ToList()
             : Array.Empty<byte[]>();
@@ -1089,6 +1102,7 @@ internal sealed partial class FoxPackRepository
 
     public void AddLoot(string ownerUid, ItemStack stack)
     {
+        ownerUid = PackAccount(ownerUid);
         if (string.IsNullOrWhiteSpace(ownerUid) || stack == null || stack.StackSize <= 0)
         {
             return;
@@ -1105,6 +1119,7 @@ internal sealed partial class FoxPackRepository
 
     public void ReplaceLoot(string ownerUid, IEnumerable<byte[]> items)
     {
+        ownerUid = PackAccount(ownerUid);
         List<byte[]> replacement = items
             .Where(item => item != null && item.Length > 0)
             .Select(item => item.ToArray())
@@ -1134,7 +1149,7 @@ internal sealed partial class FoxPackRepository
     public IReadOnlyList<FoxExpeditionRecord> GetExpeditions(string ownerUid)
     {
         return expeditionsById.Values
-            .Where(record => string.Equals(record.OwnerUid, ownerUid, StringComparison.Ordinal))
+            .Where(record => SamePack(record.OwnerUid, ownerUid))
             .OrderBy(record => record.StartedTotalHours)
             .ThenBy(record => record.ExpeditionId)
             .ToList();
@@ -1143,7 +1158,7 @@ internal sealed partial class FoxPackRepository
     public FoxExpeditionRecord? GetExpeditionForMember(string ownerUid, string foxId)
     {
         return expeditionsById.Values.FirstOrDefault(record =>
-            string.Equals(record.OwnerUid, ownerUid, StringComparison.Ordinal)
+            SamePack(record.OwnerUid, ownerUid)
             && record.SelectedFoxIds.Contains(foxId, StringComparer.Ordinal));
     }
 
@@ -1168,12 +1183,13 @@ internal sealed partial class FoxPackRepository
 
     public IReadOnlyList<FoxScavengeSiteRecord> GetScavengeSites(string ownerUid) =>
         scavengeSitesById.Values
-            .Where(site => string.Equals(site.OwnerUid, ownerUid, StringComparison.Ordinal))
+            .Where(site => string.Equals(site.OwnerUid, PackAccount(ownerUid), StringComparison.Ordinal))
             .OrderBy(site => site.SiteId)
             .ToList();
 
     public bool TryGetScavengeSite(string ownerUid, long siteId, out FoxScavengeSiteRecord? site)
     {
+        ownerUid = PackAccount(ownerUid);
         bool found = scavengeSitesById.TryGetValue(siteId, out site)
             && string.Equals(site.OwnerUid, ownerUid, StringComparison.Ordinal);
         if (!found) site = null;
@@ -1189,6 +1205,7 @@ internal sealed partial class FoxPackRepository
     public bool TryCreateScavengeSite(string ownerUid, Random random, out FoxScavengeSiteRecord? site,
         bool favorDifficultSites = false)
     {
+        ownerUid = PackAccount(ownerUid);
         site = null;
         if (string.IsNullOrWhiteSpace(ownerUid)
             || GetScavengeSites(ownerUid).Count >= FoxScavengeSites.MaximumRememberedSites)
@@ -1200,6 +1217,7 @@ internal sealed partial class FoxPackRepository
 
     public bool TryAbandonScavengeSite(string ownerUid, long siteId)
     {
+        ownerUid = PackAccount(ownerUid);
         if (!TryGetScavengeSite(ownerUid, siteId, out _)
             || IsScavengeSiteBusy(ownerUid, siteId)) return false;
         return scavengeSitesById.Remove(siteId);
@@ -1207,6 +1225,7 @@ internal sealed partial class FoxPackRepository
 
     public bool TryRerollScavengeSites(string ownerUid, Random random, bool preScout)
     {
+        ownerUid = PackAccount(ownerUid);
         if (string.IsNullOrWhiteSpace(ownerUid) || random == null
             || expeditionsById.Values.Any(expedition =>
                 string.Equals(expedition.OwnerUid, ownerUid, StringComparison.Ordinal)
@@ -1256,7 +1275,7 @@ internal sealed partial class FoxPackRepository
     {
         if (expedition == null || !expeditionsById.Remove(expedition.ExpeditionId)) return;
         if (preparationCost > 0)
-            SetPackPoints(expedition.OwnerUid, GetPackPoints(expedition.OwnerUid) + preparationCost);
+            SetPackPoints(PackAccount(expedition.OwnerUid), GetPackPoints(expedition.OwnerUid) + preparationCost);
     }
 
     public bool TryStartExpedition(
@@ -1323,7 +1342,7 @@ internal sealed partial class FoxPackRepository
         startedExpedition = record;
         if (preparationCost > 0)
         {
-            SetPackPoints(ownerUid, GetPackPoints(ownerUid) - preparationCost);
+            SetPackPoints(PackAccount(ownerUid), GetPackPoints(ownerUid) - preparationCost);
         }
         return true;
     }
@@ -1376,6 +1395,7 @@ internal sealed partial class FoxPackRepository
 
     public IReadOnlyList<FoxExpeditionSummaryPacket> GetExpeditionReports(string ownerUid)
     {
+        ownerUid = PackAccount(ownerUid);
         return reportsByOwner.TryGetValue(ownerUid, out List<FoxExpeditionSummaryPacket>? reports)
             ? reports.OrderByDescending(report => report.CompletedTotalHours)
                 .ThenByDescending(report => report.ExpeditionId)
@@ -1390,6 +1410,7 @@ internal sealed partial class FoxPackRepository
 
     public bool RemoveExpeditionReport(string ownerUid, long expeditionId)
     {
+        ownerUid = PackAccount(ownerUid);
         if (string.IsNullOrWhiteSpace(ownerUid)
             || expeditionId <= 0
             || !reportsByOwner.TryGetValue(ownerUid, out List<FoxExpeditionSummaryPacket>? reports))
@@ -1407,6 +1428,7 @@ internal sealed partial class FoxPackRepository
 
     public void SetLastExpeditionReport(string ownerUid, FoxExpeditionSummaryPacket report)
     {
+        ownerUid = PackAccount(ownerUid);
         if (string.IsNullOrWhiteSpace(ownerUid) || report == null)
         {
             return;
@@ -1429,7 +1451,8 @@ internal sealed partial class FoxPackRepository
     public int AdjustPackPoints(string ownerUid, int delta)
     {
         int points = (int)Math.Clamp((long)GetPackPoints(ownerUid) + delta, 0L, int.MaxValue);
-        SetPackPoints(ownerUid, points);
+        if (Loaded) CreditSharedEquity(ownerUid, Math.Max(0L, (long)points - GetPackPoints(ownerUid)));
+        SetPackPoints(PackAccount(ownerUid), points);
         return points;
     }
 
@@ -1442,12 +1465,13 @@ internal sealed partial class FoxPackRepository
             return false;
         }
 
-        SetPackPoints(ownerUid, available - cost);
+        SetPackPoints(PackAccount(ownerUid), available - cost);
         return true;
     }
 
     public IReadOnlyList<string> GetUnlockedExpeditionTypes(string ownerUid)
     {
+        ownerUid = PackAccount(ownerUid);
         HashSet<string> unlocked = FoxExpeditionCatalog.All
             .Where(definition => definition.DefaultUnlocked)
             .Select(definition => definition.Id)
@@ -1501,6 +1525,7 @@ internal sealed partial class FoxPackRepository
 
     public IReadOnlyList<string> GetUnlockedPackTalents(string ownerUid)
     {
+        ownerUid = PackAccount(ownerUid);
         if (!progressByOwner.TryGetValue(ownerUid, out FoxPackProgressRecord? progress))
         {
             return Array.Empty<string>();
@@ -1524,6 +1549,7 @@ internal sealed partial class FoxPackRepository
 
     public int GetPackTalentRank(string ownerUid, string id)
     {
+        ownerUid = PackAccount(ownerUid);
         if (PackTalentCatalog.GetTalent(id)?.Repeatable == true)
         {
             if (!progressByOwner.TryGetValue(ownerUid, out FoxPackProgressRecord? progress)) return 0;
@@ -1599,11 +1625,12 @@ internal sealed partial class FoxPackRepository
 
     public void SetCartRadiusNotificationsEnabled(string ownerUid, bool enabled)
     {
-        GetProgress(ownerUid).CartRadiusNotificationsEnabled = enabled;
+        GetPersonalProgress(ownerUid).CartRadiusNotificationsEnabled = enabled;
     }
 
     public bool IsPatrolPrepared(string ownerUid)
     {
+        ownerUid = PackAccount(ownerUid);
         return progressByOwner.TryGetValue(ownerUid, out FoxPackProgressRecord? progress)
             && progress.PatrolPrepared;
     }
@@ -1632,7 +1659,10 @@ internal sealed partial class FoxPackRepository
             .ToList();
     }
 
-    private FoxPackProgressRecord GetProgress(string ownerUid)
+    private FoxPackProgressRecord GetProgress(string ownerUid) =>
+        GetPersonalProgress(PackAccount(ownerUid));
+
+    private FoxPackProgressRecord GetPersonalProgress(string ownerUid)
     {
         if (!progressByOwner.TryGetValue(ownerUid, out FoxPackProgressRecord? progress))
         {
@@ -1644,6 +1674,7 @@ internal sealed partial class FoxPackRepository
 
     public void TryMigrateEntityPackPoints(string ownerUid, int entityPoints)
     {
+        ownerUid = PackAccount(ownerUid);
         if (entityPoints < 0 || ownersWithAuthoritativePoints.Contains(ownerUid))
         {
             return;
@@ -1652,6 +1683,8 @@ internal sealed partial class FoxPackRepository
         SetPackPoints(ownerUid, entityPoints);
     }
 
+    // Save decoding writes the archived account rows exactly as stored. Live
+    // shared-pack debits and credits resolve their account before arriving here.
     private void SetPackPoints(string ownerUid, int points)
     {
         if (string.IsNullOrWhiteSpace(ownerUid))
@@ -1673,6 +1706,7 @@ internal sealed partial class FoxPackRepository
             .Where(foxId => !string.IsNullOrWhiteSpace(foxId)));
         foreach (FoxPackRecordV2 record in saved.Records ?? new List<FoxPackRecordV2>())
         {
+            CompanionExpeditionStatus.NormalizeRecord(record);
             if (record.Number <= 0)
             {
                 continue;
@@ -1957,7 +1991,7 @@ internal sealed partial class FoxPackRepository
             }
 
             cairnsByPosition[PositionKey(cairn.X, cairn.Y, cairn.Z, cairn.Dimension)] = cairn;
-            if (cairn.IsPackCart) MarkWellbeingHomeEstablished(cairn.OwnerUid);
+            if (cairn.IsPackCart || cairn.IsPackCairn) MarkWellbeingHomeEstablished(cairn.OwnerUid);
             nextCairnSequence = Math.Max(nextCairnSequence, cairn.PlacedSequence + 1);
         }
 

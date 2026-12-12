@@ -11,7 +11,6 @@ namespace FeralKinshipCompanions;
 
 public sealed class AiTaskFeralKinshipCommandRestApproach : AiTaskBase
 {
-    private const double ReturnHomeFallbackDistanceSquared = 56d * 56d;
     private const long ReturnHomeFallbackDelayMs = 2000;
     private readonly float moveSpeed;
     private Vec3d? target;
@@ -20,12 +19,14 @@ public sealed class AiTaskFeralKinshipCommandRestApproach : AiTaskBase
     private int consecutiveFailures;
     private bool failureTeleportUsed;
     private readonly CompanionNavigation navigation;
+    private readonly CompanionHomeDeparture departure;
 
     public AiTaskFeralKinshipCommandRestApproach(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
         : base(entity, taskConfig, aiConfig)
     {
         moveSpeed = taskConfig["movespeed"].AsFloat(0.02f);
         navigation = new CompanionNavigation(entity, pathTraverser);
+        departure = new CompanionHomeDeparture(entity, navigation, TryFinishDeparture, OnFailed);
     }
 
     public override bool ShouldExecute()
@@ -71,10 +72,7 @@ public sealed class AiTaskFeralKinshipCommandRestApproach : AiTaskBase
         }
 
         bool differentDimension = target.AsBlockPos.dimension != entity.Pos.Dimension;
-        bool beyondWalkingRange = differentDimension
-            || entity.Pos.SquareDistanceTo(target) > ReturnHomeFallbackDistanceSquared;
-        if (beyondWalkingRange
-            && differentDimension
+        if (differentDimension
             && FeralKinshipCompanionSystem.GetCompanionActivityElapsedMs(entity) >= ReturnHomeFallbackDelayMs)
         {
             if (system.TryTeleportCompanionToCommandHome(entity, target))
@@ -95,6 +93,7 @@ public sealed class AiTaskFeralKinshipCommandRestApproach : AiTaskBase
     {
         base.StartExecute();
         stopped = false;
+        if (target != null && departure.TryStart(target, moveSpeed)) return;
         float arrival = Math.Max(0.65f, FeralKinshipCompanionSystem.GetCompanionArrivalRadius(entity));
         if (target == null || !navigation.Start(
                 target,
@@ -121,7 +120,9 @@ public sealed class AiTaskFeralKinshipCommandRestApproach : AiTaskBase
             return false;
         }
 
-        if (entity.Pos.SquareDistanceTo(target) > ReturnHomeFallbackDistanceSquared
+        if (departure.Active) return departure.Tick();
+
+        if (entity.Pos.SquareDistanceTo(target) > CompanionHomeDeparture.WalkingRangeSquared
             && FeralKinshipCompanionSystem.GetCompanionActivityElapsedMs(entity) >= 12000)
         {
             FeralKinshipCompanionSystem system = entity.Api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>();
@@ -143,9 +144,24 @@ public sealed class AiTaskFeralKinshipCommandRestApproach : AiTaskBase
 
     public override void FinishExecute(bool cancelled)
     {
+        departure.Reset();
         navigation.Cancel();
         target = null;
         base.FinishExecute(cancelled);
+    }
+
+    private bool TryFinishDeparture()
+    {
+        var system = entity.Api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>();
+        if (!system.TryResolveCompanionCommandHome(entity, out Vec3d? home)
+            || home == null || !system.TryTeleportCompanionToCommandHome(entity, home))
+        {
+            return false;
+        }
+        // Rest still validates the bed approach on the next AI pass.
+        consecutiveFailures = 0;
+        stopped = true;
+        return true;
     }
 
     private void OnArrived()

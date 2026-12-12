@@ -47,14 +47,24 @@ public sealed class AiTaskFeralKinshipCatUseInventory : AiTaskUseInventory
         // A hungry Companion can finish an already offered, diet-valid meal
         // while retaining normal timing, cooldown and task preconditions.
         ItemStack? held = entity.LeftHandItemSlot?.Itemstack;
-        if (held != null && FeralKinshipCompanionSystem.ShouldCompanionSeekFood(entity)
-            && cooldownUntilMs <= entity.World.ElapsedMilliseconds
-            && cooldownUntilTotalHours <= entity.World.Calendar.TotalHours
-            && PreconditionsSatisfied()
-            && FeralKinshipCompanionSystem.IsCompanionFoodAccepted(entity, held))
+        if (held != null && system.FoodSystemEnabled && FeralKinshipCompanionSystem.IsTamedFox(entity)
+            && FeralKinshipCompanionSystem.GetCompanionOwnerUid(entity).Length > 0)
         {
-            isEdible = true;
-            return true;
+            bool accepted = FeralKinshipCompanionSystem.IsCompanionFoodAccepted(entity, held);
+            // Native useinventory also accepts the broad Protein category.
+            // Do not let that fallback eat rejected food or a full pet's cargo.
+            // Keep the item in its mouth for the owner to retrieve; ordinary
+            // non-food cargo retains the provider's existing handling below.
+            if (accepted)
+            {
+                if (FeralKinshipCompanionSystem.IsCompanionFullForHandFeed(entity)
+                    || cooldownUntilMs > entity.World.ElapsedMilliseconds
+                    || cooldownUntilTotalHours > entity.World.Calendar.TotalHours
+                    || !PreconditionsSatisfied()) return false;
+                isEdible = true;
+                return true;
+            }
+            if (held.Collectible.GetNutritionProperties(entity.World, held, entity) != null) return false;
         }
         return base.ShouldExecute();
     }

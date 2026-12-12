@@ -14,12 +14,12 @@ public sealed class GuiDialogCompanionMissingCart : GuiDialog
     {
         var bounds = ElementBounds.Fixed(0, 0, 610, 250).WithFixedPadding(15);
         SingleComposer = capi.Gui.CreateCompo("companion-missing-cart", ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle))
-            .AddShadedDialogBG(bounds).AddDialogTitleBar("Pack cart missing", () => TryClose())
+            .AddCompanionDialogBG(bounds).AddDialogTitleBar(CompanionLang.Get("ui-pack-cart-missing"), () => TryClose())
             .BeginChildElements(bounds)
-            .AddStaticText("Your companions have returned from their expedition,\nbut your pack cart is missing.\n\nWould you like them placed safely near you, or kept\nsuspended until you replace the pack cart?",
+            .AddStaticText(CompanionLang.Get("ui-your-companions-have-returned-from-their-expedition-but-yo"),
                 CairoFont.WhiteSmallText(), ElementBounds.Fixed(0, 8, 580, 160))
-            .AddButton("Place near me", () => Choose(true), ElementBounds.Fixed(0, 188, 230, 35), EnumButtonStyle.Normal)
-            .AddButton("Wait for a replacement cart", () => Choose(false), ElementBounds.Fixed(245, 188, 335, 35), EnumButtonStyle.Normal)
+            .AddButton(CompanionLang.Get("ui-place-near-me"), () => Choose(true), ElementBounds.Fixed(0, 188, 230, 35), EnumButtonStyle.Normal)
+            .AddButton(CompanionLang.Get("ui-wait-for-a-replacement-cart"), () => Choose(false), ElementBounds.Fixed(245, 188, 335, 35), EnumButtonStyle.Normal)
             .EndChildElements().Compose();
         base.OnGuiOpened();
     }

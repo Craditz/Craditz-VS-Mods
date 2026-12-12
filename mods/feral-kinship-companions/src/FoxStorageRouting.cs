@@ -141,7 +141,7 @@ internal static class FoxStorageRouting
         // Food is deliberately first after explicit plant-material overrides.
         // If a mod author marks funeral bells, wine, seeds, or anything else
         // as edible, the pack treats it as food.
-        if (stack.Collectible.GetNutritionProperties(world, stack, null) != null)
+        if (stack.Collectible is ItemEgg || stack.Collectible.GetNutritionProperties(world, stack, null) != null)
         {
             return Category.Food;
         }
@@ -217,6 +217,14 @@ internal static class FoxStorageRouting
     internal static bool IsGeneral(FoxPackAmenityRecord record, int mask) =>
         !record.StorageAdvancedMode
         && (((Category)mask & Category.General) != 0);
+
+    /// <summary>
+    /// A resource bin has its own item restriction even when the ledger is
+    /// set to General. Keep matching stock in the bin during automatic sorting.
+    /// </summary>
+    internal static bool IsGeneralSortingStorage(FoxPackAmenityRecord record, int mask, Block? block) =>
+        IsGeneral(record, mask) && !(block?.Code is { Domain: "purposefulstorage" } code
+            && code.Path.StartsWith("resourcebin-", StringComparison.Ordinal));
 
     /// <summary>
     /// Detects storage by the inventory capability exposed by the game API

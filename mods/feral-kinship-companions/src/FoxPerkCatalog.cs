@@ -243,7 +243,7 @@ internal static class FoxPerkCatalog
 
         Add(definitions, FoxPerkTreeId.Mobility, "more-speed", "Fleet Paws", "Adds 10% movement speed per rank.", 0, 0, 3, implemented: true);
         Add(definitions, FoxPerkTreeId.Survival, "sure-feet", "Expedition Hardiness", "Reduces injury risk for the entire expedition party by 10% per rank on this companion.", 0, 1, 3, implemented: true);
-        Add(definitions, FoxPerkTreeId.Survival, "alert-senses", "Alert Senses", "Increases useful environmental detection range by 2 blocks per rank.", 0, 2, 3, implemented: true);
+        Add(definitions, FoxPerkTreeId.Survival, "alert-senses", "Alert Senses", "Increases environmental detection by 2 blocks and Follow job range by 20% per rank.", 0, 2, 3, implemented: true);
         Add(definitions, FoxPerkTreeId.Mobility, "even-more-speed", "Even More Speed", "Adds 5% movement speed per rank beyond More Speed.", 1, 0, 3, implemented: true);
         Add(definitions, FoxPerkTreeId.Survival, "dodge", "Dodge", "Adds a 15% chance per rank to avoid direct physical attacks.", 1, 1, 3, implemented: true);
         Add(definitions, FoxPerkTreeId.Survival, "natural-resistance", "Weathered Hide", "Reduces fire, frost, heat, and other natural damage by 10% per rank.", 1, 2, 3, implemented: true);

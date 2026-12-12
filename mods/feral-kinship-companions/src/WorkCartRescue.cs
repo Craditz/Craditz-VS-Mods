@@ -50,7 +50,7 @@ public sealed partial class FeralKinshipCompanionSystem
     {
         if (serverApi == null || !CartNavigationKind(task)
             || !TryGetAssignedWorkCart(fox, false, out var record, out var pos, false)
-            || pos == null || record?.Kind is not ("mining" or "quarrying" or "logging" or "generic")
+            || pos == null || record?.Kind is not ("mining" or "quarrying" or "logging" or "generic" or "digging" or "ruins")
             || ((record.Kind is "logging" or "generic") && !record.LoggingEnabled)) return;
         if (arrived) { cartRescueWatches.Remove(fox.EntityId); return; }
         long now = serverApi.World.ElapsedMilliseconds;
@@ -73,7 +73,7 @@ public sealed partial class FeralKinshipCompanionSystem
         or nameof(AiTaskFeralKinshipQuarry) or nameof(AiTaskFeralKinshipFetchDroppedItem) or nameof(AiTaskFeralKinshipCartRecovery);
 
     private static bool CartReturnEnabled(BlockEntityFeralKinshipWorkCart c, FoxWorkCartRecord r)
-        => r.Kind == "mining" ? c.Mining.Enabled : r.Kind == "quarrying" ? c.Quarry.Enabled || c.Quarry.Started && c.Quarry.Stage == "complete" : r.LoggingEnabled;
+        => r.Kind == "ruins" ? c.Ruins.Enabled : r.Kind == "digging" ? c.Dig.Enabled : r.Kind == "mining" ? c.Mining.Enabled : r.Kind == "quarrying" ? c.Quarry.Enabled || c.Quarry.Started && c.Quarry.Stage == "complete" : r.LoggingEnabled;
 
     internal bool TryCartRecoveryGoal(Entity fox, out Vec3d? goal)
     {

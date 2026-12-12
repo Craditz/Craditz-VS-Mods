@@ -174,6 +174,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
     private const long ExpeditionDepartureTimeoutMs = 24000;
     private const long SnowTargetReservationLifetimeMs = 60000;
     internal const float BaseCompanionCampRadius = 36f;
+    internal const float BasePackCairnRadius = BaseCompanionCampRadius * 0.5f;
     internal const float BaseWorkCartRadius = BaseCompanionCampRadius * 0.75f;
     private const float PermanentRangeIncreasePerRank = 0.10f;
     private const string PackCairnBlockPath = "packcairn";
@@ -182,7 +183,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
     private const string FoxBedBlockPathPrefix = "foxbed-";
     private const string PackAmenityBlockPathPrefix = "packamenity-";
     private const string PackStorageBlockPathPrefix = "packstorage-";
-    private const string FoxStorageCarryKey = "feralKinshipStorageCarry";
+    internal const string FoxStorageCarryKey = "feralKinshipStorageCarry";
     private const string FoxStorageReturnSourceValidKey = "feralKinshipStorageReturnSourceValid";
     private const string FoxStorageReturnSourceXKey = "feralKinshipStorageReturnSourceX";
     private const string FoxStorageReturnSourceYKey = "feralKinshipStorageReturnSourceY";
@@ -455,6 +456,17 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
     private GuiDialogFeralKinshipIdleTest? idleTestDialog;
     private GuiDialogFeralKinshipStorageRouting? storageRoutingDialog;
     private FoxPackStatePacket? lastPackState;
+    internal CompanionRosterBookmark? JournalRoster { get; set; }
+
+    internal bool ReturnToJournalPack(long companionId)
+    {
+        if (JournalRoster?.Source == 0 && clientChannel?.Connected == true)
+        {
+            clientChannel.SendPacket(new FoxSocialRequestPacket { Action = FoxSocialRequestAction.OpenPack, TargetEntityId = 0 });
+            return true;
+        }
+        return TryOpenFoxPackGui(JournalRoster?.Source is > 0 ? JournalRoster.Source : companionId);
+    }
     private RoomRegistry? roomRegistry;
     private WeatherSystemServer? weatherSystem;
     private SystemTemporalStability? temporalStabilitySystem;
@@ -510,6 +522,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
     private string clientWhistleCommand = string.Empty;
     private string clientIdleTestCommand = string.Empty;
     private Harmony? physicsSafetyHarmony;
+    private int flapHookLeases;
 
     private sealed class CompanionTutorialConfig
     {
@@ -842,6 +855,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             return;
         }
         api.RegisterEntityBehaviorClass(SocialBehaviorCode, typeof(EntityBehaviorFeralKinshipFoxSocial));
+        InstallFieldRecipeGuard();
         api.RegisterEntityBehaviorClass(DamageGuardBehaviorCode, typeof(EntityBehaviorFeralKinshipDamageGuard));
         api.RegisterEntity("FeralKinshipTrainingDummy", typeof(EntityFeralKinshipTrainingDummy));
         api.RegisterItemClass("FeralKinshipTrainingDummy", typeof(ItemFeralKinshipTrainingDummy));
@@ -851,12 +865,15 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         api.RegisterItemClass("FeralKinshipWeatheredHideDummy", typeof(ItemFeralKinshipWeatheredHideDummy));
         api.RegisterBlockClass("FeralKinshipPackCairn", typeof(BlockFeralKinshipPackCairn));
         api.RegisterBlockEntityClass("FeralKinshipPackCart", typeof(BlockEntityFeralKinshipPackCart));
+        api.RegisterBlockEntityBehaviorClass("FeralKinshipEggCollection", typeof(CompanionEggCollectionBehavior));
         api.RegisterBlockEntityClass("FeralKinshipWorkCart", typeof(BlockEntityFeralKinshipWorkCart));
         api.RegisterBlockBehaviorClass("FeralKinshipQuarryRecovery", typeof(BlockBehaviorQuarryRecovery));
         api.RegisterBlockClass("FeralKinshipWorkCart", typeof(BlockFeralKinshipWorkCart));
         api.RegisterBlockClass("FeralKinshipFoxBed", typeof(BlockFeralKinshipFoxBed));
         api.RegisterBlockClass("FeralKinshipFoxFlap", typeof(BlockFeralKinshipFoxFlap));
         api.RegisterBlockClass("FeralKinshipLargeFlap", typeof(BlockFeralKinshipLargeFlap));
+        api.RegisterBlockClass("FeralKinshipCampDecor", typeof(BlockFeralKinshipCampDecor));
+        api.RegisterBlockEntityClass("FeralKinshipCampFlower", typeof(BlockEntityFeralKinshipCampFlower));
         api.RegisterBlockEntityClass("FeralKinshipLargeFlap", typeof(BlockEntityFeralKinshipLargeFlap));
         api.RegisterBlockClass("FeralKinshipAmenity", typeof(BlockFeralKinshipAmenity));
         api.RegisterBlockClass("FeralKinshipDiningBoard", typeof(BlockFeralKinshipDiningBoard));
@@ -871,6 +888,10 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         // Message identifiers are assigned in registration order. Both sides
         // therefore register the complete contract here before side-specific
         // handlers are attached.
+        RegisterPackMultiplayer(api);
+        RegisterAnimalCourier(api);
+        RegisterLedgerOverlay(api);
+        RegisterFoodHover(api);
         api.Network.RegisterChannel(NetworkChannelName)
             .RegisterMessageType<FoxSocialRequestPacket>()
             .RegisterMessageType<FoxSocialStatePacket>()
@@ -925,8 +946,18 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         {
             CompanionNativeRecruitmentCatalog.Initialize(api.World.EntityTypes);
             var unavailableBreeding = CompanionFotsaBreedingCatalog.Initialize(api.World.EntityTypes);
-            foreach (var entry in unavailableBreeding)
-                api.Logger.Warning("[FeralKinshipCompanions] FOTSA breeding unavailable for {0}: {1}.", entry.Key, entry.Value);
+            foreach (var reason in unavailableBreeding.GroupBy(entry => entry.Value))
+            {
+                string example = reason.First().Key;
+                if (reason.Key is "no enabled source multiply definition" or "no compatible validated female reproduction definition")
+                    api.Logger.Notification("[FeralKinshipCompanions] FOTSA breeding unavailable for {0} entity types: {1} (e.g. {2}).",
+                        reason.Count(), reason.Key, example);
+                else
+                    api.Logger.Warning("[FeralKinshipCompanions] FOTSA breeding data skipped for {0} entity types: {1} (e.g. {2}).",
+                        reason.Count(), reason.Key, example);
+                foreach (var entry in reason)
+                    api.Logger.VerboseDebug("[FeralKinshipCompanions] FOTSA breeding unavailable for {0}: {1}.", entry.Key, entry.Value);
+            }
         }
         ApplyCompanionOverlays(api);
     }
@@ -1042,6 +1073,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             physicsSafetyHarmony = new Harmony("feralkinshipcompanions.physics-safety");
             physicsSafetyHarmony.PatchAll(typeof(FeralKinshipPhysicsSafetyPatch).Assembly);
             FeralKinshipMortalWoundRecoveryPatch.Install(physicsSafetyHarmony, api.Logger);
+            CompanionFlapHooks.Acquire(); flapHookLeases++;
         }
         catch
         {
@@ -1053,7 +1085,9 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         AiTaskRegistry.Register<AiTaskFeralKinshipMoodIdle>("feralkinshipmoodidle");
         AiTaskRegistry.Register<AiTaskFeralKinshipSourceIdleSound>("feralkinshipsourceidle");
         AiTaskRegistry.Register<AiTaskFeralKinshipFollowIdle>("feralkinshipfollowidle");
+        AiTaskRegistry.Register<AiTaskFeralKinshipGiveRoom>("feralkinshipgiveroom");
         AiTaskRegistry.Register<AiTaskFeralKinshipBackpackDelivery>("feralkinshipbackpackdelivery");
+        AiTaskRegistry.Register<AiTaskAnimalCourier>("feralkinshipanimalcourier");
         AiTaskRegistry.Register<AiTaskFeralKinshipPetMeleeAttack>("feralkinshippetmeleeattack");
         AiTaskRegistry.Register<AiTaskFeralKinshipReturnToDen>("feralkinshipreturntoden");
         AiTaskRegistry.Register<AiTaskFeralKinshipRestAtDen>("feralkinshiprestatden");
@@ -1065,7 +1099,13 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         AiTaskRegistry.Register<AiTaskFeralKinshipCartRecovery>("feralkinshipcartrecovery");
         AiTaskRegistry.Register<AiTaskFeralKinshipMowGrass>("feralkinshipmowgrass");
         AiTaskRegistry.Register<AiTaskFeralKinshipFertilizer>("feralkinshipfertilizer");
+        AiTaskRegistry.Register<AiTaskFeralKinshipFieldWork>("feralkinshipfieldwork");
         AiTaskRegistry.Register<AiTaskFeralKinshipTroughRefill>("feralkinshiptroughrefill");
+        AiTaskRegistry.Register<AiTaskFeralKinshipKnapping>("feralkinshipknapping");
+        AiTaskRegistry.Register<AiTaskFeralKinshipClayForming>("feralkinshipclayforming");
+        AiTaskRegistry.Register<AiTaskFeralKinshipResin>("feralkinshipresin");
+        AiTaskRegistry.Register<AiTaskFeralKinshipPitKilnPrep>("feralkinshippitkilnprep");
+        AiTaskRegistry.Register<AiTaskFeralKinshipEggCollection>("feralkinshipeggcollection");
         AiTaskRegistry.Register<AiTaskFeralKinshipBlueberryMode>("feralkinshipblueberrymode");
         AiTaskRegistry.Register<AiTaskFeralKinshipClearSnow>("feralkinshipclearsnow");
         AiTaskRegistry.Register<AiTaskFeralKinshipFollowMaster>("feralkinshipfollowmaster");
@@ -1086,6 +1126,13 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         brambleRepository = new BrambleRepository(api);
         RegisterPresentationDiagnostics(api);
         RegisterStorageRoutingCommands(api);
+        RegisterEggCollectionCommand(api);
+        RegisterPackMergeCheckCommand(api);
+        RegisterPackLeaveCommand(api);
+        StartPackMultiplayer(api);
+        StartAnimalCourier(api);
+        StartLedgerOverlay(api);
+        StartFoodHover(api);
         RegisterDialogueCommands(api);
         serverChannel = api.Network.GetChannel(NetworkChannelName)
             .SetMessageHandler<CompanionPresentationProbeReply>(OnPresentationProbeServer)
@@ -1105,6 +1152,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
         api.Event.OnPlayerInteractEntity += OnPlayerInteractEntity;
         api.Event.DidPlaceBlock += OnPlayerDidPlaceBlock;
+        api.Event.DidBreakBlock += OnPlayerBrokeCampLight;
         api.Event.RegisterEventBusListener(OnAmbientExplosionEvent, 0.5, "onexplosion");
         api.Event.PlayerDisconnect += OnPlayerDisconnect;
         // PlayerNowPlaying can fire while the server-side client is still in
@@ -1125,7 +1173,10 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         api.Event.OnEntityDeath += OnProgressionEntityDeath;
         api.Event.OnEntityDeath += OnPredatorRequestTargetDeath;
         api.Event.OnEntityDespawn += OnProgressionEntityDespawn;
+        api.Event.OnEntitySpawn += MarkQuarryDropOrigin;
         expeditionTickListenerId = api.Event.RegisterGameTickListener(OnExpeditionTick, 250);
+        followJobsTickListenerId = api.Event.RegisterGameTickListener(_ => TickFollowJobs(), 1000 / FollowJobsScansPerSecond);
+        api.Event.RegisterGameTickListener(_ => ProcessMergedPackCarts(), 2500);
         progressionCombatCleanupListenerId = api.Event.RegisterGameTickListener(
             PurgeInactiveProgressionCombatEncounters,
             60000);
@@ -1251,12 +1302,14 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             return;
         }
         clientApi = api;
+        CompanionFlapHooks.Acquire(); flapHookLeases++;
         RegisterCartReportsClient(api);
         nativeAmbientSoundHarmony = new Harmony("feralkinshipcompanions.native-ambient-sounds");
         try
         {
             FeralKinshipNativeAmbientSoundPatch.Install(nativeAmbientSoundHarmony);
             FeralKinshipFoodInteractionPatch.Install(nativeAmbientSoundHarmony);
+            CompanionEggCollectionInfoPatch.Install(nativeAmbientSoundHarmony);
         }
         catch (Exception exception)
         {
@@ -1284,6 +1337,10 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         api.RegisterEntityRendererClass("FeralKinshipFox", typeof(FeralKinshipFoxRenderer));
         clientChannel = api.Network.GetChannel(NetworkChannelName)
             .SetMessageHandler<FoxSocialStatePacket>(OnFoxSocialState);
+        StartPackMultiplayer(api);
+        StartAnimalCourier(api);
+        StartLedgerOverlay(api);
+        StartFoodHover(api);
         clientChannel.SetMessageHandler<FoxPerkStatePacket>(OnFoxPerkState);
         clientChannel.SetMessageHandler<FoxPackStatePacket>(OnFoxPackState);
         clientChannel.SetMessageHandler<CompanionWellbeingReadResponse>(OnWellbeingReadResponse);
@@ -1310,6 +1367,9 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
     {
         // A rejected instance registered nothing and must not tear down another side.
         if (!startupCompatibilityChecked || startupCompatibilityRejected) return;
+        RemoveFieldRecipeGuard();
+        DisposeLedgerOverlay();
+        foodHoverRenderer?.Dispose();
         cartReportDialog?.Dispose(); cartReportDialog = null;
         if (clientApi != null) clientApi.LinkProtocols.Remove("companioncart");
         missingCartDialog?.Dispose(); missingCartDialog = null;
@@ -1322,6 +1382,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         brambleRepository?.Save();
         dialogueService = null;
         FeralKinshipPetAiNamePromptPatch.Remove();
+        CompanionFlapHooks.Release(flapHookLeases); flapHookLeases = 0;
         physicsSafetyHarmony?.UnpatchAll("feralkinshipcompanions.physics-safety");
         physicsSafetyHarmony = null;
         RetainedNativeSuspension.Stop();
@@ -1356,6 +1417,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         {
             serverApi.Event.OnPlayerInteractEntity -= OnPlayerInteractEntity;
             serverApi.Event.DidPlaceBlock -= OnPlayerDidPlaceBlock;
+            serverApi.Event.DidBreakBlock -= OnPlayerBrokeCampLight;
             serverApi.Event.UnregisterEventBusListener(OnAmbientExplosionEvent);
             serverApi.Event.PlayerDisconnect -= OnPlayerDisconnect;
             serverApi.Event.PlayerNowPlaying -= OnPlayerReady;
@@ -1367,6 +1429,11 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             serverApi.Event.OnEntityDeath -= OnProgressionEntityDeath;
             serverApi.Event.OnEntityDeath -= OnPredatorRequestTargetDeath;
             serverApi.Event.OnEntityDespawn -= OnProgressionEntityDespawn;
+            if (followJobsTickListenerId != 0)
+            {
+                serverApi.Event.UnregisterGameTickListener(followJobsTickListenerId);
+                followJobsTickListenerId = 0;
+            }
             if (expeditionTickListenerId != 0)
             {
                 serverApi.Event.UnregisterGameTickListener(expeditionTickListenerId);
@@ -1409,6 +1476,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         socialDialog = null;
         guideDialog = null;
         developerDialog = null;
+        courierDialog?.TryClose();courierDialog?.Dispose();courierDialog=null;
         packDialog = null;
         recoveryDialog = null;
         perkDialog = null;
@@ -1421,11 +1489,13 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         idleTestDialog = null;
         storageRoutingDialog = null;
         lastPackState = null;
+        JournalRoster = null;
         roomRegistry = null;
         weatherSystem = null;
         temporalStabilitySystem = null;
         packRepository = null;
         brambleRepository = null;
+        ResetPriorityCompanionActivation();
         loadedFoxes.Clear();
         retainedAdmissionBodies.Clear();
         retainedLoadedHealthApplied.Clear();
@@ -1560,14 +1630,15 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
     internal bool HasNearbyWhistleTarget(EntityPlayer player)
     {
         return clientApi != null
-            && clientApi.World.GetEntitiesAround(
+            && (CompanionWhistleCommand.IsGiveRoom(clientWhistleCommand)
+                || clientApi.World.GetEntitiesAround(
                 player.Pos.XYZ,
                 15,
                 5,
                 entity => IsOwnedCompanion(entity, player.PlayerUID)
                     || (PetAiCompatibilityBridge.IsOwnedPet(entity, player.PlayerUID)
                         && PetAiCompatibilityBridge.HasReceiveCommand(entity)
-                        && PetAiCompatibilityBridge.HasClosestCommandMapping(clientWhistleCommand))).Length > 0;
+                        && PetAiCompatibilityBridge.HasClosestCommandMapping(clientWhistleCommand))).Length > 0);
     }
 
     internal void TryOpenWhistleGui()
@@ -1654,6 +1725,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (serverApi == null) return false;
         string command = GetWhistleCommand(owner);
         if (!CompanionWhistleCommand.IsValid(command)) return false;
+        if (CompanionWhistleCommand.IsGiveRoom(command)) return ToggleGiveRoom(owner);
 
         if (CompanionWhistleCommand.IsDropHeldItems(command))
         {
@@ -1699,7 +1771,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
         owner.SendMessage(
             GlobalConstants.GeneralChatGroup,
-            $"Whistle: {CompanionWhistleCommand.DisplayName(command)} set for {applied} nearby pet{(applied == 1 ? string.Empty : "s")}.",
+            CompanionLang.For(owner, "notice-whistle-set-for-nearby-pet", CompanionWhistleCommand.DisplayName(command), applied, (applied == 1 ? string.Empty : "s")),
             EnumChatType.Notification
         );
         serverApi.World.PlaySoundAt(
@@ -1736,7 +1808,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
         owner.SendMessage(
             GlobalConstants.GeneralChatGroup,
-            $"Whistle: nearby Companions dropped held items and will stand still for 10 seconds ({nearbyCompanions.Length} companion{(nearbyCompanions.Length == 1 ? string.Empty : "s")}).",
+            CompanionLang.For(owner, "notice-whistle-nearby-companions-dropped-held-items-and-will-stan", nearbyCompanions.Length, (nearbyCompanions.Length == 1 ? string.Empty : "s")),
             EnumChatType.Notification
         );
         serverApi.World.PlaySoundAt(
@@ -1758,6 +1830,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         }
 
         string duty = CompanionWhistleCommand.Value(command);
+        bool extendedSelection = duty.StartsWith("custom2-", StringComparison.Ordinal);
         int dutyMask;
         if (duty == "none")
         {
@@ -1805,9 +1878,9 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             status.SetBool(MowLawnEnabledKey, mowLawn);
             status.SetBool(FinishedProductsEnabledKey, finishedProducts);
             status.SetBool(FinishedCropsEnabledKey, CompanionDuty.IsSet(dutyMask, CompanionDuty.FinishedCropsBit));
-            // Whistle masks cannot express the separate reseeding preference.
-            // Preserve it for every bulk order, including Clear duties. The
-            // crop-gathering gates pause work until harvesting is enabled again.
+            // Legacy selections preserve reseeding; the new UI explicitly includes it.
+            if (extendedSelection)
+                status.SetBool(CompanionDuty.OptionKey(CompanionDuty.Reseeding), CompanionDuty.IsSet(dutyMask, CompanionDuty.ReseedingBit));
             status.SetBool(FinishedBerriesEnabledKey, CompanionDuty.IsSet(dutyMask, CompanionDuty.FinishedBerriesBit));
             status.SetBool(FinishedMushroomsEnabledKey, CompanionDuty.IsSet(dutyMask, CompanionDuty.FinishedMushroomsBit));
             status.SetBool(FlowerRemovalEnabledKey, flowerRemoval);
@@ -1815,8 +1888,11 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             status.SetBool(CharcoalShovelingEnabledKey, charcoalShoveling);
             status.SetBool(SnowballCollectionEnabledKey, snowballCollection);
             status.SetBool(GeneralStorageSortingEnabledKey, storageSorting);
-            // Clear must pause this independent opt-in; other masks cannot enable it.
-            if (dutyMask == 0) status.SetBool(CompanionDuty.OptionKey(CompanionDuty.TroughRefill), false);
+            // Old saved masks cannot express these preferences. Preserve them
+            // unless explicitly clearing; new selections apply every checkbox.
+            if (extendedSelection || dutyMask == 0)
+                foreach (var extra in CompanionDuty.WhistleExtraDuties)
+                    status.SetBool(CompanionDuty.OptionKey(extra.Option), CompanionDuty.IsSet(dutyMask, extra.Bit));
             MarkSocialStateDirty(companion);
             RegisterFoxInPack(companion);
             string dutyEvent = dutyMask == 0 ? "command.clear_duties"
@@ -1845,7 +1921,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         {
             owner.SendMessage(
                 GlobalConstants.GeneralChatGroup,
-                "Whistle: no owned adult Companions are close enough to receive the duty order.",
+                CompanionLang.For(owner, "notice-whistle-no-owned-adult-companions-are-close-enough-to-rece"),
                 EnumChatType.Notification
             );
             return true;
@@ -1854,7 +1930,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         packRepository?.Save();
         owner.SendMessage(
             GlobalConstants.GeneralChatGroup,
-            $"Whistle: {CompanionWhistleCommand.DisplayName(command)} set for {applied} Companion{(applied == 1 ? string.Empty : "s")}.",
+            CompanionLang.For(owner, "notice-whistle-set-for-companion", CompanionWhistleCommand.DisplayName(command), applied, (applied == 1 ? string.Empty : "s")),
             EnumChatType.Notification
         );
         serverApi.World.PlaySoundAt(
@@ -1878,7 +1954,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         {
             owner.SendMessage(
                 GlobalConstants.GeneralChatGroup,
-                "Whistle: look directly at a living enemy before blowing the attack command.",
+                CompanionLang.For(owner, "notice-whistle-look-directly-at-a-living-enemy-before-blowing-the"),
                 EnumChatType.Notification
             );
             return true;
@@ -1894,7 +1970,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         {
             owner.SendMessage(
                 GlobalConstants.GeneralChatGroup,
-                "Whistle: that is an owned animal, not a valid enemy target.",
+                CompanionLang.For(owner, "notice-whistle-that-is-an-owned-animal-not-a-valid-enemy-target"),
                 EnumChatType.Notification
             );
             return true;
@@ -1919,7 +1995,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         {
             owner.SendMessage(
                 GlobalConstants.GeneralChatGroup,
-                "Whistle: no owned Companions are close enough to receive the attack order.",
+                CompanionLang.For(owner, "notice-whistle-no-owned-companions-are-close-enough-to-receive-th"),
                 EnumChatType.Notification
             );
             return true;
@@ -1927,7 +2003,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
         owner.SendMessage(
             GlobalConstants.GeneralChatGroup,
-            $"Whistle: attack {GetEntityDisplayName(target)} with {applied} Companion{(applied == 1 ? string.Empty : "s")}.",
+            CompanionLang.For(owner, "notice-whistle-attack-with-companion", GetEntityDisplayName(target), applied, (applied == 1 ? string.Empty : "s")),
             EnumChatType.Notification
         );
         serverApi.World.PlaySoundAt(
@@ -1970,7 +2046,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             fromPlayer.Entity.WatchedAttributes.MarkPathDirty(WhistleCommandKey);
             fromPlayer.SendMessage(
                 GlobalConstants.GeneralChatGroup,
-                "Whistle command cleared; PetAI commands are active again.",
+                CompanionLang.For(fromPlayer, "notice-whistle-command-cleared-petai-commands-are-active-again"),
                 EnumChatType.Notification
             );
             return;
@@ -1988,7 +2064,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         fromPlayer.Entity.WatchedAttributes.MarkPathDirty(WhistleCommandKey);
         fromPlayer.SendMessage(
             GlobalConstants.GeneralChatGroup,
-            $"Whistle command selected: {CompanionWhistleCommand.DisplayName(command)}.",
+            CompanionLang.For(fromPlayer, "notice-whistle-command-selected", CompanionWhistleCommand.DisplayName(command)),
             EnumChatType.Notification
         );
     }
@@ -2016,7 +2092,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             fromPlayer.Entity.WatchedAttributes.MarkPathDirty(IdleTestCommandKey);
             fromPlayer.SendMessage(
                 GlobalConstants.GeneralChatGroup,
-                "Companion idle test behavior cleared.",
+                CompanionLang.For(fromPlayer, "notice-companion-idle-test-behavior-cleared"),
                 EnumChatType.Notification
             );
             return;
@@ -2031,7 +2107,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         fromPlayer.Entity.WatchedAttributes.MarkPathDirty(IdleTestCommandKey);
         fromPlayer.SendMessage(
             GlobalConstants.GeneralChatGroup,
-            $"Companion idle test behavior selected: {CompanionIdleTestCommand.DisplayName(command)}.",
+            CompanionLang.For(fromPlayer, "notice-companion-idle-test-behavior-selected", CompanionIdleTestCommand.DisplayName(command)),
             EnumChatType.Notification
         );
     }
@@ -2045,7 +2121,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         {
             owner.SendMessage(
                 GlobalConstants.GeneralChatGroup,
-                "Select an idle test behavior with Shift-right-click first.",
+                CompanionLang.For(owner, "notice-select-an-idle-test-behavior-with-shift-right-click-first"),
                 EnumChatType.Notification
             );
             return true;
@@ -2057,7 +2133,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         {
             owner.SendMessage(
                 GlobalConstants.GeneralChatGroup,
-                "Look at one of your living companions to attempt the selected idle behavior.",
+                CompanionLang.For(owner, "notice-look-at-one-of-your-living-companions-to-attempt-the-selec"),
                 EnumChatType.Notification
             );
             return true;
@@ -2068,7 +2144,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         {
             owner.SendMessage(
                 GlobalConstants.GeneralChatGroup,
-                "The selected companion is too far away to receive the idle test.",
+                CompanionLang.For(owner, "notice-the-selected-companion-is-too-far-away-to-receive-the-idle"),
                 EnumChatType.Notification
             );
             return true;
@@ -2081,7 +2157,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         {
             owner.SendMessage(
                 GlobalConstants.GeneralChatGroup,
-                "The companion must be healthy, present, and At Ease for an idle test.",
+                CompanionLang.For(owner, "notice-the-companion-must-be-healthy-present-and-at-ease-for-an-i"),
                 EnumChatType.Notification
             );
             return true;
@@ -2104,7 +2180,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             {
                 owner.SendMessage(
                     GlobalConstants.GeneralChatGroup,
-                    "Paired rest needs another nearby companion who is At Ease.",
+                    CompanionLang.For(owner, "notice-paired-rest-needs-another-nearby-companion-who-is-at-ease"),
                     EnumChatType.Notification
                 );
                 return true;
@@ -2161,7 +2237,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             {
                 owner.SendMessage(
                     GlobalConstants.GeneralChatGroup,
-                    "Packmate greeting needs another nearby companion who is At Ease.",
+                    CompanionLang.For(owner, "notice-packmate-greeting-needs-another-nearby-companion-who-is-at"),
                     EnumChatType.Notification
                 );
                 return true;
@@ -2215,7 +2291,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             {
                 owner.SendMessage(
                     GlobalConstants.GeneralChatGroup,
-                    "Packmate play needs another nearby companion who is At Ease.",
+                    CompanionLang.For(owner, "notice-packmate-play-needs-another-nearby-companion-who-is-at-eas"),
                     EnumChatType.Notification
                 );
                 return true;
@@ -2258,7 +2334,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             {
                 owner.SendMessage(
                     GlobalConstants.GeneralChatGroup,
-                    "Visit pack space needs a nearby communal pack space.",
+                    CompanionLang.For(owner, "notice-visit-pack-space-needs-a-nearby-communal-pack-space"),
                     EnumChatType.Notification
                 );
                 return true;
@@ -2274,7 +2350,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             {
                 owner.SendMessage(
                     GlobalConstants.GeneralChatGroup,
-                    "Visit pack space needs a communal pack space within 48 blocks.",
+                    CompanionLang.For(owner, "notice-visit-pack-space-needs-a-communal-pack-space-within-48-blo"),
                     EnumChatType.Notification
                 );
                 return true;
@@ -2316,7 +2392,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             {
                 owner.SendMessage(
                     GlobalConstants.GeneralChatGroup,
-                    $"{CompanionIdleTestCommand.DisplayName(command)} could not find a safe target right now.",
+                    CompanionLang.For(owner, "notice-could-not-find-a-safe-target-right-now", CompanionIdleTestCommand.DisplayName(command)),
                     EnumChatType.Notification
                 );
                 return true;
@@ -2377,7 +2453,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             {
                 owner.SendMessage(
                     GlobalConstants.GeneralChatGroup,
-                    "Sit on pack cart needs an active Pack Cart in the same dimension.",
+                    CompanionLang.For(owner, "notice-sit-on-pack-cart-needs-an-active-pack-cart-in-the-same-dim"),
                     EnumChatType.Notification
                 );
                 return true;
@@ -2388,7 +2464,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             {
                 owner.SendMessage(
                     GlobalConstants.GeneralChatGroup,
-                    "That Pack Cart already has a companion sitting on it.",
+                    CompanionLang.For(owner, "notice-that-pack-cart-already-has-a-companion-sitting-on-it"),
                     EnumChatType.Notification
                 );
                 return true;
@@ -2425,7 +2501,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
         owner.SendMessage(
             GlobalConstants.GeneralChatGroup,
-            $"Idle test attempted: {CompanionIdleTestCommand.DisplayName(command)}.",
+            CompanionLang.For(owner, "notice-idle-test-attempted", CompanionIdleTestCommand.DisplayName(command)),
             EnumChatType.Notification
         );
         return true;
@@ -2466,7 +2542,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         double ownerDz = owner.Pos.Z - centerZ;
         double companionDx = companion.Pos.X - centerX;
         double companionDz = companion.Pos.Z - centerZ;
-        double radius = GetCompanionCampRadius(companion);
+        double radius = GetCompanionCampRadius(companion, marker);
         double radiusSquared = radius * radius;
         return ownerDx * ownerDx + ownerDz * ownerDz <= radiusSquared
             && companionDx * companionDx + companionDz * companionDz <= radiusSquared;
@@ -2629,6 +2705,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
     private void OnSaveGameLoaded()
     {
+        ResetPriorityCompanionActivation();
+        courierLoadRetry.Clear();courierTeleports.Clear();courierAdmitted.Clear();
         recoveryUiConfirmations.Clear();
         ResetSaveMigrationRuntime();
         nativeLinkConfirmations.Clear();nativeLinkObserved.Clear();nativeLinkSourceColumns.Clear();nativeLinkWake.Clear();nativeLinkQueued.Clear();nativeLinkRetry.Clear();nextNativeLinkScan=0;nativeLinkCursor=0;
@@ -2646,6 +2724,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         ResetWorkCartLoggingRuntimeState();
         packRepository?.Load();
         brambleRepository?.Load();
+        LoadGiveRoomPreferences();
         if (packRepository?.MigratedExpeditionData == true
             || packRepository?.MigratedRetiredRoutes == true)
         {
@@ -2686,6 +2765,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
         RefreshLoadedFoxPackRecords();
         RefreshRetainedSourceLocations();
+        RefreshLoadedCourierLocations();
         packRepository.Save();
         retainedSourceCheckpointPending=false;
         brambleRepository?.Save();
@@ -2719,6 +2799,10 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
     private void OnPlayerDisconnect(IServerPlayer player)
     {
+        ledgerSnapshotRequests.Remove(player.PlayerUID);
+        CourierDisconnected(player.PlayerUID);
+        packOffers.Disconnect(player.PlayerUID);
+        packPickerOpenedAt.Remove(player.PlayerUID);
         offeredReturnChoices.RemoveWhere(key => key.StartsWith(player.PlayerUID + ":", StringComparison.Ordinal));
         if (packRepository?.Loaded == true)
             foreach (var record in packRepository.GetRecordsForOwner(player.PlayerUID))
@@ -2809,6 +2893,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
     private void OnPlayerReady(IServerPlayer player)
     {
+        SendSharedPackMembers(player);
         offeredReturnChoices.RemoveWhere(key => key.StartsWith(player.PlayerUID + ":", StringComparison.Ordinal));
         if (packRepository?.Loaded == true)
             foreach (var pending in packRepository.GetPendingReturnRecords().Where(r => r.OwnerUid == player.PlayerUID)) pending.PendingReturnAtUtcMs = UtcNowMs();
@@ -2823,6 +2908,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
     private void HandlePlayerReady(IServerPlayer player, bool forceBrambleNearPlayer)
     {
+        SyncGiveRoomPreference(player);
         RebaseOwnerCompanionFoodClocks(player.PlayerUID);
         if (player.Entity == null)
         {
@@ -2907,7 +2993,10 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         }, delayMs);
     }
 
-    internal bool TryOpenFoxSocialGui(Entity entity, string initialTab = "overview")
+    internal bool TryOpenFoxSocialGui(Entity entity, string initialTab = "overview") =>
+        TryOpenFoxSocialGui(entity, initialTab, preserveJournalOrigin: false);
+
+    private bool TryOpenFoxSocialGui(Entity entity, string initialTab, bool preserveJournalOrigin)
     {
         if (clientApi?.World.Player.Entity == null || !entity.Alive || !IsTamedFox(entity))
         {
@@ -2915,12 +3004,14 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         }
 
         string ownerId = GetDomesticationStatus(entity)?.GetString("owner") ?? string.Empty;
-        if (!string.Equals(ownerId, string.IsNullOrEmpty(developerClientTargetOwner) ? clientApi.World.Player.PlayerUID : developerClientTargetOwner, StringComparison.Ordinal))
+        if (!string.Equals(ownerId, string.IsNullOrEmpty(developerClientTargetOwner) ? clientApi.World.Player.PlayerUID : developerClientTargetOwner, StringComparison.Ordinal)
+            && !clientPackOwners.Contains(ownerId))
         {
             return false;
         }
 
         long targetEntityId = entity.EntityId;
+        if (!preserveJournalOrigin) JournalRoster = null;
         socialDialog?.TryClose();
         developerDialog?.TryClose();
         packDialog?.TryClose();
@@ -2934,6 +3025,9 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         });
         return true;
     }
+
+    internal bool CompanionNamingDialogOpen =>
+        renameDialog?.IsOpened() == true || nameSuggestionDialog?.IsOpened() == true;
 
     internal void CloseFoxSocialGui()
     {
@@ -2967,7 +3061,6 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         // when the name is submitted.  The old client-side lookup made the
         // button appear dead in that perfectly normal situation.
         FeralKinshipPetAiNamePromptPatch.CloseOpenPetAiProfile(entityId);
-        socialDialog?.TryClose();
         if (fromNameSuggestion)
         {
             nameSuggestionDialog?.TryClose();
@@ -3025,10 +3118,10 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             && string.Equals(GetCompanionOwnerUid(entity), ownerUid, StringComparison.Ordinal));
     }
 
-    internal bool TryOpenFoxSocialGui(long entityId)
+    internal bool TryOpenFoxSocialGui(long entityId, string initialTab = "overview")
     {
         Entity? entity = clientApi?.World.GetEntityById(entityId);
-        return entity != null && TryOpenFoxSocialGui(entity);
+        return entity != null && TryOpenFoxSocialGui(entity, initialTab, preserveJournalOrigin: true);
     }
 
     internal bool TryOpenFoxPerksGui(Entity entity)
@@ -3197,11 +3290,6 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             SelectedFoxIds = selectedFoxIds?.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList()
                 ?? new List<string>()
         });
-    }
-
-    internal void RequestCompanionNameSuggestion(long entityId)
-    {
-        SendFoxSocialAction(entityId, FoxSocialRequestAction.RequestNameSuggestion);
     }
 
     internal bool CanUseDeveloperToolsClient()
@@ -3514,7 +3602,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
         socialDialog?.TryClose();
         developerDialog?.TryClose();
-        packDialog?.TryClose();
+        packDialog?.CloseForServerReplacement();
         perkDialog?.TryClose();
         packDialog = new GuiDialogFeralKinshipFoxPack(clientApi, this, 0);
         packDialog.TryOpen();
@@ -3577,9 +3665,9 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
     internal static bool IsGroundBouldersEnabled(Entity entity) => IsDutyOptionEnabled(entity, GroundBouldersEnabledKey);
     internal static bool IsGroundRocksEnabled(Entity entity) => IsDutyOptionEnabled(entity, GroundRocksEnabledKey);
 
-    internal int GetGroundCleanupSearchRange(Entity entity)
+    internal int GetGroundCleanupSearchRange(Entity entity, BlockPos? marker = null)
     {
-        int radius = (int)(IsFoxAssignedToWorkCart(entity) ? GetWorkCartRadius(entity) : GetCompanionCampRadius(entity));
+        int radius = (int)(IsFoxAssignedToWorkCart(entity) ? GetWorkCartRadius(entity) : GetCompanionCampRadius(entity, marker));
         return GetWellbeingWorkBand(entity) >= WellbeingWorkBand.LightOnly ? Math.Min(8, radius) : radius;
     }
 
@@ -3629,26 +3717,39 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         return Math.Max(0, GetDomesticationStatus(entity)?.GetInt(PackRangeTalentRankKey, 0) ?? 0);
     }
 
-    internal static float GetCompanionCampRadius(Entity entity)
+    internal float GetCompanionCampRadius(Entity entity, BlockPos? marker = null)
     {
-        return BaseCompanionCampRadius * (1f + GetPermanentRangeRank(entity) * PermanentRangeIncreasePerRank);
+        marker ??= GetActiveCairnPosition(GetCompanionOwnerUid(entity));
+        return GetCampBaseRadius(marker) * (1f + GetPermanentRangeRank(entity) * PermanentRangeIncreasePerRank);
+    }
+
+    private float GetCampBaseRadius(BlockPos? marker)
+    {
+        if (marker == null || serverApi == null) return BaseCompanionCampRadius;
+        var blocks = serverApi.World.BlockAccessor;
+        bool isCairn = blocks.GetChunkAtBlockPos(marker) == null
+            ? packRepository?.GetCairn(marker)?.IsPackCairn == true
+            : blocks.GetBlock(marker).Code is { Domain: "feralkinshipcompanions", Path: PackCairnBlockPath };
+        return isCairn ? BasePackCairnRadius : BaseCompanionCampRadius;
     }
 
     internal static float GetWorkCartRadius(Entity entity)
     {
-        return BaseWorkCartRadius * (1f + GetPermanentRangeRank(entity) * PermanentRangeIncreasePerRank);
+        var system = entity.Api?.ModLoader.GetModSystem<FeralKinshipCompanionSystem>();
+        float normal = BaseWorkCartRadius * (1f + GetPermanentRangeRank(entity) * PermanentRangeIncreasePerRank);
+        return system?.GetFieldWorkerRadius(entity, normal) ?? (system?.AssignedToRuins(entity) == true ? normal * 2 : normal);
     }
 
-    private float GetOwnerCampRadius(string ownerUid)
+    private float GetOwnerCampRadius(string ownerUid, BlockPos marker)
     {
         int rank = packRepository?.GetPackTalentRank(ownerUid, "far-reaching-pack") ?? 0;
-        return BaseCompanionCampRadius * (1f + rank * PermanentRangeIncreasePerRank);
+        return GetCampBaseRadius(marker) * (1f + rank * PermanentRangeIncreasePerRank);
     }
 
-    private float GetOwnerWorkCartRadius(string ownerUid)
+    private float GetOwnerWorkCartRadius(string ownerUid, string? kind = null)
     {
         int rank = packRepository?.GetPackTalentRank(ownerUid, "far-reaching-pack") ?? 0;
-        return BaseWorkCartRadius * (1f + rank * PermanentRangeIncreasePerRank);
+        return BaseWorkCartRadius * (kind == "ruins" ? 2f : 1f) * (1f + rank * PermanentRangeIncreasePerRank);
     }
 
     internal static string GetCompanionFollowDistance(Entity entity)
@@ -3828,6 +3929,9 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
     private static string GetWorkCartKind(AssetLocation code)
     {
+        if (code.Path.StartsWith("workcart-field-", StringComparison.Ordinal)) return "field";
+        if (code.Path.StartsWith("workcart-ruins-", StringComparison.Ordinal)) return "ruins";
+        if (code.Path.StartsWith("workcart-digging-", StringComparison.Ordinal)) return "digging";
         if (code.Path.StartsWith("workcart-logging-", StringComparison.Ordinal)) return "logging";
         if (code.Path.StartsWith("workcart-mining-", StringComparison.Ordinal)) return "mining";
         if (code.Path.StartsWith("workcart-quarrying-", StringComparison.Ordinal)) return "quarrying";
@@ -3878,20 +3982,23 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         FoxPackAmenityRecord? amenity = packRepository.GetAmenity(pos);
         if (amenity == null || !string.Equals(amenity.OwnerUid, player.PlayerUID, StringComparison.Ordinal))
         {
-            player.SendMessage(GlobalConstants.GeneralChatGroup, "This communal pack space belongs to the player who placed it.", EnumChatType.Notification);
+            player.SendMessage(GlobalConstants.GeneralChatGroup, CompanionLang.For(player, "notice-this-communal-pack-space-belongs-to-the-player-who-placed"), EnumChatType.Notification);
             return false;
         }
         if (announce)
         {
             string label = amenity.Kind switch { "dining" => "Dining board", "lounge" => "Resting rug", "play" => "Play post", "lookout" => "Lookout perch", _ => "Pack space" };
-            player.SendMessage(GlobalConstants.GeneralChatGroup, $"{label}: every companion in this pack may use it when their mood and personality suit it.", EnumChatType.Notification);
+            player.SendMessage(GlobalConstants.GeneralChatGroup, CompanionLang.For(player, "notice-every-companion-in-this-pack-may-use-it-when-their-mood-an", label), EnumChatType.Notification);
         }
         return true;
     }
 
     internal bool HasAnyAmbientDutyEnabled(Entity fox)
     {
-        return IsGroundCleanupEnabled(fox)
+        return TryGetFieldCart(fox, out _)
+            || AssignedToRuins(fox)
+            || IsWorkCartDiggingEnabled(fox)
+            || IsGroundCleanupEnabled(fox)
             || IsFinishedProductsEnabled(fox)
             || IsFlowerRemovalEnabled(fox)
             || IsSnowShovelingEnabled(fox)
@@ -3916,6 +4023,18 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (HasFoxStorageCargo(fox)
             && TryCreateFoxStoragePlan(fox, false, false, false, false, false, false, false, out plan)
             && plan != null) return true;
+
+        if (TryGetOtherWorkCrew(fox, out var crewCart, out var crewRecord) && crewCart != null && crewRecord != null)
+        {
+            if (TryCreateOtherWorkCrewPickup(fox, crewCart, crewRecord, out plan)) return true;
+            if (crewCart.QuarrySweep.Phase != QuarrySweepPhase.Working) return false;
+        }
+        if (TryGetFieldCart(fox, out _))
+            return TryGetWorkCartChoreQueue(fox, out var fieldQueue) && fieldQueue?.DroppedItems.Count > 0
+                && TryCreateFoxStoragePlan(fox, false, false, false, false, false, false, false, out plan);
+        if (AssignedToRuins(fox)) return TryCreateRuinsPlan(fox, out plan);
+
+        if (TryCreateDigCartPlan(fox, out plan) && plan != null) return true;
 
         if (IsCharcoalShovelingEnabled(fox)
             && TryCreateFoxStoragePlan(fox, false, false, false, false, false, false, true, out plan)
@@ -4001,7 +4120,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                     excludedStoragePositions: failedTargets)
                 || carriedStoragePos == null)
             {
-                if (!TryReturnFoxStorageCargoToSource(fox)) DropFoxStorageCargo(fox);
+                if (HasScavengingCargo(fox)) ClearFoxStorageFailedTargets(fox);
+                else if (!TryReturnFoxStorageCargoToSource(fox)) DropFoxStorageCargo(fox);
                 return false;
             }
 
@@ -4014,6 +4134,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             };
             return true;
         }
+
+        if (!commandedCourier && AssignedToRuins(fox)) return false;
 
         if (!commandedCourier && !routeStorage && !gatherFinishedProducts
             && (removeFlowers || shovelSnow || shovelCharcoal)
@@ -4205,6 +4327,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                         && dropped.Pos.Dimension == fox.Pos.Dimension
                         && dropped.Itemstack.StackSize > 0
                         && !CompanionPickupPolicy.IsCorpse(dropped.Itemstack.Collectible?.GetType())
+                        && !ShouldLeaveStoneForQuarryBuffer(fox, dropped)
                         && serverApi.World.ElapsedMilliseconds - dropped.itemSpawnedMilliseconds >= 2500
                         && (!droppedItemReservations.TryGetValue(dropped.EntityId, out long reservedBy)
                             || reservedBy == fox.EntityId))
@@ -4363,7 +4486,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                         $"source={sourcePos} slot={slotIndex} item={candidate.Collectible.Code} skipped source-routing=disabled");
                     continue;
                 }
-                if (!FoxStorageRouting.IsGeneral(sourceRecord, sourceMask)
+                if (!FoxStorageRouting.IsGeneralSortingStorage(sourceRecord, sourceMask, sourceBlock)
                     && StorageRoutingAccepts(sourceRecord, candidate))
                 {
                     correctlyPlacedItemCount++;
@@ -4549,6 +4672,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
     internal void ResolveFoxStorageCargoAfterNavigationFailure(Entity fox)
     {
         if (!HasFoxStorageCargo(fox)) return;
+        if (HasScavengingCargo(fox)) return;
         ItemStack? cargo = fox.WatchedAttributes.GetItemstack(FoxStorageCarryKey);
         if (TryReturnFoxStorageCargoToSource(fox))
         {
@@ -4598,7 +4722,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             || CompanionPickupPolicy.IsCorpse(candidate.Collectible.GetType())) return false;
 
         int sourceMask = GetEffectiveStorageRoutingMask(sourceRecord);
-        if (!FoxStorageRouting.IsGeneral(sourceRecord, sourceMask)
+        if (!FoxStorageRouting.IsGeneralSortingStorage(sourceRecord, sourceMask, sourceEntity.Block)
             && StorageRoutingAccepts(sourceRecord, candidate)) return false;
 
         // Keep the destination chosen by the priority selector authoritative
@@ -4615,7 +4739,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             || !IsStorageRoutingEnabled(destinationRecord)) return false;
 
         int destinationMask = GetEffectiveStorageRoutingMask(destinationRecord);
-        if (FoxStorageRouting.IsGeneral(destinationRecord, destinationMask)
+        if (FoxStorageRouting.IsGeneralSortingStorage(destinationRecord, destinationMask, destinationBlock)
             || !StorageRoutingAccepts(destinationRecord, candidate)
             || !FoxStorageRouting.IsSupportedStorageTarget(destinationBlock, destinationEntity)
             || destinationEntity is not IBlockEntityContainer destinationContainer
@@ -5412,14 +5536,14 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             || string.Equals(path, "deadcrop", StringComparison.OrdinalIgnoreCase);
     }
 
-    internal bool TryTakeFinishedProduct(Entity fox, BlockPos target)
+    internal bool TryTakeFinishedProduct(Entity fox, BlockPos target, bool fieldWork = false)
     {
         if (serverApi == null || HasFoxStorageCargo(fox)) return false;
 
         IBlockAccessor blocks = serverApi.World.BlockAccessor;
         Block? block = blocks.GetBlock(target);
         if (!IsFinishedProductBlock(block, target) || block == null
-            || !IsFinishedProductOptionEnabled(fox, block) || !AllowsWellbeingHarvest(fox, block)
+            || !fieldWork && !IsFinishedProductOptionEnabled(fox, block) || !AllowsWellbeingHarvest(fox, block)
             || !CanCompanionModifyBlock(fox, target)) return false;
 
         ItemStack[]? drops;
@@ -5465,6 +5589,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (validDrops.Count == 0) return false;
         // Keep the source intact if another mod adds a corpse to this harvest.
         if (validDrops.Any(drop => CompanionPickupPolicy.IsCorpse(drop.Collectible?.GetType()))) return false;
+        if (fieldWork && !TryGetFoxStorage(fox, out _, validDrops[0], requireFullStack: false)) return false;
 
         if (block is not BlockCrop
             && block is not BlockMushroom
@@ -5476,7 +5601,11 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         finishHarvest();
         if (block is BlockCrop harvestedCrop)
         {
-            try { TryReseedHarvestedCrop(fox, target, harvestedCrop, validDrops); }
+            try
+            {
+                if (fieldWork) TryReseedFieldHarvest(fox, target, harvestedCrop, validDrops);
+                else TryReseedHarvestedCrop(fox, target, harvestedCrop, validDrops);
+            }
             catch (Exception error)
             {
                 serverApi.Logger.Warning("[FeralKinshipCompanions] Reseeding skipped at {0}: {1}", target, error.Message);
@@ -5866,7 +5995,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
         double dx = fox.Pos.X - (marker.X + 0.5);
         double dz = fox.Pos.Z - (marker.Z + 0.5);
-        float campRadius = GetCompanionCampRadius(fox);
+        float campRadius = GetCompanionCampRadius(fox, marker);
         if (dx * dx + dz * dz > campRadius * campRadius) return false;
 
         center = marker;
@@ -5881,7 +6010,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             return false;
         }
 
-        radius = GetGroundCleanupSearchRange(fox);
+        radius = GetGroundCleanupSearchRange(fox, center);
         return true;
     }
 
@@ -6196,9 +6325,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             || fox.WatchedAttributes.GetItemstack(FoxStorageCarryKey) != null) return false;
 
         EntityItem? item = serverApi.World.GetEntityById(itemEntityId) as EntityItem;
-        if (item?.Alive != true || item.Itemstack == null
-            || item.Pos.Dimension != fox.Pos.Dimension
-            || item.Pos.SquareDistanceTo(fox.Pos) > 2.2 * 2.2) return false;
+        if (item == null || !CompanionNavigation.CanReachDroppedItem(fox, item)) return false;
+        if (ShouldLeaveStoneForQuarryBuffer(fox, item)) return false;
 
         // The destination may have changed while the fox was walking to the
         // dropped item. Re-run the same whole-pickup capacity check immediately
@@ -6270,12 +6398,13 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         foreach (EntityItem candidate in nearby)
         {
             if (remaining <= 0 || candidate.Itemstack == null) break;
+            if (!CompanionNavigation.CanReachDroppedItem(fox, candidate)) continue;
             ItemStack candidateStack = candidate.Itemstack.Clone();
             candidateStack.ResolveBlockOrItem(serverApi.World);
             if (!reference.Equals(
                     serverApi.World,
                     candidateStack,
-                    GlobalConstants.IgnoredStackAttributes)) continue;
+                    GlobalConstants.IgnoredStackAttributes) || ShouldLeaveStoneForQuarryBuffer(fox, candidate)) continue;
 
             int amount = Math.Min(remaining, candidate.Slot.StackSize);
             ItemStack? extra = candidate.Slot.TakeOut(amount);
@@ -6362,11 +6491,11 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 if (serverApi.World.PlayerByUid(ownerUid) is IServerPlayer owner)
                 {
                     owner.SendMessage(GlobalConstants.GeneralChatGroup,
-                        "Continuous cart unloading stopped because no remaining cache stack fits in the Pack Collection Box.",
+                        CompanionLang.For(owner, "notice-continuous-cart-unloading-stopped-because-no-remaining-cac"),
                         EnumChatType.Notification);
                     if (packViewers.Contains(ownerUid))
                     {
-                        SendPackState(owner, "Unloading stopped: make more room in the Pack Collection Box, then start it again.");
+                        SendPackState(owner, CompanionLang.For(owner, "notice-unloading-stopped-make-more-room-in-the-pack-collection-bo"));
                     }
                 }
             }
@@ -6465,7 +6594,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             attemptedDestinations.Add(targetPos);
             targetProcessed = true;
             if (targetPos.dimension != fox.Pos.Dimension) continue;
-            if ((fox.WatchedAttributes.GetBool(FertilizerCarryKey) || fox.WatchedAttributes.GetBool(TroughCarryKey)) && !TryFertilizerSupply(fox, targetPos, out _)) continue;
+            if (IsDutySupplyCargo(fox) && !TryGetDutySupply(fox, targetPos, out _)) continue;
 
             FoxPackAmenityRecord? routingRecord = packRepository?.GetAmenity(targetPos);
             if (routingRecord == null
@@ -6522,8 +6651,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             if (remaining == null)
             {
                 fox.WatchedAttributes.SetItemstack(FoxStorageCarryKey, null);
-        fox.WatchedAttributes.RemoveAttribute(FertilizerCarryKey);
-        fox.WatchedAttributes.RemoveAttribute(TroughCarryKey);
+                fox.WatchedAttributes.RemoveAttribute(ScavengingCarryKey);
+                ClearDutySupplyCargo(fox);
                 ClearFoxStorageFailedTargets(fox);
                 fox.WatchedAttributes.SetBool(FoxStorageCommandedCarryKey, false);
                 fox.WatchedAttributes.MarkPathDirty(FoxStorageCarryKey);
@@ -6584,7 +6713,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 // Items moved out of General get one last chance to go back
                 // where they came from. Otherwise leave no invisible cargo.
                 bool returnedToSource = TryReturnFoxStorageCargoToSource(fox);
-                if (!returnedToSource)
+                if (!returnedToSource && !HasScavengingCargo(fox))
                 {
                     carried = fox.WatchedAttributes.GetItemstack(FoxStorageCarryKey);
                     LogStorageRoutingDiagnostic(
@@ -6680,7 +6809,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         int z = fox.WatchedAttributes.GetInt(FoxStorageReturnSourceZKey, 0);
         int dimension = fox.WatchedAttributes.GetInt(FoxStorageReturnSourceDimensionKey, fox.Pos.Dimension);
         BlockPos sourcePos = new(x, y, z, dimension);
-        if ((fox.WatchedAttributes.GetBool(FertilizerCarryKey) || fox.WatchedAttributes.GetBool(TroughCarryKey)) && !TryFertilizerSupply(fox, sourcePos, out _)) return false;
+        if (IsDutySupplyCargo(fox) && !TryGetDutySupply(fox, sourcePos, out _)) return false;
         string ownerUid = GetDomesticationStatus(fox)?.GetString("owner", string.Empty) ?? string.Empty;
         FoxPackAmenityRecord? sourceRecord = packRepository?.GetAmenity(sourcePos);
         BlockEntity? sourceBlockEntity = serverApi.World.BlockAccessor.GetBlockEntity(sourcePos);
@@ -6726,8 +6855,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         }
 
         fox.WatchedAttributes.SetItemstack(FoxStorageCarryKey, null);
-        fox.WatchedAttributes.RemoveAttribute(FertilizerCarryKey);
-        fox.WatchedAttributes.RemoveAttribute(TroughCarryKey);
+        fox.WatchedAttributes.RemoveAttribute(ScavengingCarryKey);
+        ClearDutySupplyCargo(fox);
         ClearFoxStorageFailedTargets(fox);
         ClearFoxStorageReturnSource(fox);
         fox.WatchedAttributes.SetBool(FoxStorageCommandedCarryKey, false);
@@ -7050,11 +7179,11 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 continue;
             }
             int routingMask = GetEffectiveStorageRoutingMask(record);
-            if (requireSpecific && FoxStorageRouting.IsGeneral(record, routingMask))
+            Block? block = serverApi.World.BlockAccessor.GetBlock(candidate);
+            if (requireSpecific && FoxStorageRouting.IsGeneralSortingStorage(record, routingMask, block))
             {
                 continue;
             }
-            Block? block = serverApi.World.BlockAccessor.GetBlock(candidate);
             BlockEntity? blockEntity = serverApi.World.BlockAccessor.GetBlockEntity(candidate);
             if (!FoxStorageRouting.IsSupportedStorageTarget(block, blockEntity)
                 || blockEntity is not IBlockEntityContainer container
@@ -7219,7 +7348,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         BlockPos? packMarker = GetActiveCairnPosition(ownerUid);
         if (packMarker == null || packMarker.dimension != dimension) return false;
         center = packMarker;
-        radius = fox == null ? GetOwnerCampRadius(ownerUid) : GetCompanionCampRadius(fox);
+        radius = fox == null ? GetOwnerCampRadius(ownerUid, packMarker) : GetCompanionCampRadius(fox, packMarker);
         scope = $"main-pack@{packMarker}";
         return true;
     }
@@ -7283,6 +7412,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
     {
         ItemStack? carried = fox.WatchedAttributes.GetItemstack(FoxStorageCarryKey)
             ?? fox.WatchedAttributes.GetItemstack(QuarryCarryKey);
+        if (carried == null && fox.WatchedAttributes.GetBool(FieldCanKey)
+            && fox.World.GetBlock(FieldWateringCan) is BlockWateringCan can) carried = new ItemStack(can);
         if (carried == null || carried.StackSize <= 0) return null;
         if (carried.Collectible == null) carried.ResolveBlockOrItem(fox.World);
         return carried.Collectible == null ? null : carried;
@@ -7320,7 +7451,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         ItemStack? carried = fox.WatchedAttributes.GetItemstack(FoxStorageCarryKey);
         if (carried == null || carried.StackSize <= 0)
         {
-            SendState(fox, owner, "This companion is not holding a collection item.");
+            SendState(fox, owner, CompanionLang.For(owner, "notice-this-companion-is-not-holding-a-collection-item"));
             return;
         }
 
@@ -7336,8 +7467,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         }
 
         fox.WatchedAttributes.SetItemstack(FoxStorageCarryKey, null);
-        fox.WatchedAttributes.RemoveAttribute(FertilizerCarryKey);
-        fox.WatchedAttributes.RemoveAttribute(TroughCarryKey);
+        fox.WatchedAttributes.RemoveAttribute(ScavengingCarryKey);
+        ClearDutySupplyCargo(fox);
         ClearFoxStorageFailedTargets(fox);
         ClearFoxStorageReturnSource(fox);
         fox.WatchedAttributes.SetBool(FoxStorageCartPickupKey, false);
@@ -7393,8 +7524,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             return;
         }
         fox.WatchedAttributes.SetItemstack(FoxStorageCarryKey, null);
-        fox.WatchedAttributes.RemoveAttribute(FertilizerCarryKey);
-        fox.WatchedAttributes.RemoveAttribute(TroughCarryKey);
+        fox.WatchedAttributes.RemoveAttribute(ScavengingCarryKey);
+        ClearDutySupplyCargo(fox);
         ClearFoxStorageFailedTargets(fox);
         fox.WatchedAttributes.MarkPathDirty(FoxStorageCarryKey);
         ClearFoxStorageReturnSource(fox);
@@ -7691,10 +7822,19 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
     internal static bool ShouldPauseAmbientCompanionAi(EntityAgent entity, IAiTask? currentTask = null)
     {
         FeralKinshipCompanionSystem? system = entity.Api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>();
+        if (currentTask != null && system?.CanRunPriorityTask(entity, currentTask) == false) return true;
+        if (IsAnimalCourierActive(entity)) return currentTask is not AiTaskAnimalCourier;
         bool followIdle = GetCompanionActivityMode(entity) == CompanionActivityMode.Follow
-            && currentTask is AiTaskFeralKinshipFollowIdle;
+            && currentTask is AiTaskFeralKinshipFollowIdle or AiTaskFeralKinshipGiveRoom;
         if (GetCompanionActivityMode(entity) != CompanionActivityMode.AtEase && !followIdle
             || system?.IsCompanionFoodRestricted(entity) == true && currentTask is not AiTaskFeralKinshipFetchDroppedItem)
+        {
+            return true;
+        }
+
+        if (currentTask is AiTaskWander or AiTaskFeralKinshipPackIdle or AiTaskFeralKinshipFollowIdle
+            && system?.IsGiveRoomEnabled(entity) == true
+            && HasPlayerWithinRoom(entity, entity.Pos.XYZ, CompanionPersonalSpace.AmbientBuffer))
         {
             return true;
         }
@@ -7802,6 +7942,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             or AiTaskWander
             or AiTaskLookAround
             or AiTaskFeralKinshipFollowIdle
+            or AiTaskFeralKinshipGiveRoom
             or AiTaskFeralKinshipMoodIdle
             or AiTaskFeralKinshipPackIdle
             or AiTaskFeralKinshipReturnToDen
@@ -7809,6 +7950,11 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             or AiTaskFeralKinshipBlueberryMode
             or AiTaskFeralKinshipFertilizer
             or AiTaskFeralKinshipTroughRefill
+            or AiTaskFeralKinshipKnapping
+            or AiTaskFeralKinshipClayForming
+            or AiTaskFeralKinshipResin
+            or AiTaskFeralKinshipPitKilnPrep
+            or AiTaskFeralKinshipEggCollection
             or AiTaskFeralKinshipMowGrass
             or AiTaskFeralKinshipLogging
             or AiTaskFeralKinshipQuarry
@@ -7961,17 +8107,17 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         {
             serverPlayer.SendMessage(
                 GlobalConstants.GeneralChatGroup,
-                "This Pack Cart has no ownership tag. Break and place it again to establish ownership.",
+                CompanionLang.For(serverPlayer, "notice-this-pack-cart-has-no-ownership-tag-break-and-place-it-aga"),
                 EnumChatType.Notification
             );
             return;
         }
 
-        if (!string.Equals(ownership.OwnerUid, serverPlayer.PlayerUID, StringComparison.Ordinal))
+        if (!packRepository.SamePack(ownership.OwnerUid, serverPlayer.PlayerUID))
         {
             serverPlayer.SendMessage(
                 GlobalConstants.GeneralChatGroup,
-                "Only the player who placed this Pack Cart can open its pack menu.",
+                CompanionLang.For(serverPlayer, "notice-only-the-player-who-placed-this-pack-cart-can-open-its-pac"),
                 EnumChatType.Notification
             );
             return;
@@ -8089,7 +8235,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 pos);
             byPlayer.SendMessage(
                 GlobalConstants.GeneralChatGroup,
-                "Pack Cart ownership could not be recorded. Break and place it again before using it.",
+                CompanionLang.For(byPlayer, "notice-pack-cart-ownership-could-not-be-recorded-break-and-place"),
                 EnumChatType.Notification);
             return false;
         }
@@ -8144,7 +8290,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
     {
         if (packCartCallTargets.TryGetValue(entity.EntityId, out Vec3d? cartCallTarget))
         {
-            if (TryGetPackCartIdleTarget(entity, out Vec3d? activeCartTarget)
+            if (TryGetPackCampTarget(entity, out Vec3d? activeCartTarget)
                 && activeCartTarget != null
                 && activeCartTarget.SquareDistanceTo(cartCallTarget) <= 36d)
             {
@@ -8352,12 +8498,12 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 ? "Home reached. This companion is resting until recovered."
                 : completedMode == CompanionActivityMode.Rest
                 ? "Rest complete. This companion is now At Ease."
-                : calledToCart ? "Pack Cart reached. This companion is now At Ease."
+                : calledToCart ? "Pack camp reached. This companion is now At Ease."
                 : "Home reached. This companion is now At Ease."
         );
     }
 
-    private void RequestCompanionHomeTravel(Entity entity)
+    private void RequestCompanionHomeTravel(Entity entity, bool routineWorkCartReturn = false)
     {
         if (!IsTamedFox(entity) || IsFoxAwayFromWorld(entity))
         {
@@ -8368,6 +8514,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         CancelTargetedAttack(entity);
         DisengageHostileTargets(entity);
         SetCompanionActivityState(entity, CompanionActivityMode.ReturnHome);
+        if (routineWorkCartReturn) GetDomesticationStatus(entity, true)!.SetBool(RoutineWorkCartReturnKey, true);
         RegisterFoxInPack(entity);
     }
 
@@ -8376,6 +8523,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         ITreeAttribute status = GetDomesticationStatus(entity, true)!;
         mode = CompanionActivityMode.Normalize(mode);
         status.SetString(ActivityModeKey, mode);
+        status.RemoveAttribute(RoutineWorkCartReturnKey);
         status.SetLong(ActivityStartedUtcMsKey, UtcNowMs());
         status.SetLong(ActivityArrivedUtcMsKey, 0);
         if (mode == CompanionActivityMode.Rest)
@@ -8675,7 +8823,10 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 continue;
             }
 
-            TryResolveTargetedAttack(companion, out _);
+            if (GetCompanionActivityElapsedMs(companion) >= PriorityHomeWindowMs)
+                RestoreTargetedAttack(companion);
+            else
+                TryResolveTargetedAttack(companion, out _);
         }
     }
 
@@ -8732,8 +8883,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         owner.SendMessage(
             GlobalConstants.GeneralChatGroup,
             insideCamp
-                ? areaKind == "workcart" ? "Entering Work Cart area." : "Entering camp area."
-                : wasInsideCamp && previousKind == "workcart" ? "Leaving Work Cart area." : "Leaving camp area.",
+                ? areaKind == "workcart" ? CompanionLang.For(owner, "notice-entering-work-cart-area") : CompanionLang.For(owner, "notice-entering-camp-area")
+                : wasInsideCamp && previousKind == "workcart" ? CompanionLang.For(owner, "notice-leaving-work-cart-area") : CompanionLang.For(owner, "notice-leaving-camp-area"),
             EnumChatType.Notification
         );
     }
@@ -8752,7 +8903,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         {
             double dx = owner.Entity.Pos.X - (marker.X + 0.5);
             double dz = owner.Entity.Pos.Z - (marker.Z + 0.5);
-            float campRadius = GetOwnerCampRadius(owner.PlayerUID);
+            float campRadius = GetOwnerCampRadius(owner.PlayerUID, marker);
             if (dx * dx + dz * dz <= campRadius * campRadius)
             {
                 insideCamp = true;
@@ -8766,7 +8917,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             if (cart.Dimension != owner.Entity.Pos.Dimension) continue;
             double dx = owner.Entity.Pos.X - (cart.X + 0.5);
             double dz = owner.Entity.Pos.Z - (cart.Z + 0.5);
-            float workRadius = GetOwnerWorkCartRadius(owner.PlayerUID);
+            float workRadius = GetActiveWorkCartRadius(cart);
             if (dx * dx + dz * dz <= workRadius * workRadius)
             {
                 insideCamp = true;
@@ -9376,7 +9527,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         {
             serverPlayer.SendMessage(
                 GlobalConstants.GeneralChatGroup,
-                "Only the player who placed this companion bed can assign it.",
+                CompanionLang.For(serverPlayer, "notice-only-the-player-who-placed-this-companion-bed-can-assign-i"),
                 EnumChatType.Notification
             );
             return;
@@ -9409,7 +9560,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (cart == null || !string.Equals(cart.OwnerUid, serverPlayer.PlayerUID, StringComparison.Ordinal))
         {
             serverPlayer.SendMessage(GlobalConstants.GeneralChatGroup,
-                "Only the player who placed this Work Cart can assign it.", EnumChatType.Notification);
+                CompanionLang.For(serverPlayer, "notice-only-the-player-who-placed-this-work-cart-can-assign-it"), EnumChatType.Notification);
             return;
         }
 
@@ -10047,6 +10198,21 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
     private void OnFoxSocialRequest(IServerPlayer fromPlayer, FoxSocialRequestPacket packet)
     {
+        if (packet.Action == FoxSocialRequestAction.SetCartRadiusNotifications)
+        {
+            // This roster setting belongs to the viewer regardless of which
+            // companion or camp marker opened the roster.
+            if (packViewers.Contains(fromPlayer.PlayerUID)
+                && packRepository?.Loaded == true
+                && bool.TryParse(packet.RequestedJob, out bool enabled))
+            {
+                packRepository.SetCartRadiusNotificationsEnabled(fromPlayer.PlayerUID, enabled);
+                packRepository.Save();
+                SendPackState(fromPlayer);
+            }
+            return;
+        }
+
         bool developerRequest = (IsDeveloperAction(packet.Action) || packet.Action == FoxSocialRequestAction.Open)
             && !string.IsNullOrWhiteSpace(packet.DeveloperFoxId);
         string actionOwner = fromPlayer.PlayerUID;
@@ -10085,6 +10251,25 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             if (perkViewByOwner.Remove(fromPlayer.PlayerUID, out long viewedEntityId))
             {
                 EndMenuAttention(viewedEntityId);
+            }
+            return;
+        }
+
+        if (packet.TargetEntityId == 0 && packet.Action == FoxSocialRequestAction.OpenPack)
+        {
+            BlockPos? marker = GetActiveCairnPosition(fromPlayer.PlayerUID);
+            if (marker != null && marker.dimension == fromPlayer.Entity.Pos.Dimension
+                && fromPlayer.Entity.Pos.SquareDistanceTo(marker.ToVec3d().Add(.5, .5, .5)) <= 64
+                && serverApi.World.BlockAccessor.GetChunkAtBlockPos(marker) != null
+                && serverApi.World.Claims.TestAccess(fromPlayer, marker, EnumBlockAccessFlags.Use) == EnumWorldAccessResponse.Granted)
+            {
+                if (socialViewByOwner.Remove(fromPlayer.PlayerUID, out long socialId)) EndMenuAttention(socialId);
+                if (perkViewByOwner.Remove(fromPlayer.PlayerUID, out long perkId)) EndMenuAttention(perkId);
+                OnPackCairnInteracted(fromPlayer, marker);
+            }
+            else
+            {
+                fromPlayer.SendMessage(GlobalConstants.GeneralChatGroup, CompanionLang.For(fromPlayer, "journal-cart-out-of-reach"), EnumChatType.Notification);
             }
             return;
         }
@@ -10135,7 +10320,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             entity = serverApi.World.GetEntityById(packet.TargetEntityId);
             if (entity == null
                 || !IsTamedFox(entity)
-                || !IsOwner(entity, actionOwner)
+                || !CanTalkToCompanion(entity, actionOwner)
                 || !IsSocialActionInRange(entity, fromPlayer))
             {
                 return;
@@ -10143,11 +10328,31 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         }
 
         if (!IsTamedFox(entity)
-            || !IsOwner(entity, actionOwner)
+            || !(developerRecordRequest ? IsOwner(entity, actionOwner) : CanTalkToCompanion(entity, actionOwner))
             || (!developerRecordRequest && !IsSocialActionInRange(entity, fromPlayer)))
         {
             return;
         }
+
+        if (IsAnimalCourierActive(entity))
+        { SendState(entity, fromPlayer, "This companion is committed to an Animal Courier delivery."); return; }
+
+        bool rename = packet.Action == FoxSocialRequestAction.Rename;
+        if ((rename || packet.Action == FoxSocialRequestAction.RequestNameSuggestion) && !IsOwner(entity, fromPlayer.PlayerUID))
+        {
+            return;
+        }
+
+        if (!developerRecordRequest && !HasSharedCompanionMenu(entity, fromPlayer,
+                packet.Action is FoxSocialRequestAction.Open or FoxSocialRequestAction.OpenPerks))
+            return;
+        // A newborn naming prompt can submit without an open companion profile.
+        // The owner, range and competing-view checks still apply.
+        if (!developerRecordRequest && !rename && packRepository?.SharedPack(GetCompanionOwnerUid(entity)) != null
+            && packet.Action is not (FoxSocialRequestAction.Open or FoxSocialRequestAction.OpenPerks or FoxSocialRequestAction.OpenPack)
+            && (!socialViewByOwner.TryGetValue(fromPlayer.PlayerUID, out long social) || social != entity.EntityId)
+            && (!perkViewByOwner.TryGetValue(fromPlayer.PlayerUID, out long perk) || perk != entity.EntityId))
+            return;
 
         // Expeditions are organized at the active Pack Cart. A fox can still
         // open the shared roster, cache, and archive, but stale or hand-crafted
@@ -10192,11 +10397,11 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             return;
         }
 
-        if (IsBackpackDeliveryActive(entity)
+        if (IsCompanionTransportBusy(entity)
             && packet.Action is not FoxSocialRequestAction.Open
                 and not FoxSocialRequestAction.OpenPack)
         {
-            SendState(entity, fromPlayer, "This companion is committed to its backpack delivery.");
+            SendState(entity, fromPlayer, CompanionLang.For(fromPlayer, "notice-this-companion-is-committed-to-its-backpack-delivery"));
             return;
         }
 
@@ -10226,7 +10431,12 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         switch (packet.Action)
         {
             case FoxSocialRequestAction.Open:
+                if (socialViewByOwner.TryGetValue(fromPlayer.PlayerUID, out long previousSocial)
+                    && previousSocial != entity.EntityId)
+                    EndMenuAttention(previousSocial);
                 socialViewByOwner[fromPlayer.PlayerUID] = entity.EntityId;
+                if (GetCompanionActivityMode(entity) == CompanionActivityMode.Follow)
+                    RecordSharedFollowPlayer(entity, fromPlayer, CompanionActivityMode.Follow);
                 packViewers.Remove(fromPlayer.PlayerUID);
                 BeginMenuAttention(entity, fromPlayer.Entity);
                 EnsureFoxNumberIfNeeded(entity);
@@ -10334,6 +10544,9 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             case FoxSocialRequestAction.SetDutySubtask:
                 SetCompanionDutySubtask(entity, fromPlayer, packet.RequestedJob);
                 break;
+            case FoxSocialRequestAction.SetFollowJob:
+                SetFollowJob(entity, fromPlayer, packet.RequestedJob);
+                break;
             case FoxSocialRequestAction.SetMowLawn:
                 SetCompanionMowLawn(entity, fromPlayer, packet.RequestedJob);
                 break;
@@ -10391,7 +10604,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 fallbackPriority: 5,
                 fallbackSemanticGroup: "debug-joke") == true)
         {
-            SendState(entity, owner, "The companion has shared an animal joke.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-the-companion-has-shared-an-animal-joke"));
         }
     }
 
@@ -10405,7 +10618,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         serverChannel?.SendPacket(new CompanionThoughtPacket
         {
             TargetEntityId = entity.EntityId,
-            Text = selection.Text,
+            Text = selection.Localize(owner.LanguageCode),
             DurationMs = 5000,
             Priority = selection.Priority,
             ExpiresAtUtcMs = selection.ExpiresAtUtcMs,
@@ -10498,7 +10711,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
         RegisterFoxInPack(entity);
         packRepository?.Save();
-        SendState(entity, owner, $"A fresh name suggestion is ready: {suggestedName}.");
+        SendState(entity, owner, CompanionLang.For(owner, "notice-a-fresh-name-suggestion-is-ready", suggestedName));
         serverChannel?.SendPacket(new CompanionNameSuggestionPacket
         {
             TargetEntityId = entity.EntityId,
@@ -10513,7 +10726,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (name.Length > 32 || name.Any(char.IsControl))
         {
             SendOwnerSound(owner, CompanionSoundCue.Rejected);
-            SendState(entity, owner, "That name is too long or contains unsupported characters.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-that-name-is-too-long-or-contains-unsupported-characters"));
             return;
         }
 
@@ -10525,8 +10738,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         RegisterFoxInPack(entity);
         packRepository?.Save();
         SendState(entity, owner, string.IsNullOrWhiteSpace(name)
-            ? "Companion name cleared."
-            : $"Companion renamed to {name}.");
+            ? CompanionLang.For(owner, "notice-companion-name-cleared")
+            : CompanionLang.For(owner, "notice-companion-renamed-to", name));
     }
 
     private void SetCompanionActivity(Entity entity, IServerPlayer owner, string requestedMode, bool showFeedback = true)
@@ -10536,11 +10749,13 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             if (showFeedback)
             {
                 SendOwnerSound(owner, CompanionSoundCue.Rejected);
-                SendState(entity, owner, "Unknown activity command.");
+                SendState(entity, owner, CompanionLang.For(owner, "notice-unknown-activity-command"));
             }
             return;
         }
+        if (!HasSharedCompanionMenu(entity, owner, opening: false)) return;
         string mode = CompanionActivityMode.Normalize(requestedMode);
+        RecordSharedFollowPlayer(entity, owner, mode);
         packCartCallTargets.Remove(entity.EntityId);
         ClearAutomaticRetreat(entity, restorePreviousActivity: false);
         CancelTargetedAttack(entity);
@@ -10562,7 +10777,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 _ => "command.at_ease"
             });
             PlayActivityCommandSound(owner, mode);
-            SendState(entity, owner, $"Activity set to {CompanionActivityMode.DisplayName(mode)}.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-activity-set-to", CompanionActivityMode.DisplayName(mode, owner.LanguageCode)));
         }
     }
 
@@ -10571,7 +10786,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (!CompanionFollowDistance.IsValid(requestedDistance))
         {
             SendOwnerSound(owner, CompanionSoundCue.Rejected);
-            SendState(entity, owner, "Unknown follow distance.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-unknown-follow-distance"));
             return;
         }
         string distance = CompanionFollowDistance.Normalize(requestedDistance);
@@ -10587,7 +10802,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         packRepository?.Save();
         EmitCommandAcknowledgement(entity, owner, "command.follow_distance." + distance);
         PlayControlSetSound(owner);
-        SendState(entity, owner, $"Follow distance set to {CompanionFollowDistance.DisplayName(distance)}.");
+        SendState(entity, owner, CompanionLang.For(owner, "notice-follow-distance-set-to", CompanionFollowDistance.DisplayName(distance, owner.LanguageCode)));
     }
 
     private void SetCompanionCombatStyle(Entity entity, IServerPlayer owner, string requestedStyle, bool showFeedback = true)
@@ -10597,7 +10812,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             if (showFeedback)
             {
                 SendOwnerSound(owner, CompanionSoundCue.Rejected);
-                SendState(entity, owner, "Unknown combat style.");
+                SendState(entity, owner, CompanionLang.For(owner, "notice-unknown-combat-style"));
             }
             return;
         }
@@ -10618,7 +10833,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         {
             EmitCommandAcknowledgement(entity, owner, "command.combat." + style);
             PlayControlSetSound(owner);
-            SendState(entity, owner, $"Combat style set to {CompanionCombatStyle.DisplayName(style)}.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-combat-style-set-to", CompanionCombatStyle.DisplayName(style, owner.LanguageCode)));
         }
     }
 
@@ -10641,7 +10856,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             if (showFeedback)
             {
                 SendOwnerSound(owner, CompanionSoundCue.Rejected);
-                SendState(entity, owner, "Unknown risk tolerance.");
+                SendState(entity, owner, CompanionLang.For(owner, "notice-unknown-risk-tolerance"));
             }
             return;
         }
@@ -10657,7 +10872,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         {
             EmitCommandAcknowledgement(entity, owner, "command.risk." + tolerance);
             PlayControlSetSound(owner);
-            SendState(entity, owner, $"Risk tolerance set to {CompanionRiskTolerance.DisplayName(tolerance)}.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-risk-tolerance-set-to", CompanionRiskTolerance.DisplayName(tolerance, owner.LanguageCode)));
         }
     }
 
@@ -10681,7 +10896,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         else
         {
             SendOwnerSound(owner, CompanionSoundCue.Rejected);
-            SendState(entity, owner, "Unknown companion duty setting.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-unknown-companion-duty-setting"));
             return;
         }
 
@@ -10693,8 +10908,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (enabled) EmitCommandAcknowledgement(entity, owner, "command.duty.ground_cleanup.enabled");
         PlayControlSetSound(owner);
         SendState(entity, owner, enabled
-            ? "Ground Cleanup enabled. This companion will collect dropped items while At Ease."
-            : "Ground Cleanup disabled. This companion will leave dropped items alone while idle.");
+            ? CompanionLang.For(owner, "notice-ground-cleanup-enabled-this-companion-will-collect-dropped")
+            : CompanionLang.For(owner, "notice-ground-cleanup-disabled-this-companion-will-leave-dropped"));
     }
 
     private void SetCompanionDutySubtask(Entity entity, IServerPlayer owner, string requestedState)
@@ -10710,7 +10925,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             || !CompanionDuty.IsSubtask(parts[0]))
         {
             SendOwnerSound(owner, CompanionSoundCue.Rejected);
-            SendState(entity, owner, "Unknown companion duty option.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-unknown-companion-duty-option"));
             return;
         }
 
@@ -10718,7 +10933,10 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         MarkSocialStateDirty(entity);
         RegisterFoxInPack(entity);
         packRepository?.Save();
-        if (enabled && parts[0] != CompanionDuty.Reseeding && parts[0] != CompanionDuty.Fertilizer && parts[0] != CompanionDuty.TroughRefill) EmitCommandAcknowledgement(entity, owner, GetDutyCommandEvent(parts[0]));
+        if (enabled && parts[0] is not (CompanionDuty.Reseeding or CompanionDuty.Fertilizer
+                or CompanionDuty.TroughRefill or CompanionDuty.Knapping or CompanionDuty.ClayForming or CompanionDuty.Resin
+                or CompanionDuty.EggCollection or CompanionDuty.Scavenging))
+            EmitCommandAcknowledgement(entity, owner, GetDutyCommandEvent(parts[0]));
         PlayControlSetSound(owner);
         SendState(entity, owner, $"{CompanionDuty.DisplaySubtaskName(parts[0])} {(enabled ? "enabled" : "disabled")}.");
     }
@@ -10749,7 +10967,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         else
         {
             SendOwnerSound(owner, CompanionSoundCue.Rejected);
-            SendState(entity, owner, "Unknown companion duty setting.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-unknown-companion-duty-setting"));
             return;
         }
 
@@ -10761,8 +10979,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (enabled) EmitCommandAcknowledgement(entity, owner, "command.duty.mowing.enabled");
         PlayControlSetSound(owner);
         SendState(entity, owner, enabled
-            ? "Mow the Lawn enabled. This companion will cut ordinary grass while At Ease."
-            : "Mow the Lawn disabled. This companion will leave ordinary grass alone while idle.");
+            ? CompanionLang.For(owner, "notice-mow-the-lawn-enabled-this-companion-will-cut-ordinary-gras")
+            : CompanionLang.For(owner, "notice-mow-the-lawn-disabled-this-companion-will-leave-ordinary-g"));
     }
 
     private void SetCompanionFinishedProducts(Entity entity, IServerPlayer owner, string requestedState)
@@ -10785,7 +11003,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         else
         {
             SendOwnerSound(owner, CompanionSoundCue.Rejected);
-            SendState(entity, owner, "Unknown companion duty setting.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-unknown-companion-duty-setting"));
             return;
         }
 
@@ -10797,8 +11015,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (enabled) EmitCommandAcknowledgement(entity, owner, "command.duty.crops.enabled");
         PlayControlSetSound(owner);
         SendState(entity, owner, enabled
-            ? "Gather Finished Products enabled. This companion will collect mature crops, ripe berries, and ready mushrooms while At Ease."
-            : "Gather Finished Products disabled. This companion will leave harvestable products alone while idle.");
+            ? CompanionLang.For(owner, "notice-gather-finished-products-enabled-this-companion-will-colle")
+            : CompanionLang.For(owner, "notice-gather-finished-products-disabled-this-companion-will-leav"));
     }
 
     private void SetCompanionFlowerRemoval(Entity entity, IServerPlayer owner, string requestedState)
@@ -10812,7 +11030,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (!TryParseDutyState(requestedState, out bool enabled))
         {
             SendOwnerSound(owner, CompanionSoundCue.Rejected);
-            SendState(entity, owner, "Unknown companion duty setting.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-unknown-companion-duty-setting"));
             return;
         }
 
@@ -10824,8 +11042,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (enabled) EmitCommandAcknowledgement(entity, owner, "command.duty.flower_removal.enabled");
         PlayControlSetSound(owner);
         SendState(entity, owner, enabled
-            ? "Flower Removal enabled. This companion will remove naturally spawned flowers while At Ease."
-            : "Flower Removal disabled. This companion will leave naturally spawned flowers alone while idle.");
+            ? CompanionLang.For(owner, "notice-flower-removal-enabled-this-companion-will-remove-naturall")
+            : CompanionLang.For(owner, "notice-flower-removal-disabled-this-companion-will-leave-naturall"));
     }
 
     private void SetCompanionSnowShoveling(Entity entity, IServerPlayer owner, string requestedState)
@@ -10839,7 +11057,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (!TryParseDutyState(requestedState, out bool enabled))
         {
             SendOwnerSound(owner, CompanionSoundCue.Rejected);
-            SendState(entity, owner, "Unknown companion duty setting.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-unknown-companion-duty-setting"));
             return;
         }
 
@@ -10851,8 +11069,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (enabled) EmitCommandAcknowledgement(entity, owner, "command.duty.snow_shoveling.enabled");
         PlayControlSetSound(owner);
         SendState(entity, owner, enabled
-            ? "Snow Shoveling enabled. This companion will clear thin ground snow while At Ease."
-            : "Snow Shoveling disabled. This companion will leave thin ground snow alone while idle.");
+            ? CompanionLang.For(owner, "notice-snow-shoveling-enabled-this-companion-will-clear-thin-grou")
+            : CompanionLang.For(owner, "notice-snow-shoveling-disabled-this-companion-will-leave-thin-gro"));
     }
 
     private void SetCompanionCharcoalShoveling(Entity entity, IServerPlayer owner, string requestedState)
@@ -10866,7 +11084,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (!TryParseDutyState(requestedState, out bool enabled))
         {
             SendOwnerSound(owner, CompanionSoundCue.Rejected);
-            SendState(entity, owner, "Unknown companion duty setting.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-unknown-companion-duty-setting"));
             return;
         }
 
@@ -10878,8 +11096,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (enabled) EmitCommandAcknowledgement(entity, owner, "command.duty.snow_shoveling.enabled");
         PlayControlSetSound(owner);
         SendState(entity, owner, enabled
-            ? "Charcoal Shoveling enabled. This companion will clear completed charcoal piles into configured storage while At Ease."
-            : "Charcoal Shoveling disabled. This companion will leave charcoal piles alone while idle.");
+            ? CompanionLang.For(owner, "notice-charcoal-shoveling-enabled-this-companion-will-clear-compl")
+            : CompanionLang.For(owner, "notice-charcoal-shoveling-disabled-this-companion-will-leave-char"));
     }
 
     private void SetCompanionSnowballCollection(Entity entity, IServerPlayer owner, string requestedState)
@@ -10893,7 +11111,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (!TryParseDutyState(requestedState, out bool enabled))
         {
             SendOwnerSound(owner, CompanionSoundCue.Rejected);
-            SendState(entity, owner, "Unknown snowball collection setting.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-unknown-snowball-collection-setting"));
             return;
         }
 
@@ -10905,8 +11123,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (enabled) EmitCommandAcknowledgement(entity, owner, "command.duty.snowball_collection.enabled");
         PlayControlSetSound(owner);
         SendState(entity, owner, enabled
-            ? "Snowball collection enabled. Snow shoveling will carry the snowballs to storage."
-            : "Snowball collection disabled. Snow shoveling will clear snow without creating snowballs.");
+            ? CompanionLang.For(owner, "notice-snowball-collection-enabled-snow-shoveling-will-carry-the")
+            : CompanionLang.For(owner, "notice-snowball-collection-disabled-snow-shoveling-will-clear-sno"));
     }
 
     private void SetCompanionGeneralStorageSorting(Entity entity, IServerPlayer owner, string requestedState)
@@ -10919,7 +11137,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (!TryParseDutyState(requestedState, out bool enabled))
         {
             SendOwnerSound(owner, CompanionSoundCue.Rejected);
-            SendState(entity, owner, "Unknown storage sorting setting.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-unknown-storage-sorting-setting"));
             return;
         }
 
@@ -10930,8 +11148,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (enabled) EmitCommandAcknowledgement(entity, owner, "command.duty.general_storage_sorting.enabled");
         PlayControlSetSound(owner);
         SendState(entity, owner, enabled
-            ? "General storage sorting enabled. This companion may move stored items into matching specific boxes."
-            : "General storage sorting disabled. New pickups still use configured routing, but this companion will not rearrange stored items.");
+            ? CompanionLang.For(owner, "notice-general-storage-sorting-enabled-this-companion-may-move-st")
+            : CompanionLang.For(owner, "notice-general-storage-sorting-disabled-new-pickups-still-use-con"));
     }
 
     private static bool TryParseDutyState(string requestedState, out bool enabled)
@@ -10955,7 +11173,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
     {
         if (GetFoxPerkRank(fox, "monster-knowledge") <= 0 || serverApi == null)
         {
-            SendState(fox, owner, "This companion has not learned Monster Knowledge.");
+            SendState(fox, owner, CompanionLang.For(owner, "notice-this-companion-has-not-learned-monster-knowledge"));
             return;
         }
 
@@ -10967,7 +11185,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             .ToArray();
         if (threats.Length == 0)
         {
-            SendState(fox, owner, $"Threat survey: no known large predators within {range:0} blocks.");
+            SendState(fox, owner, CompanionLang.For(owner, "notice-threat-survey-no-known-large-predators-within-blocks", range));
             return;
         }
 
@@ -10978,7 +11196,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             string name = (threat.Code?.Path ?? "unknown creature").Replace('-', ' ');
             return $"{name} at {distance:0}m ({health:0.#}/{maxHealth:0.#} health)";
         }));
-        SendState(fox, owner, "Threat survey: " + report + ".");
+        SendState(fox, owner, CompanionLang.For(owner, "notice-threat-survey", report));
     }
 
     private static bool IsPackViewAction(int action)
@@ -10998,8 +11216,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             || action == FoxSocialRequestAction.RestoreArchivedAnimal
             || action == FoxSocialRequestAction.UnarchivePackFox
             || action == FoxSocialRequestAction.DeleteExpeditionReport
-            || action == FoxSocialRequestAction.AbandonScavengeSite
-            || action == FoxSocialRequestAction.SetCartRadiusNotifications;
+            || action == FoxSocialRequestAction.AbandonScavengeSite;
     }
 
     private static bool IsCartOnlyPackAction(int action)
@@ -11017,17 +11234,6 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
     {
         switch (packet.Action)
         {
-            case FoxSocialRequestAction.SetCartRadiusNotifications:
-                if (packRepository?.Loaded != true || !bool.TryParse(packet.RequestedJob, out bool enabled))
-                {
-                    return;
-                }
-                // The authenticated sender owns this preference. Never accept
-                // a client-supplied owner or use a selected companion's owner.
-                packRepository.SetCartRadiusNotificationsEnabled(owner.PlayerUID, enabled);
-                packRepository.Save();
-                SendPackState(owner);
-                break;
             case FoxSocialRequestAction.LocatePackFox:
                 LocatePackFox(owner, packet.RequestedJob);
                 break;
@@ -11095,41 +11301,49 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             || record == null || record.Archived
             || !string.Equals(record.OwnerUid, owner.PlayerUID, StringComparison.Ordinal))
         {
-            SendPackState(owner, "Choose an active companion to call.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-choose-an-active-companion-to-call"));
             return;
         }
         Entity? fox = FindLoadedCompanionByFoxId(foxId);
         if (fox == null || !fox.Alive || !IsTamedFox(fox) || !NativeRecoveryPublished(fox))
         {
-            SendPackState(owner, "That companion is not currently loaded. Use Restore animal to find the original and bring it near you.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-that-companion-is-not-currently-loaded-use-restore-animal"));
             return;
         }
-        if (GetCompanionOwnerUid(fox) != owner.PlayerUID || IsFoxAwayFromWorld(fox))
+        if (GetCompanionOwnerUid(fox) != owner.PlayerUID || IsFoxAwayFromWorld(fox) || IsCompanionTransportBusy(fox))
         {
-            SendPackState(owner, "That companion is unavailable for cart commands while its owner or expedition authority is unresolved.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-that-companion-is-unavailable-for-cart-commands-while-its"));
             return;
         }
         BlockPos? cartPos = GetActiveCairnPosition(owner.PlayerUID);
         if (cartPos == null)
         {
-            SendPackState(owner, "The Pack Cart is not available.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-the-pack-cart-is-not-available"));
             return;
         }
         if (cartPos.dimension != fox.Pos.Dimension)
         {
-            SendPackState(owner, "That companion and the Pack Cart are in different dimensions.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-that-companion-and-the-pack-cart-are-in-different-dimensio"));
             return;
         }
-        if (!TryGetPackCartIdleTarget(fox, out Vec3d? cartTarget) || cartTarget == null)
+        if (!TryGetPackCampTarget(fox, out Vec3d? campTarget) || campTarget == null)
         {
-            SendPackState(owner, "The Pack Cart is not currently loaded or available. Return to the cart and try again.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-the-pack-cart-is-not-currently-loaded-or-available-return"));
             return;
         }
-        Vec3d destination = FindSafeEntityPosition(cartPos, fox.Properties, fox, 2, 2) ?? cartTarget;
+        Vec3d? destination = FindSafeEntityPosition(cartPos, fox.Properties, fox, 2, 2);
+        // Preserve cart perching as its established fallback. A cairn recall
+        // needs a safe nearby standing position rather than the cart's perch.
+        if (destination == null && TryGetPackCartIdleTarget(fox, out Vec3d? cartTarget)) destination = cartTarget;
+        if (destination == null)
+        {
+            SendPackState(owner, CompanionLang.For(owner, "notice-no-safe-space-by-pack-camp"));
+            return;
+        }
         RequestCompanionHomeTravel(fox);
         packCartCallTargets[fox.EntityId] = destination;
         packRepository.Save();
-        SendPackState(owner, $"Called {GetFoxDisplayName(fox)} to the Pack Cart.");
+        SendPackState(owner, CompanionLang.For(owner, "notice-called-to-the-pack-cart", GetFoxDisplayName(fox)));
     }
 
     private static bool IsDeveloperAction(int action)
@@ -11319,7 +11533,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         ITreeAttribute status = GetDomesticationStatus(entity, true)!;
         if (!string.IsNullOrEmpty(status.GetString(ActiveRequestKey)))
         {
-            SendState(entity, owner, "Cancel the active request before generating another.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-cancel-the-active-request-before-generating-another"));
             return;
         }
 
@@ -11330,7 +11544,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         );
         if (!developerOverride && requestCooldown > 0f)
         {
-            SendState(entity, owner, $"Another request will be available in {FormatCooldown(requestCooldown)}.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-another-request-will-be-available-in", FormatCooldown(requestCooldown)));
             return;
         }
 
@@ -11356,7 +11570,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             Entity? predator = FindNearestPredator(entity);
             if (predator == null)
             {
-                SendState(entity, owner, "No nearby predator found for that test job.");
+                SendState(entity, owner, CompanionLang.For(owner, "notice-no-nearby-predator-found-for-that-test-job"));
                 return;
             }
 
@@ -11374,7 +11588,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         }
         else
         {
-            SendState(entity, owner, "Unknown test job.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-unknown-test-job"));
             return;
         }
 
@@ -11592,7 +11806,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         ITreeAttribute status = GetDomesticationStatus(entity, true)!;
         if (string.IsNullOrEmpty(status.GetString(ActiveRequestKey)))
         {
-            SendState(entity, owner, "There is no active request to cancel.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-there-is-no-active-request-to-cancel"));
             return;
         }
 
@@ -11603,7 +11817,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         );
         if (!developerOverride && cancelCooldown > 0f)
         {
-            SendState(entity, owner, $"Cancellation will be available in {FormatCooldown(cancelCooldown)}.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-cancellation-will-be-available-in", FormatCooldown(cancelCooldown)));
             return;
         }
 
@@ -11614,7 +11828,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             SetDeadline(status, CancelCooldownEndsUtcMsKey, GetFoxCancelCooldownSeconds(entity));
         }
         MarkSocialStateDirty(entity);
-        SendState(entity, owner, "Request cancelled.");
+        SendState(entity, owner, CompanionLang.For(owner, "notice-request-cancelled"));
     }
 
     private void ApplyPackTalentSnapshot(Entity entity)
@@ -11649,7 +11863,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         foreach (Entity entity in loadedFoxes.Values.ToArray())
         {
             if (IsTamedFox(entity)
-                && string.Equals(GetCompanionOwnerUid(entity), ownerUid, StringComparison.Ordinal))
+                && packRepository?.SamePack(GetCompanionOwnerUid(entity), ownerUid) == true)
             {
                 ApplyPackTalentSnapshot(entity);
                 ApplyFoxDerivedStats(entity);
@@ -11692,8 +11906,9 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             return;
         }
 
+        if (TryRegisterCourierBody(entity)) return;
         ReconcileCompletedExpeditionPresentationOnLoad(entity);
-        if (ReconcileRetainedBody(entity)) return;
+        if (TryRegisterCourierBody(entity) || ReconcileRetainedBody(entity)) return;
         ITreeAttribute? existingStatus = GetDomesticationStatus(entity);
         string existingFoxId = existingStatus?.GetString(FoxIdKey, string.Empty) ?? string.Empty;
         if (packRepository?.Loaded == true && packRepository.IsPermanentlyDeleted(existingFoxId))
@@ -11762,6 +11977,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
     internal void UnregisterLoadedFox(Entity entity, string statusLabel = "Not currently loaded")
     {
+        ForgetPriorityCompanionActivation(entity);
         ForgetPendingCompanionAdmission(entity);
         CheckpointRetainedSourceHint(entity);
         ForgetRetainedAdmissionBody(entity);
@@ -11919,6 +12135,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         UpdateMood(entity, status);
         UpdateEarlyWarning(entity, status);
         UpdateBreedingAndChildren(entity);
+        TickCompanionScavenging(entity, dt);
 
         if (IsCompanionFoodRestricted(entity))
         {
@@ -12050,7 +12267,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             SendOwnerSound(owner, CompanionSoundCue.MortalWarning);
             owner.SendMessage(
                 GlobalConstants.GeneralChatGroup,
-                $"{GetFoxDisplayName(entity)} is mortally wounded!",
+                CompanionLang.For(owner, "notice-is-mortally-wounded", GetFoxDisplayName(entity)),
                 EnumChatType.Notification
             );
         }
@@ -12344,14 +12561,14 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
     {
         if (!DeveloperMoodValues.Contains(mood, StringComparer.OrdinalIgnoreCase))
         {
-            SendState(entity, owner, "Unknown developer mood.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-unknown-developer-mood"));
             return;
         }
 
         ITreeAttribute status = GetDomesticationStatus(entity, true)!;
         if (GetRemainingSeconds(status, PackMoodOverrideEndsUtcMsKey, PackMoodOverrideRemainingKey) > 0f)
         {
-            SendState(entity, owner, "Mood is locked by a forced pack mood for another 30 seconds.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-mood-is-locked-by-a-forced-pack-mood-for-another-30-second"));
             return;
         }
 
@@ -12364,7 +12581,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             SetDeadline(status, MoodRandomEndsUtcMsKey, GetNextMoodRandomInterval(entity));
             MarkSocialStateDirty(entity);
             RegisterFoxInPack(entity);
-            SendState(entity, owner, "Mood returned to normal random behavior.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-mood-returned-to-normal-random-behavior"));
             SendPackStateToOwner(entity);
             return;
         }
@@ -12376,7 +12593,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         SetDeadline(status, MoodRandomEndsUtcMsKey, PostRequestMoodDurationSeconds);
         MarkSocialStateDirty(entity);
         RegisterFoxInPack(entity);
-        SendState(entity, owner, $"Mood forced to {mood} for five minutes.");
+        SendState(entity, owner, CompanionLang.For(owner, "notice-mood-forced-to-for-five-minutes", mood));
         SendPackStateToOwner(entity);
     }
 
@@ -12386,7 +12603,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         SetDeadline(status, RequestCooldownEndsUtcMsKey, 0f);
         SetDeadline(status, CancelCooldownEndsUtcMsKey, 0f);
         MarkSocialStateDirty(entity);
-        SendState(entity, owner, "Request and cancellation cooldowns reset.");
+        SendState(entity, owner, CompanionLang.For(owner, "notice-request-and-cancellation-cooldowns-reset"));
     }
 
     private void AdjustFoxPointsDeveloper(Entity entity, IServerPlayer owner, int delta)
@@ -12396,7 +12613,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         status.SetInt(FoxPointsKey, points);
         MarkSocialStateDirty(entity);
         RegisterFoxInPack(entity);
-        SendState(entity, owner, $"Companion points: {points}.");
+        SendState(entity, owner, CompanionLang.For(owner, "notice-companion-points", points));
         SendPackStateToOwner(entity);
     }
 
@@ -12409,7 +12626,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         }
 
         int points = packRepository?.AdjustPackPoints(ownerUid, delta) ?? 0;
-        SendState(entity, owner, $"Pack points: {points}.");
+        SendState(entity, owner, CompanionLang.For(owner, "notice-pack-points", points));
         SendPackState(owner);
     }
 
@@ -12418,14 +12635,14 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         EntityBehaviorHealth? health = entity.GetBehavior<EntityBehaviorHealth>();
         if (health == null)
         {
-            SendState(entity, owner, "This companion has no health behavior.");
+            SendState(entity, owner, CompanionLang.For(owner, "notice-this-companion-has-no-health-behavior"));
             return;
         }
 
         health.Health = Math.Min(1f, health.MaxHealth);
         health.MarkDirty();
         RegisterFoxInPack(entity);
-        SendState(entity, owner, "Companion health set to 1 for regeneration testing.");
+        SendState(entity, owner, CompanionLang.For(owner, "notice-companion-health-set-to-1-for-regeneration-testing"));
         SendPackStateToOwner(entity);
     }
 
@@ -12788,8 +13005,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         owner.SendMessage(
             GlobalConstants.GeneralChatGroup,
             recordCount == 0
-                ? "No companions were found to delete."
-                : $"Permanently deleted {recordCount} companion{(recordCount == 1 ? string.Empty : "s")}. Recovery records, active expeditions, assignments, and companion expedition history were removed.",
+                ? CompanionLang.For(owner, "notice-no-companions-were-found-to-delete")
+                : CompanionLang.For(owner, "notice-permanently-deleted-companion-recovery-records-active-expe", recordCount, (recordCount == 1 ? string.Empty : "s")),
             EnumChatType.Notification
         );
     }
@@ -13572,7 +13789,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             return;
         }
         nextEarlyWarningScanAtMs[entity.EntityId] = nowMs + EarlyWarningScanIntervalMs;
-        if (FindNearestPredator(entity) == null) return;
+        Entity? predator = FindNearestPredator(entity);
+        if (predator == null || ShouldMergeFollowThreatWithEarlyWarning(entity, predator, nowMs)) return;
 
         if (entity.Properties?.ResolvedSounds != null
             && entity.Properties.ResolvedSounds.TryGetValue("idle", out AssetLocation[]? warningSounds)
@@ -13871,7 +14089,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 continue;
             }
 
-            if (ReconcileRetainedBody(entity)) continue;
+            if (TryRegisterCourierBody(entity) || ReconcileRetainedBody(entity)) continue;
 
             string foxId = GetDomesticationStatus(entity)?.GetString(FoxIdKey, string.Empty)
                 ?? string.Empty;
@@ -13902,8 +14120,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             if (record.Archived
                 || string.Equals(record.Status, "Dead", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(record.Status, "Unowned", StringComparison.OrdinalIgnoreCase)
-                || record.Status.StartsWith("Away —", StringComparison.OrdinalIgnoreCase)
-                || record.Status.StartsWith("Leaving —", StringComparison.OrdinalIgnoreCase))
+                || record.Status.StartsWith("Away \u2014", StringComparison.OrdinalIgnoreCase)
+                || record.Status.StartsWith("Leaving \u2014", StringComparison.OrdinalIgnoreCase))
                 continue;
 
             Entity? loaded = FindLoadedCompanionForRecovery(record.FoxId);
@@ -13941,7 +14159,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (GuardForceEmergency(entity)) return;
         if (GuardNativeLinkAdmission(entity)) return;
         if (QuarantineRetiredRecoveryOriginal(entity)) return;
-        if (ReconcileRetainedBody(entity)) return;
+        if (TryRegisterCourierBody(entity) || ReconcileRetainedBody(entity)) return;
         if (serverApi == null || packRepository?.Loaded != true || !IsTamedFox(entity)
             || !TryGetCompanionSpecies(entity, out CompanionSpeciesProfile species))
         {
@@ -14069,6 +14287,13 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         record.ReseedingEnabled = IsReseedingEnabled(entity);
         record.FertilizerEnabled = IsFertilizerEnabled(entity);
         record.TroughRefillEnabled = IsTroughRefillEnabled(entity);
+        record.KnappingEnabled = IsKnappingEnabled(entity);
+        record.ClayFormingEnabled = IsClayFormingEnabled(entity);
+        record.ResinEnabled = IsResinEnabled(entity);
+        record.PitKilnPrepEnabled = IsPitKilnPrepEnabled(entity);
+        record.EggCollectionEnabled = IsEggCollectionEnabled(entity);
+        record.ScavengingEnabled = IsScavengingEnabled(entity);
+        record.FollowJobsMask = GetFollowJobsMask(entity);
         record.FinishedBerriesEnabled = IsFinishedBerriesEnabled(entity);
         record.FinishedMushroomsEnabled = IsFinishedMushroomsEnabled(entity);
         record.FlowerRemovalEnabled = IsFlowerRemovalEnabled(entity);
@@ -14174,7 +14399,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             })
             .ToList();
         record.DurableStateInitialized = true;
-        string persistedExpeditionStatus = status.GetString(ExpeditionStatusKey, string.Empty);
+        string persistedExpeditionStatus = CompanionExpeditionStatus.Normalize(status.GetString(ExpeditionStatusKey, string.Empty));
         if (!IsFoxMortallyWounded(entity)
             && string.Equals(persistedExpeditionStatus, "Mortally wounded", StringComparison.OrdinalIgnoreCase))
         {
@@ -14210,20 +14435,20 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (activeExpedition != null)
         {
             activeExpeditionStatus = !string.IsNullOrWhiteSpace(record.PendingDepartureStatus)
-                ? $"Leaving — {GetExpeditionDisplayName(activeExpedition.Type)}"
+                ? $"Leaving \u2014 {GetExpeditionDisplayName(activeExpedition.Type)}"
                 : activeExpedition.RunningLate
                 ? "Running late"
-                : $"Away — {GetExpeditionDisplayName(activeExpedition.Type)}";
+                : $"Away \u2014 {GetExpeditionDisplayName(activeExpedition.Type)}";
         }
 
-        string ledgerStatus = record.Status;
+        string ledgerStatus = CompanionExpeditionStatus.Normalize(record.Status);
         bool ledgerStatusIsAuthoritative = string.Equals(ledgerStatus, "MIA", StringComparison.OrdinalIgnoreCase)
             || string.Equals(ledgerStatus, "Mortally wounded", StringComparison.OrdinalIgnoreCase)
                 && IsFoxMortallyWounded(entity)
             || string.Equals(ledgerStatus, "Running late", StringComparison.OrdinalIgnoreCase)
             || string.Equals(ledgerStatus, "Awaiting safe return", StringComparison.OrdinalIgnoreCase)
-            || ledgerStatus.StartsWith("Away —", StringComparison.OrdinalIgnoreCase)
-            || ledgerStatus.StartsWith("Leaving —", StringComparison.OrdinalIgnoreCase);
+            || ledgerStatus.StartsWith("Away \u2014", StringComparison.OrdinalIgnoreCase)
+            || ledgerStatus.StartsWith("Leaving \u2014", StringComparison.OrdinalIgnoreCase);
         record.Status = !entity.Alive
             ? "Dead"
             : IsFoxMortallyWounded(entity) ? "Mortally wounded"
@@ -14237,7 +14462,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             string.Equals(record.Status, "MIA", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(record.Status, "Running late", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(record.Status, "Awaiting safe return", StringComparison.OrdinalIgnoreCase)
-                || record.Status.StartsWith("Away —", StringComparison.OrdinalIgnoreCase)
+                || record.Status.StartsWith("Away \u2014", StringComparison.OrdinalIgnoreCase)
         );
         record.LastSeenDay = currentDay;
         record.StatusExpiresDay = IsTransientExpeditionStatus(record.Status)
@@ -14347,6 +14572,13 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         status.SetBool(CompanionDuty.OptionKey(CompanionDuty.Reseeding), record.ReseedingEnabled);
         status.SetBool(CompanionDuty.OptionKey(CompanionDuty.Fertilizer), record.FertilizerEnabled);
         status.SetBool(CompanionDuty.OptionKey(CompanionDuty.TroughRefill), record.TroughRefillEnabled);
+        status.SetBool(CompanionDuty.OptionKey(CompanionDuty.Knapping), record.KnappingEnabled);
+        status.SetBool(CompanionDuty.OptionKey(CompanionDuty.ClayForming), record.ClayFormingEnabled);
+        status.SetBool(CompanionDuty.OptionKey(CompanionDuty.Resin), record.ResinEnabled);
+        status.SetBool(CompanionDuty.OptionKey(CompanionDuty.PitKilnPrep), record.PitKilnPrepEnabled);
+        status.SetBool(CompanionDuty.OptionKey(CompanionDuty.EggCollection), record.EggCollectionEnabled);
+        status.SetBool(CompanionDuty.OptionKey(CompanionDuty.Scavenging), record.ScavengingEnabled);
+        status.SetInt(FollowJobsMaskKey, record.FollowJobsMask & FollowJobs.All);
         status.SetBool(FinishedBerriesEnabledKey, record.FinishedBerriesEnabled);
         status.SetBool(FinishedMushroomsEnabledKey, record.FinishedMushroomsEnabled);
         status.SetBool(FlowerRemovalEnabledKey, record.FlowerRemovalEnabled);
@@ -14549,20 +14781,20 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         FoxExpeditionDefinition? definition = FoxExpeditionCatalog.Get(type);
         if (definition == null || definition.Retired)
         {
-            SendPackState(owner, "Unknown or retired expedition type.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-unknown-or-retired-expedition-type"));
             return;
         }
 
         if (!packRepository.IsExpeditionUnlocked(ownerUid, type))
         {
-            SendPackState(owner, $"{definition.Name} has not been unlocked in Pack routes.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-has-not-been-unlocked-in-pack-routes", definition.Name));
             return;
         }
         if (!packRepository.AreExpeditionPrerequisitesMet(ownerUid, type))
         {
             string requirements = string.Join(", ", definition.RequiredRouteIds
                 .Select(required => FoxExpeditionCatalog.Get(required)?.Name ?? required));
-            SendPackState(owner, $"{definition.Name} requires these routes first: {requirements}.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-requires-these-routes-first", definition.Name, requirements));
             return;
         }
 
@@ -14575,12 +14807,12 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                     : !packRepository.TryGetScavengeSite(ownerUid, scavengeSiteId, out selectedSite)
                         || packRepository.IsScavengeSiteBusy(ownerUid, scavengeSiteId)))
             {
-                SendPackState(owner, "Scout refused: choose a valid duration and an available site.");
+                SendPackState(owner, CompanionLang.For(owner, "notice-scout-refused-choose-a-valid-duration-and-an-available-sit"));
                 return;
             }
             if (selectedSite != null && FoxScavengeSites.HasLearnedAllFromOutside(selectedSite))
             {
-                SendPackState(owner, "The scouts think they have found everything they can from outside this site.");
+                SendPackState(owner, CompanionLang.For(owner, "notice-the-scouts-think-they-have-found-everything-they-can-from"));
                 return;
             }
         }
@@ -14591,7 +14823,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 || selectedSite == null || selectedSite.RemainingVisits <= 0
                 || packRepository.IsScavengeSiteBusy(ownerUid, scavengeSiteId))
             {
-                SendPackState(owner, "Scavenge refused: choose an available discovered site and search focus.");
+                SendPackState(owner, CompanionLang.For(owner, "notice-scavenge-refused-choose-an-available-discovered-site-and-s"));
                 return;
             }
         }
@@ -14599,13 +14831,13 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         RefreshLoadedFoxPackRecords();
         if (GetActiveCairnPosition(ownerUid) == null)
         {
-            SendPackState(owner, "Place a Pack Cart before starting an expedition.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-place-a-pack-cart-before-starting-an-expedition"));
             return;
         }
         if (string.Equals(type, FoxExpeditionType.SearchLost, StringComparison.Ordinal)
             && !HasRescueTarget(ownerUid))
         {
-            SendPackState(owner, "Search for lost is only available when a companion is recoverable.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-search-for-lost-is-only-available-when-a-companion-is-reco"));
             return;
         }
         if (string.Equals(type, FoxExpeditionType.SearchLost, StringComparison.Ordinal)
@@ -14614,18 +14846,18 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 || !string.Equals(targetRecord.OwnerUid, ownerUid, StringComparison.Ordinal)
                 || !IsRescueTarget(targetRecord)))
         {
-            SendPackState(owner, "Choose which recoverable companion the search party should look for.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-choose-which-recoverable-companion-the-search-party-should"));
             return;
         }
         if (packRepository.GetExpeditions(ownerUid).Count >= packRepository.GetExpeditionCapacity(ownerUid))
         {
-            SendPackState(owner, "Expedition refused: every active expedition slot is already in use.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-expedition-refused-every-active-expedition-slot-is-already"));
             return;
         }
         if (string.Equals(type, FoxExpeditionType.SearchLost, StringComparison.Ordinal)
             && packRepository.IsSearchTargetActive(ownerUid, targetFoxId))
         {
-            SendPackState(owner, "Expedition refused: a search party is already looking for that companion.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-expedition-refused-a-search-party-is-already-looking-for-t"));
             return;
         }
 
@@ -14644,15 +14876,13 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (party.Count < definition.MinimumFoxes)
         {
             SendPackState(owner,
-                $"{definition.Name} needs at least {definition.MinimumFoxes} companions to depart. "
-                + $"Only {party.Count} eligible companion{(party.Count == 1 ? " was" : "s were")} selected.");
+                CompanionLang.For(owner, "notice-needs-at-least-companions-to-depart-only-eligible-companio", definition.Name, definition.MinimumFoxes, party.Count, (party.Count == 1 ? " was" : "s were")));
             return;
         }
         if (definition.MaximumFoxes > 0 && party.Count > definition.MaximumFoxes)
         {
             SendPackState(owner,
-                $"{definition.Name} can take at most {definition.MaximumFoxes} companions. "
-                + $"Remove {party.Count - definition.MaximumFoxes} from the selected party.");
+                CompanionLang.For(owner, "notice-can-take-at-most-companions-remove-from-the-selected-party", definition.Name, definition.MaximumFoxes, party.Count - definition.MaximumFoxes));
             return;
         }
 
@@ -14663,7 +14893,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (type == FoxExpeditionType.Recruitment && GetRecruitmentPool(new FoxExpeditionRecord
             { OwnerUid = ownerUid, MemberSnapshots = memberSnapshots }).Count == 0)
         {
-            SendPackState(owner, "This party has no available adult recruitment rewards. Check its animal providers before departing.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-this-party-has-no-available-adult-recruitment-rewards-chec"));
             return;
         }
         CompanionSpeciesExpeditionBonus speciesBonus = SnapshotSpeciesTraits(type, memberSnapshots);
@@ -14690,8 +14920,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (preparationCost > GetPackPoints(ownerUid))
         {
             SendPackState(owner,
-                $"Preparing {definition.Name} costs {preparationCost} pack points; "
-                + $"the pack currently has {GetPackPoints(ownerUid)}.");
+                CompanionLang.For(owner, "notice-preparing-costs-pack-points-the-pack-currently-has", definition.Name, preparationCost, GetPackPoints(ownerUid)));
             return;
         }
         float patrolRiskReduction = !definition.IsPatrol && packRepository.IsPatrolPrepared(ownerUid)
@@ -14719,8 +14948,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 out FoxExpeditionRecord? started))
         {
             SendPackState(owner, packRepository.HasLoot(ownerUid) || packRepository.HasPendingRecruitment(ownerUid)
-                ? "Expedition refused: claim the pending pack reward before starting another."
-                : "Expedition refused: the party overlaps another expedition or no expedition slot is available.");
+                ? CompanionLang.For(owner, "notice-expedition-refused-claim-the-pending-pack-reward-before-st")
+                : CompanionLang.For(owner, "notice-expedition-refused-the-party-overlaps-another-expedition-o"));
             return;
         }
 
@@ -14739,7 +14968,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                     ownerUid, scavengeSiteId, started, scavengeFocus, blockedAtDoor))
                 {
                     packRepository.CancelNewExpedition(started, preparationCost);
-                    SendPackState(owner, "Scavenge refused: the site changed before the party could depart.");
+                    SendPackState(owner, CompanionLang.For(owner, "notice-scavenge-refused-the-site-changed-before-the-party-could-d"));
                     return;
                 }
             }
@@ -14766,7 +14995,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (patrolRiskReduction > 0f)
             packRepository.SetPatrolPrepared(ownerUid, false);
 
-        QueueExpeditionDepartures(ownerUid, party, $"Away — {GetExpeditionDisplayName(type)}");
+        QueueExpeditionDepartures(ownerUid, party, $"Away \u2014 {GetExpeditionDisplayName(type)}");
         PlayExpeditionDepartureSounds(ownerUid);
 
         packRepository.Save();
@@ -14774,12 +15003,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             or FoxExpeditionType.RuinDelve or FoxExpeditionType.ResonantDepths);
         float progress = showStrength ? Math.Clamp(expeditionStrength / targetStrength * 100f, 0f, 100f) : 0f;
         SendPackState(owner,
-            $"{GetExpeditionDisplayName(type)} expedition started with {party.Count} companion{(party.Count == 1 ? string.Empty : "s")}. "
-            + (showStrength ? $"Strength: {expeditionStrength:0.#}/{targetStrength:0.#} ({progress:0}%). " : string.Empty)
-            + (prepareExpedition ? $"Prepared for {preparationCost} pack point{(preparationCost == 1 ? string.Empty : "s")}. " : string.Empty)
-            + (patrolRiskReduction > 0f ? "The patrol's secured trails improve safety. " : string.Empty)
-            + $"Expected travel time: {FormatExpeditionHours(durationHours)}. "
-            + CompanionSpeciesTraits.SynergySummary(speciesBonus, type));
+            CompanionLang.For(owner, "notice-expedition-started-with-companion-expected-travel-time", GetExpeditionDisplayName(type), party.Count, (party.Count == 1 ? string.Empty : "s"), (showStrength ? $"Strength: {expeditionStrength:0.#}/{targetStrength:0.#} ({progress:0}%). " : string.Empty), (prepareExpedition ? $"Prepared for {preparationCost} pack point{(preparationCost == 1 ? string.Empty : "s")}. " : string.Empty), (patrolRiskReduction > 0f ? "The patrol's secured trails improve safety. " : string.Empty), FormatExpeditionHours(durationHours), CompanionSpeciesTraits.SynergySummary(speciesBonus, type)));
     }
 
     private void UnlockExpeditionRoute(IServerPlayer owner, string type)
@@ -14792,37 +15016,36 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         FoxExpeditionDefinition? definition = FoxExpeditionCatalog.Get(type);
         if (definition == null || definition.DefaultUnlocked || definition.Retired)
         {
-            SendPackState(owner, "That route does not need to be unlocked.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-that-route-does-not-need-to-be-unlocked"));
             return;
         }
         if (packRepository.IsExpeditionUnlocked(owner.PlayerUID, type))
         {
-            SendPackState(owner, $"{definition.Name} is already unlocked.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-is-already-unlocked", definition.Name));
             return;
         }
         if (!packRepository.AreExpeditionPrerequisitesMet(owner.PlayerUID, type))
         {
             string requirements = string.Join(", ", definition.RequiredRouteIds
                 .Select(required => FoxExpeditionCatalog.Get(required)?.Name ?? required));
-            SendPackState(owner, $"Unlock the prerequisite routes first: {requirements}.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-unlock-the-prerequisite-routes-first", requirements));
             return;
         }
         if (GetPackPoints(owner.PlayerUID) < definition.UnlockCost)
         {
             SendPackState(owner,
-                $"Unlocking {definition.Name} costs {definition.UnlockCost} pack points; "
-                + $"the pack currently has {GetPackPoints(owner.PlayerUID)}.");
+                CompanionLang.For(owner, "notice-unlocking-costs-pack-points-the-pack-currently-has", definition.Name, definition.UnlockCost, GetPackPoints(owner.PlayerUID)));
             return;
         }
         if (!packRepository.TryUnlockExpedition(owner.PlayerUID, type, definition.UnlockCost))
         {
-            SendPackState(owner, $"{definition.Name} could not be unlocked.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-could-not-be-unlocked", definition.Name));
             return;
         }
 
         packRepository.Save();
         SendPackState(owner,
-            $"{definition.Name} unlocked permanently for {definition.UnlockCost} pack points.");
+            CompanionLang.For(owner, "notice-unlocked-permanently-for-pack-points", definition.Name, definition.UnlockCost));
     }
 
     private void UnlockPackTalent(IServerPlayer owner, string id)
@@ -14835,18 +15058,18 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         PackTalentDefinition? talent = PackTalentCatalog.GetTalent(id);
         if (talent?.Implemented != true)
         {
-            SendPackState(owner, "That pack talent is not available yet.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-that-pack-talent-is-not-available-yet"));
             return;
         }
         if (!talent.Repeatable && packRepository.IsPackTalentUnlocked(owner.PlayerUID, id))
         {
-            SendPackState(owner, $"{talent.Name} is already unlocked.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-is-already-unlocked", talent.Name));
             return;
         }
         if (!packRepository.ArePackTalentPrerequisitesMet(owner.PlayerUID, id))
         {
             PackTalentDefinition? parent = PackTalentCatalog.GetTalent(talent.ParentId);
-            SendPackState(owner, $"Unlock {parent?.Name ?? talent.ParentId} first.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-unlock-first", parent?.Name ?? talent.ParentId));
             return;
         }
         int cost = talent.Repeatable
@@ -14855,13 +15078,12 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (GetPackPoints(owner.PlayerUID) < cost)
         {
             SendPackState(owner,
-                $"Unlocking {talent.Name} costs {cost} pack points; "
-                + $"the pack currently has {GetPackPoints(owner.PlayerUID)}.");
+                CompanionLang.For(owner, "notice-unlocking-costs-pack-points-the-pack-currently-has", talent.Name, cost, GetPackPoints(owner.PlayerUID)));
             return;
         }
         if (!packRepository.TryUnlockPackTalent(owner.PlayerUID, id, cost))
         {
-            SendPackState(owner, $"{talent.Name} could not be unlocked.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-could-not-be-unlocked", talent.Name));
             return;
         }
 
@@ -14869,11 +15091,11 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         packRepository.Save();
         SendPackState(owner,
             talent.Repeatable
-                ? $"{talent.Name} rank {packRepository.GetPackTalentRank(owner.PlayerUID, id)} purchased permanently for {cost} pack points."
-                : $"{talent.Name} unlocked permanently for {cost} pack points.");
+                ? CompanionLang.For(owner, "notice-rank-purchased-permanently-for-pack-points", talent.Name, packRepository.GetPackTalentRank(owner.PlayerUID, id), cost)
+                : CompanionLang.For(owner, "notice-unlocked-permanently-for-pack-points", talent.Name, cost));
     }
 
-    private static int GetNextRepeatablePackTalentCost(int rank)
+    internal static int GetNextRepeatablePackTalentCost(int rank)
     {
         return rank >= int.MaxValue ? int.MaxValue : Math.Max(1, rank + 1);
     }
@@ -14906,7 +15128,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
         foreach (Entity fox in loadedCompanions)
         {
-            if (!fox.Alive || !IsTamedFox(fox) || IsFoxAwayFromWorld(fox) || IsFoxIncapacitated(fox))
+            if (!fox.Alive || !IsTamedFox(fox) || IsFoxAwayFromWorld(fox) || IsFoxIncapacitated(fox)
+                || IsCompanionTransportBusy(fox))
             {
                 continue;
             }
@@ -14948,7 +15171,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
             if (GetCompanionActivityMode(fox) != CompanionActivityMode.ReturnHome)
             {
-                RequestCompanionHomeTravel(fox);
+                RequestCompanionHomeTravel(fox, routineWorkCartReturn: true);
                 continue;
             }
 
@@ -15035,8 +15258,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         owner.SendMessage(
             GlobalConstants.GeneralChatGroup,
             returnedCount == 1
-                ? "Your companion expedition party has returned. The Pack Cart holds its trip report."
-                : $"{returnedCount} companion expedition parties have returned. The Pack Cart holds their trip reports.",
+                ? CompanionLang.For(owner, "notice-your-companion-expedition-party-has-returned-the-pack-cart")
+                : CompanionLang.For(owner, "notice-companion-expedition-parties-have-returned-the-pack-cart-h", returnedCount),
             EnumChatType.Notification
         );
     }
@@ -15150,7 +15373,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 || record == null
                 || !string.Equals(record.OwnerUid, ownerUid, StringComparison.Ordinal))
             {
-                refusal = "One of the selected companions is not part of this pack.";
+                refusal = "Only your own companions can join an expedition you launch.";
                 return false;
             }
 
@@ -16326,7 +16549,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                     .Select(record => record.PendingReturnAtUtcMs + ExpeditionReturnStaggerMs))
                 .DefaultIfEmpty(0)
                 .Max());
-        string leavingStatus = awayStatus.Replace("Away —", "Leaving —", StringComparison.OrdinalIgnoreCase);
+        string leavingStatus = CompanionExpeditionStatus.Normalize(awayStatus).Replace("Away \u2014", "Leaving \u2014", StringComparison.OrdinalIgnoreCase);
         string[] selectedFoxIds = foxIds.ToArray();
         string departureMomentFoxId = selectedFoxIds.FirstOrDefault(foxId =>
         {
@@ -16438,10 +16661,11 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             return;
         }
 
+        statusLabel = CompanionExpeditionStatus.Normalize(statusLabel);
         if (record.MissingContentArchive?.Active == true) return;
         if (HandleRetainedExpeditionStatus(ownerUid, foxId, statusLabel, record)) return;
         bool departureMoment = record.PendingDepartureMoment;
-        if (statusLabel.StartsWith("Away —", StringComparison.OrdinalIgnoreCase)) RecordWellbeingDeparture(record);
+        if (statusLabel.StartsWith("Away \u2014", StringComparison.OrdinalIgnoreCase)) RecordWellbeingDeparture(record);
         record.Status = statusLabel;
         record.PendingDepartureStatus = string.Empty;
         record.PendingDepartureAtUtcMs = 0;
@@ -16469,7 +16693,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             return;
         }
 
-        if (departureMoment && statusLabel.StartsWith("Away —", StringComparison.OrdinalIgnoreCase)
+        if (departureMoment && statusLabel.StartsWith("Away \u2014", StringComparison.OrdinalIgnoreCase)
             && serverApi.World.PlayerByUid(ownerUid) is IServerPlayer departureOwner)
         {
             EmitDialogueEvent(entity, departureOwner, "expedition.depart", string.Empty, CompanionDialoguePriority.High);
@@ -16477,7 +16701,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
         bool remainsAway = string.Equals(statusLabel, "MIA", StringComparison.OrdinalIgnoreCase)
             || string.Equals(statusLabel, "Running late", StringComparison.OrdinalIgnoreCase)
-            || statusLabel.StartsWith("Away —", StringComparison.OrdinalIgnoreCase);
+            || statusLabel.StartsWith("Away \u2014", StringComparison.OrdinalIgnoreCase);
         if (!remainsAway
             && IsFoxAwayFromWorld(entity)
             && !TryPlaceReturningFoxSafely(entity, ownerUid))
@@ -16520,7 +16744,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             entity,
             string.Equals(statusLabel, "MIA", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(statusLabel, "Running late", StringComparison.OrdinalIgnoreCase)
-                || statusLabel.StartsWith("Away —", StringComparison.OrdinalIgnoreCase)
+                || statusLabel.StartsWith("Away \u2014", StringComparison.OrdinalIgnoreCase)
         );
 
         EntityBehaviorHealth? health = entity.GetBehavior<EntityBehaviorHealth>();
@@ -17855,8 +18079,12 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             return null;
         }
 
+        string accountUid = packRepository.PackAccount(ownerUid);
+        IEnumerable<FoxPackCairnRecord> camps = packRepository.GetCairnsForOwner(accountUid);
+        if (packRepository.SharedPack(ownerUid) is SharedCompanionPack shared)
+            camps = camps.Concat(shared.Members.Where(uid=>uid!=accountUid).SelectMany(uid=>packRepository.GetCairnsForOwner(uid)).Where(marker => !marker.IsPackCart));
         bool removedInvalidRecord = false;
-        foreach (FoxPackCairnRecord cairn in packRepository.GetCairnsForOwner(ownerUid))
+        foreach (FoxPackCairnRecord cairn in camps)
         {
             BlockPos pos = new(cairn.X, cairn.Y, cairn.Z, cairn.Dimension);
             if (serverApi.World.BlockAccessor.GetChunkAtBlockPos(pos) == null)
@@ -17868,7 +18096,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             if (block.Code != null && IsPackMarkerCode(block.Code))
             {
                 PackCartOwnershipResolution ownership = ResolvePackCartOwnership(pos, applyRepairs: true);
-                if (string.Equals(ownership.OwnerUid, ownerUid, StringComparison.Ordinal))
+                if (packRepository.SamePack(ownership.OwnerUid, ownerUid))
                 {
                     return pos;
                 }
@@ -17888,7 +18116,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
         if (discoverNearby)
         {
-            BlockPos? discovered = DiscoverNearbyPackCart(ownerUid);
+            BlockPos? discovered = DiscoverNearbyPackCart(accountUid);
             if (discovered != null) return discovered;
         }
         return null;
@@ -17944,6 +18172,22 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         return string.Equals(recovered.OwnerUid, ownerUid, StringComparison.Ordinal)
             ? nearest
             : null;
+    }
+
+    private bool TryGetPackCampTarget(Entity fox, out Vec3d? target)
+    {
+        target = null;
+        if (serverApi == null || packRepository?.Loaded != true) return false;
+        string ownerUid = GetCompanionOwnerUid(fox);
+        if (string.IsNullOrWhiteSpace(ownerUid)) return false;
+        BlockPos? marker = GetActiveCairnPosition(ownerUid, discoverNearby: true);
+        if (marker == null || marker.dimension != fox.Pos.Dimension
+            || serverApi.World.BlockAccessor.GetChunkAtBlockPos(marker) == null) return false;
+        Block block = serverApi.World.BlockAccessor.GetBlock(marker);
+        if (block.Code == null || !IsPackMarkerCode(block.Code)) return false;
+        double markerHeight = block.Code.Path == PackCairnBlockPath ? .625 : 1.22;
+        target = new Vec3d(marker.X + .5, marker.InternalY + markerHeight, marker.Z + .5);
+        return true;
     }
 
     internal bool TryGetPackCartIdleTarget(Entity fox, out Vec3d? target)
@@ -18208,7 +18452,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             : selectedStacks.Where(key => !string.IsNullOrWhiteSpace(key)).ToHashSet(StringComparer.Ordinal);
         if (requested is { Count: 0 })
         {
-            SendPackState(owner, "Select one or more cached stacks to claim.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-select-one-or-more-cached-stacks-to-claim"));
             return;
         }
         List<byte[]> remaining = new();
@@ -18267,19 +18511,19 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             packRepository.SetCargoUnloadingActive(ownerUid, false);
             int released = ClearPendingCartPickupJobs(ownerUid);
             packRepository.Save();
-            SendPackState(owner, $"Cart unloading stopped. {released} companion{(released == 1 ? " is" : "s are")} no longer waiting for a load. Carriers already holding cargo will finish safely.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-cart-unloading-stopped-companion-no-longer-waiting-for-a-l", released, (released == 1 ? " is" : "s are")));
             return;
         }
         if (!packRepository.HasLoot(ownerUid))
         {
-            SendPackState(owner, "The expedition cache is empty.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-the-expedition-cache-is-empty"));
             return;
         }
 
         BlockPos? cart = GetActiveCairnPosition(ownerUid);
         if (cart == null)
         {
-            SendPackState(owner, "Place a Pack Cart before asking the companions to unload expedition cargo.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-place-a-pack-cart-before-asking-the-companions-to-unload-e"));
             return;
         }
         Vec3d cartCenter = new(
@@ -18289,12 +18533,12 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         );
         if (!TryGetPackStorage(ownerUid, cart.dimension, cartCenter, out BlockPos? storage) || storage == null)
         {
-            SendPackState(owner, "Place a Pack Collection Box in the same dimension before unloading cargo with companions.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-place-a-pack-collection-box-in-the-same-dimension-before-u"));
             return;
         }
         if (!CanPackStorageAcceptAnyCachedLoot(ownerUid, storage))
         {
-            SendPackState(owner, "The Pack Collection Box has no room for the expedition cargo.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-the-pack-collection-box-has-no-room-for-the-expedition-car"));
             return;
         }
 
@@ -18305,7 +18549,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (assignedFoxes == 0 && !hasExistingCourier)
         {
             packRepository.SetCargoUnloadingActive(ownerUid, false);
-            SendPackState(owner, "No available companion is within 24 blocks of the Pack Cart to begin unloading.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-no-available-companion-is-within-24-blocks-of-the-pack-car"));
             return;
         }
 
@@ -18331,8 +18575,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 {
                     SendOwnerSound(finishedOwner, CompanionSoundCue.CargoComplete);
                     finishedOwner.SendMessage(GlobalConstants.GeneralChatGroup,
-                        "The companions have emptied the Pack Cart's expedition cache.", EnumChatType.Notification);
-                    if (packViewers.Contains(ownerUid)) SendPackState(finishedOwner, "Continuous cart unloading finished: the expedition cache is empty.");
+                        CompanionLang.For(finishedOwner, "notice-the-companions-have-emptied-the-pack-cart-s-expedition-cac"), EnumChatType.Notification);
+                    if (packViewers.Contains(ownerUid)) SendPackState(finishedOwner, CompanionLang.For(finishedOwner, "notice-continuous-cart-unloading-finished-the-expedition-cache-is"));
                 }
                 continue;
             }
@@ -18350,8 +18594,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 if (serverApi.World.PlayerByUid(ownerUid) is IServerPlayer fullOwner)
                 {
                     fullOwner.SendMessage(GlobalConstants.GeneralChatGroup,
-                        "Continuous cart unloading stopped because the Pack Collection Box has no room.", EnumChatType.Notification);
-                    if (packViewers.Contains(ownerUid)) SendPackState(fullOwner, "Unloading stopped: make room in the Pack Collection Box, then start it again.");
+                        CompanionLang.For(fullOwner, "notice-continuous-cart-unloading-stopped-because-the-pack-collect"), EnumChatType.Notification);
+                    if (packViewers.Contains(ownerUid)) SendPackState(fullOwner, CompanionLang.For(fullOwner, "notice-unloading-stopped-make-room-in-the-pack-collection-box-the"));
                 }
                 continue;
             }
@@ -18512,13 +18756,13 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (reward == null)
         {
             SendOwnerSound(owner, CompanionSoundCue.Rejected);
-            SendPackState(owner, "There is no recruitment result waiting to be claimed.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-there-is-no-recruitment-result-waiting-to-be-claimed"));
             return;
         }
 
         if (!string.Equals(reward.OwnerUid, ownerUid, StringComparison.Ordinal) || !packRepository.Loaded)
         {
-            SendPackState(owner, "This recruitment result cannot be claimed by this player.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-this-recruitment-result-cannot-be-claimed-by-this-player"));
             return;
         }
         if (TryGetRecruitmentDimensionRefusal(owner, reward, out string dimensionRefusal))
@@ -18536,9 +18780,9 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             {
                 packRepository.ClearRecruitmentReceipt(ownerUid, reward.ClaimFoxId);
                 packRepository.Save();
-                SendPackState(owner, "This recruitment result already joined your pack.");
+                SendPackState(owner, CompanionLang.For(owner, "notice-this-recruitment-result-already-joined-your-pack"));
             }
-            else SendPackState(owner, "This recruitment claim was interrupted. Its result is preserved; recovery must be checked before another animal can be created.");
+            else SendPackState(owner, CompanionLang.For(owner, "notice-this-recruitment-claim-was-interrupted-its-result-is-prese"));
             return;
         }
         if (string.IsNullOrWhiteSpace(reward.ClaimFoxId)) reward.ClaimFoxId = Guid.NewGuid().ToString("N");
@@ -18548,7 +18792,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         catch (Exception e)
         {
             serverApi.Logger.Error("[FeralKinshipCompanions] Recruitment claim interrupted for {0}: {1}", reward.ClaimFoxId, e);
-            SendPackState(owner, "The recruitment result is preserved after an interrupted claim. No automatic replacement will be created.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-the-recruitment-result-is-preserved-after-an-interrupted-c"));
             return;
         }
         if (recruit == null)
@@ -18559,7 +18803,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 return;
             }
             SendOwnerSound(owner, CompanionSoundCue.Rejected);
-            SendPackState(owner, $"The recruitment result is still waiting: {failure}");
+            SendPackState(owner, CompanionLang.For(owner, "notice-the-recruitment-result-is-still-waiting", failure));
             return;
         }
 
@@ -18572,7 +18816,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 ? GetRecruitmentDisplayName(species, variant).ToLowerInvariant()
                 : "companion";
         SendOwnerSound(owner, CompanionSoundCue.RecruitmentSuccess);
-        SendPackState(owner, $"Claimed recruitment. A tamed {rewardName} joined your pack in a safe habitat nearby.");
+        SendPackState(owner, CompanionLang.For(owner, "notice-claimed-recruitment-a-tamed-joined-your-pack-in-a-safe-hab", rewardName));
     }
 
     private void AddPackLootDeveloper(IServerPlayer owner, string type, IEnumerable<string> selectedFoxIds)
@@ -18588,13 +18832,13 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             RefreshLoadedFoxPackRecords();
             if (!HasRescueTarget(ownerUid))
             {
-                SendPackState(owner, "Search for lost is only available when a companion is recoverable.");
+                SendPackState(owner, CompanionLang.For(owner, "notice-search-for-lost-is-only-available-when-a-companion-is-reco"));
                 return;
             }
 
             if (packRepository.HasLoot(ownerUid) || packRepository.HasPendingRecruitment(ownerUid))
             {
-                SendPackState(owner, "Expedition refused: claim the pending pack reward before testing another.");
+                SendPackState(owner, CompanionLang.For(owner, "notice-expedition-refused-claim-the-pending-pack-reward-before-te"));
                 return;
             }
 
@@ -18615,7 +18859,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             ApplyExpeditionPerks(test);
             ExpeditionResolution resolution = ResolveCompletedExpedition(test, packRepository.GetLootBytes(ownerUid).Count);
             packRepository.Save();
-            SendPackState(owner, $"Test {GetExpeditionDisplayName(type)}: {resolution.Message}");
+            SendPackState(owner, CompanionLang.For(owner, "notice-test", GetExpeditionDisplayName(type), resolution.Message));
             return;
         }
 
@@ -18623,7 +18867,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         {
             if (packRepository.HasLoot(ownerUid) || packRepository.HasPendingRecruitment(ownerUid))
             {
-                SendPackState(owner, "Expedition refused: claim the pending pack reward before testing another.");
+                SendPackState(owner, CompanionLang.For(owner, "notice-expedition-refused-claim-the-pending-pack-reward-before-te"));
                 return;
             }
 
@@ -18644,7 +18888,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             ApplyExpeditionPerks(test);
             ExpeditionResolution resolution = ResolveCompletedExpedition(test, packRepository.GetLootBytes(ownerUid).Count);
             packRepository.Save();
-            SendPackState(owner, $"Test {GetExpeditionDisplayName(type)}: {resolution.Message}");
+            SendPackState(owner, CompanionLang.For(owner, "notice-test", GetExpeditionDisplayName(type), resolution.Message));
             return;
         }
 
@@ -18667,19 +18911,19 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             ApplyExpeditionPerks(test);
             ExpeditionResolution resolution = ResolveCompletedExpedition(test, packRepository.GetLootBytes(ownerUid).Count);
             packRepository.Save();
-            SendPackState(owner, $"Test {GetExpeditionDisplayName(type)}: {resolution.Message}");
+            SendPackState(owner, CompanionLang.For(owner, "notice-test", GetExpeditionDisplayName(type), resolution.Message));
             return;
         }
 
         if (!IsRandomLootExpedition(type))
         {
-            SendPackState(owner, "Unknown expedition type.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-unknown-expedition-type"));
             return;
         }
 
         if (packRepository.HasLoot(ownerUid) || packRepository.HasPendingRecruitment(ownerUid))
         {
-            SendPackState(owner, "Expedition refused: claim the pending pack reward before starting another.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-expedition-refused-claim-the-pending-pack-reward-before-st"));
             return;
         }
 
@@ -18709,8 +18953,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         int itemCount = GenerateExpeditionLoot(ownerUid, type, completion, party.Count);
         packRepository.Save();
         SendPackState(owner,
-            $"Test {GetExpeditionDisplayName(type)} expedition returned with {itemCount} {(itemCount == 1 ? "item" : "items")} at "
-            + $"{completion * 100f:0}% coverage. The cache is now sealed until claimed.");
+            CompanionLang.For(owner, "notice-test-expedition-returned-with-at-coverage-the-cache-is-now", GetExpeditionDisplayName(type), itemCount, (itemCount == 1 ? "item" : "items"), completion * 100f));
     }
 
     private void ForceFoxMiaDeveloper(IServerPlayer owner, IEnumerable<string> selectedFoxIds)
@@ -18723,7 +18966,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
         if (packRepository.HasLoot(ownerUid) || packRepository.HasPendingRecruitment(ownerUid))
         {
-            SendPackState(owner, "Claim the pending pack reward before forcing a companion MIA.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-claim-the-pending-pack-reward-before-forcing-a-companion-m"));
             return;
         }
 
@@ -18737,26 +18980,26 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             || !string.Equals(record.OwnerUid, ownerUid, StringComparison.Ordinal)
             || !IsExpeditionSelectableStatus(record.Status))
         {
-            SendPackState(owner, "Select exactly one available companion to force MIA.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-select-exactly-one-available-companion-to-force-mia"));
             return;
         }
 
         Entity? entity = record.EntityId > 0 ? serverApi.World.GetEntityById(record.EntityId) : null;
         if (entity == null || !IsTamedFox(entity) || !IsOwner(entity, ownerUid))
         {
-            SendPackState(owner, $"{GetFoxRecordLabel(record)} is not currently available in the world.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-is-not-currently-available-in-the-world", GetFoxRecordLabel(record)));
             return;
         }
         if (HasFoxStorageCargo(entity) || HasFoxPendingCartPickup(entity))
         {
-            SendPackState(owner, $"{GetFoxRecordLabel(record)} is busy with Collection Box cargo.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-is-busy-with-collection-box-cargo", GetFoxRecordLabel(record)));
             return;
         }
 
         SetExpeditionMemberStatus(ownerUid, record.FoxId, "MIA");
         packRepository.Save();
         SendPackState(owner,
-            $"Developer test: {GetFoxRecordLabel(record)} is now MIA. Search for lost is available.");
+            CompanionLang.For(owner, "notice-developer-test-is-now-mia-search-for-lost-is-available", GetFoxRecordLabel(record)));
     }
 
     private List<FoxPackLootItemPacket> GetPackLootItems(string ownerUid)
@@ -18799,7 +19042,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             || record.Archived
             || !record.HasLastKnownPosition)
         {
-            SendPackState(owner, "That companion has no recoverable last-known location.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-that-companion-has-no-recoverable-last-known-location"));
             return;
         }
 
@@ -18812,11 +19055,11 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 && refreshed?.EntityId > 0
                 && serverApi.World.GetEntityById(refreshed.EntityId) != null)
             {
-                SendPackState(owner, $"Located {GetFoxRecordLabel(refreshed)} near {CompanionLocationText.Format(serverApi, refreshed.LastKnownX, refreshed.LastKnownY, refreshed.LastKnownZ)}.");
+                SendPackState(owner, CompanionLang.For(owner, "notice-located-near", GetFoxRecordLabel(refreshed), CompanionLocationText.Format(serverApi, refreshed.LastKnownX, refreshed.LastKnownY, refreshed.LastKnownZ)));
             }
             else
             {
-                SendPackState(owner, $"Checked {CompanionLocationText.Format(serverApi, record.LastKnownX, record.LastKnownY, record.LastKnownZ)}, but the companion was not found in that saved chunk.");
+                SendPackState(owner, CompanionLang.For(owner, "notice-checked-but-the-companion-was-not-found-in-that-saved-chun", CompanionLocationText.Format(serverApi, record.LastKnownX, record.LastKnownY, record.LastKnownZ)));
             }
         }
 
@@ -18824,8 +19067,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         // returns. Send pending first so it cannot overwrite completion.
         SendPackState(
             owner,
-            $"Checking one saved chunk for {GetFoxRecordLabel(record)}. Last known: "
-                + $"{CompanionLocationText.Format(serverApi, record.LastKnownX, record.LastKnownY, record.LastKnownZ)}."
+            CompanionLang.For(owner, "notice-checking-one-saved-chunk-for-last-known", GetFoxRecordLabel(record), CompanionLocationText.Format(serverApi, record.LastKnownX, record.LastKnownY, record.LastKnownZ))
         );
 
         if (record.LastKnownDimension == 0)
@@ -18853,8 +19095,16 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         ITreeAttribute? status = GetDomesticationStatus(entity);
         string activeRequest = status?.GetString(ActiveRequestKey) ?? string.Empty;
         GetHealth(entity, out float currentHealth, out float maxHealth);
+        string individualOwner = GetCompanionOwnerUid(entity);
+        string foxId = status?.GetString(FoxIdKey, string.Empty) ?? string.Empty;
+        CompanionWellbeingState? wellbeing = packRepository?.TryGetRecord(foxId, out var record) == true
+            ? record?.Wellbeing?.Copy() : null;
         serverChannel?.SendPacket(new FoxSocialStatePacket
         {
+            OwnerDisplayName = serverApi?.World.PlayerByUid(individualOwner)?.PlayerName
+                ?? serverApi?.PlayerData.GetPlayerDataByUid(individualOwner)?.LastKnownPlayername ?? string.Empty,
+            OwnedByAnotherPackMember = !string.Equals(individualOwner, owner.PlayerUID, StringComparison.Ordinal),
+            Wellbeing = wellbeing,
             CanEmergencyRebuild = CanViewEmergency(owner, status?.GetString(FoxIdKey, string.Empty) ?? string.Empty),
             CanEmergencyUndo = CanUndoEmergency(owner, status?.GetString(FoxIdKey, string.Empty) ?? string.Empty),
             EmergencyReport = EmergencyUiReport(owner, status?.GetString(FoxIdKey, string.Empty) ?? string.Empty),
@@ -18871,14 +19121,16 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             ActiveRequest = GetRequestLabel(
                 entity,
                 activeRequest,
-                status?.GetString(PersonalityKey) ?? string.Empty
+                status?.GetString(PersonalityKey) ?? string.Empty,
+                owner.LanguageCode
             ),
             ProgressSeconds = status?.GetFloat(RequestProgressKey, 0f) ?? 0f,
             DurationSeconds = FoxRequestCatalog.GetDurationSeconds(activeRequest),
             LastCompleted = GetRequestLabel(
                 entity,
                 status?.GetString(LastCompletedKey) ?? string.Empty,
-                status?.GetString(PersonalityKey) ?? string.Empty
+                status?.GetString(PersonalityKey) ?? string.Empty,
+                owner.LanguageCode
             ),
             RequestCooldownSeconds = status == null
                 ? 0f
@@ -18887,8 +19139,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 ? 0f
                 : GetRemainingSeconds(status, CancelCooldownEndsUtcMsKey, CancelCooldownRemainingKey),
             Message = message,
-            PersonalitySummary = FoxPersonalityText.Summary(status?.GetString(PersonalityKey) ?? string.Empty),
-            CurrentThought = GetCurrentThoughtText(entity, status),
+            PersonalitySummary = FoxPersonalityText.Summary(status?.GetString(PersonalityKey) ?? string.Empty, owner.LanguageCode),
+            CurrentThought = GetCurrentThoughtText(entity, status, owner.LanguageCode),
             HasThreatSurvey = GetFoxPerkRank(entity, "monster-knowledge") > 0,
             CarriedItem = GetFoxStorageCargoDisplay(entity),
             SpeciesId = GetCompanionSpecies(entity).Id,
@@ -18914,6 +19166,14 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             FertilizerEnabled = IsFertilizerEnabled(entity),
             TroughRefillEnabled = IsTroughRefillEnabled(entity),
             TroughRefillRequirement = GetTroughRefillRequirement(entity),
+            KnappingEnabled = IsKnappingEnabled(entity),
+            ClayFormingEnabled = IsClayFormingEnabled(entity),
+            ResinEnabled = IsResinEnabled(entity),
+            PitKilnPrepEnabled = IsPitKilnPrepEnabled(entity),
+            EggCollectionEnabled = IsEggCollectionEnabled(entity),
+            ScavengingEnabled = IsScavengingEnabled(entity),
+            FollowJobsMask = GetFollowJobsMask(entity),
+            FollowJobsRangeRank = GetFoxPerkRank(entity, FollowJobs.RangeTalent),
             FertilizerPolicy = $"Growing crops only; nutrient target {companionConfig.FertilizerTargetNutrient:G}, dose overshoot <= {companionConfig.FertilizerMaxOvershoot:G}.",
             ReseedingStatus = GetReseedingStatus(entity),
             ReseedingThresholds = GetReseedingThresholds(),
@@ -19064,8 +19324,15 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             })
             .ToList();
 
+        string individualOwner = GetCompanionOwnerUid(entity);
         serverChannel?.SendPacket(new FoxPerkStatePacket
         {
+            PackTalents = packRepository?.GetUnlockedPackTalents(individualOwner).ToList() ?? new List<string>(),
+            PermanentRangeRank = packRepository?.GetPackTalentRank(individualOwner, "far-reaching-pack") ?? 0,
+            PermanentExpeditionCapacityRank = packRepository?.GetPackTalentRank(individualOwner, "many-trails") ?? 0,
+            AppearanceCode = entity.Code?.ToShortString() ?? string.Empty,
+            FoxId = status.GetString(FoxIdKey, string.Empty),
+            SpeciesTraining = GetSpeciesTraining(entity, species.Id),
             TargetEntityId = entity.EntityId,
             Number = status.GetInt(NumberKey, 0),
             Name = GetFoxDisplayName(entity),
@@ -19098,6 +19365,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 {
                     socialDialog.ApplyState(packet);
                 }
+                if (perkDialog?.IsOpened() == true) perkDialog.ApplyActivity(packet);
                 if (developerDialog?.IsOpened() == true)
                 {
                     developerDialog.ApplyState(packet);
@@ -19268,7 +19536,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         {
             fromPlayer.SendMessage(
                 GlobalConstants.GeneralChatGroup,
-            "Only the player who placed this companion bed can assign it.",
+            CompanionLang.For(fromPlayer, "notice-only-the-player-who-placed-this-companion-bed-can-assign-i"),
                 EnumChatType.Notification
             );
             return;
@@ -19344,7 +19612,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         FoxPackAmenityRecord? record = packRepository.GetAmenity(pos);
         if (record != null && !string.Equals(record.OwnerUid, fromPlayer.PlayerUID, StringComparison.Ordinal))
         {
-            SendFoxStorageRoutingState(fromPlayer, pos, false, "This storage destination belongs to another player's pack.");
+            SendFoxStorageRoutingState(fromPlayer, pos, false,
+                CompanionLang.For(fromPlayer, "notice-only-the-player-who-registered-this-storage-can-change-it"));
             return;
         }
 
@@ -19759,7 +20028,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (cart == null || !string.Equals(cart.OwnerUid, fromPlayer.PlayerUID, StringComparison.Ordinal))
         {
             fromPlayer.SendMessage(GlobalConstants.GeneralChatGroup,
-                "Only the player who placed this Work Cart can assign it.", EnumChatType.Notification);
+                CompanionLang.For(fromPlayer, "notice-only-the-player-who-placed-this-work-cart-can-assign-it"), EnumChatType.Notification);
             return;
         }
 
@@ -19769,6 +20038,53 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         double dz = playerPos.Z - (packet.Z + 0.5d);
         if (playerPos.Dimension != packet.Dimension || dx * dx + dy * dy + dz * dz > 64d)
         {
+            return;
+        }
+
+        if (packet.CampAction != 0)
+        {
+            if (EnsureWorkCartTools(pos) is not { } workCart
+                || !CanPlayerUseWorkCartTools(fromPlayer, pos) || !workCart.Tools.HasOpened(fromPlayer)) return;
+            ApplyWorkCampAction(workCart, cart, packet.CampAction);
+            SendFoxWorkCartState(fromPlayer, cart, "");
+            return;
+        }
+        if (packet.FieldAction != 0)
+        {
+            var fieldCart = EnsureWorkCartTools(pos);
+            if (cart.Kind != "field" || fieldCart == null
+                || !CanPlayerUseWorkCartTools(fromPlayer, pos) || !fieldCart.Tools.HasOpened(fromPlayer)) return;
+            ApplyFieldRequest(fromPlayer, fieldCart, packet.FieldAction, packet.FieldOption);
+            SendFoxWorkCartState(fromPlayer, cart, "");
+            return;
+        }
+        if (packet.SetRuins)
+        {
+            var ruinsCart = EnsureWorkCartTools(pos);
+            if (cart.Kind != "ruins" || ruinsCart == null || !CanPlayerUseWorkCartTools(fromPlayer, pos)
+                || !ruinsCart.Tools.HasOpened(fromPlayer)) return;
+            ruinsCart.Ruins.Enabled = packet.RuinsEnabled;
+            ruinsCart.Ruins.TakeBlocks = packet.RuinsTakeBlocks;
+            ruinsCart.MarkDirty(true);
+            SendFoxWorkCartState(fromPlayer, cart, "");
+            return;
+        }
+
+        if (packet.SetDigging)
+        {
+            var digCart = EnsureWorkCartTools(pos);
+            if (cart.Kind != "digging" || digCart == null
+                || !CanPlayerUseWorkCartTools(fromPlayer, pos) || !digCart.Tools.HasOpened(fromPlayer)) return;
+            if (string.IsNullOrEmpty(packet.DigMaterial)) digCart.Dig.Enabled = packet.DigEnabled;
+            else if (DigCatalog.ContainsKey(packet.DigMaterial))
+            {
+                if (packet.DigEnabled) digCart.Dig.Materials.Add(packet.DigMaterial);
+                else digCart.Dig.Materials.Remove(packet.DigMaterial);
+            }
+            else return;
+            workCartChoreQueues.Remove(WorkCartPositionKey(pos));
+            digCart.MarkDirty(true);
+            SendFoxWorkCartState(fromPlayer, cart, "");
             return;
         }
 
@@ -19827,7 +20143,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
                 double foxDx = fox.Pos.X - (cart.X + 0.5d);
                 double foxDz = fox.Pos.Z - (cart.Z + 0.5d);
-                float workRadius = GetWorkCartRadius(fox);
+                float workRadius = GetActiveWorkCartRadius(cart);
                 if (foxDx * foxDx + foxDz * foxDz > workRadius * workRadius)
                 {
                     continue;
@@ -19896,20 +20212,36 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             })
             .ToList();
 
+        var field = cart.Kind == "field" ? EnsureWorkCartTools(new BlockPos(cart.X, cart.Y, cart.Z, cart.Dimension))?.Field : null;
         serverChannel.SendPacket(new FoxWorkCartAssignmentStatePacket
         {
             X = cart.X,
             Y = cart.Y,
             Z = cart.Z,
             Dimension = cart.Dimension,
-            Radius = GetOwnerWorkCartRadius(cart.OwnerUid),
+            Radius = GetActiveWorkCartRadius(cart),
+            FieldMode = field?.Mode ?? 0,
+            FieldGather = field?.Gather ?? 0,
+            FieldRadius = field?.Radius ?? 0,
+            FieldGradeY = field?.GroundY ?? 0,
+            FieldPreviewRadius = field?.PreviewRadius ?? 0,
+            FieldPreviewY = field?.PreviewY ?? 0,
+            FieldStatus = field?.Status ?? "",
             AssignedCount = cart.AssignedFoxIds.Count,
             WorkersAtCartCount = CountWorkCartFoxesAtCart(cart),
             Candidates = candidates,
             Message = message,
             LoggingEnabled = cart.LoggingEnabled,
             WorkCartKind = string.IsNullOrWhiteSpace(cart.Kind) ? "generic" : cart.Kind,
-            ToolsSnapshot = cart.Kind is "generic" or "logging" or "quarrying" or "mining"
+            RuinsEnabled = cart.Kind == "ruins" && EnsureWorkCartTools(new BlockPos(cart.X, cart.Y, cart.Z, cart.Dimension))?.Ruins.Enabled == true,
+            RuinsTakeBlocks = cart.Kind == "ruins" && EnsureWorkCartTools(new BlockPos(cart.X, cart.Y, cart.Z, cart.Dimension))?.Ruins.TakeBlocks == true,
+            RuinsStatus = cart.Kind == "ruins" ? EnsureWorkCartTools(new BlockPos(cart.X, cart.Y, cart.Z, cart.Dimension))?.Ruins.Status ?? "" : "",
+            RuinsLootTrips = cart.Kind == "ruins" ? EnsureWorkCartTools(new BlockPos(cart.X, cart.Y, cart.Z, cart.Dimension))?.Ruins.LootTrips ?? 0 : 0,
+            RuinsExcavated = cart.Kind == "ruins" ? EnsureWorkCartTools(new BlockPos(cart.X, cart.Y, cart.Z, cart.Dimension))?.Ruins.Excavated ?? 0 : 0,
+            RuinsSalvaged = cart.Kind == "ruins" ? EnsureWorkCartTools(new BlockPos(cart.X, cart.Y, cart.Z, cart.Dimension))?.Ruins.Salvaged ?? 0 : 0,
+            DigMaterials = cart.Kind == "digging" ? DigOptions(new BlockPos(cart.X, cart.Y, cart.Z, cart.Dimension)) : new(),
+            DigEnabled = cart.Kind == "digging" && EnsureWorkCartTools(new BlockPos(cart.X, cart.Y, cart.Z, cart.Dimension))?.Dig.Enabled == true,
+            ToolsSnapshot = cart.Kind is "generic" or "logging" or "quarrying" or "mining" or "digging" or "ruins" or "field"
                 ? EnsureWorkCartTools(new BlockPos(cart.X, cart.Y, cart.Z, cart.Dimension))?.Snapshot()
                 : null
         }, owner);
@@ -20079,7 +20411,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             {
                 guidePlayer.SendMessage(
                     GlobalConstants.GeneralChatGroup,
-                    "Bramble does not need the held item. Use an empty hand for help, or sneak-interact to toggle Follow and Stay.",
+                    CompanionLang.For(guidePlayer, "notice-bramble-does-not-need-the-held-item-use-an-empty-hand-for"),
                     EnumChatType.Notification
                 );
             }
@@ -20092,7 +20424,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             && backpackOwner.Entity.Controls.Sneak
             && IsTamedFox(entity)
             && !IsCompanionJuvenile(entity)
-            && IsOwner(entity, backpackOwner.PlayerUID))
+            && CanTalkToCompanion(entity, backpackOwner.PlayerUID))
         {
             // The client sends the explicit open request. This server-side
             // interception prevents the same crouch interaction from also
@@ -20143,7 +20475,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             {
                 developerPlayer.SendMessage(
                     GlobalConstants.GeneralChatGroup,
-                    "The Companion Developer Ledger is only available in Creative mode or to server administrators.",
+                    CompanionLang.For(developerPlayer, "notice-the-companion-developer-ledger-is-only-available-in-creati"),
                     EnumChatType.Notification
                 );
                 return;
@@ -20152,7 +20484,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             {
                 developerPlayer.SendMessage(
                     GlobalConstants.GeneralChatGroup,
-                    "Use the Companion Developer Ledger on one of your living companions.",
+                    CompanionLang.For(developerPlayer, "notice-use-the-companion-developer-ledger-on-one-of-your-living-c"),
                     EnumChatType.Notification
                 );
                 return;
@@ -20258,6 +20590,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         BlockSelection blockSelection,
         ItemStack withItemStack)
     {
+        ObserveCampPlayerEdit(blockSelection?.Position, oldBlockId, true);
         if (blockSelection?.Position == null || withItemStack?.Collectible?.Code == null)
         {
             return;
@@ -20271,13 +20604,14 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         {
             if (placedAsset.Path.StartsWith(WorkCartBlockPathPrefix, StringComparison.Ordinal))
             {
-                packRepository.RegisterWorkCart(
+                var record = packRepository.RegisterWorkCart(
                     byPlayer.PlayerUID,
                     placedPosition,
                     GetWorkCartKind(placedAsset));
+                if (EnsureWorkCartTools(placedPosition) is { } workCart) RememberCampSite(workCart, record);
                 packRepository.Save();
                 byPlayer.SendMessage(GlobalConstants.GeneralChatGroup,
-                    "Work Cart placed. Right-click it to assign companions as its residents.",
+                    CompanionLang.For(byPlayer, "notice-work-cart-placed-right-click-it-to-assign-companions-as-it"),
                     EnumChatType.Notification);
             }
             else if (string.Equals(placedAsset.Path, PackCairnBlockPath, StringComparison.Ordinal)
@@ -20287,7 +20621,9 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 {
                     byPlayer.SendMessage(
                         GlobalConstants.GeneralChatGroup,
-                        "Pack Cart placed. This is now your active expedition departure and return point.",
+                        CompanionLang.For(byPlayer, placedAsset.Path == PackCairnBlockPath
+                            ? "notice-pack-cairn-placed"
+                            : "notice-pack-cart-placed-this-is-now-your-active-expedition-depart"),
                         EnumChatType.Notification
                     );
                 }
@@ -20308,7 +20644,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
                 packRepository.RegisterAmenity(byPlayer.PlayerUID, placedPosition, kind);
                 packRepository.Save();
                 byPlayer.SendMessage(GlobalConstants.GeneralChatGroup,
-                    "Communal pack space placed. Any companion in your pack may use it.", EnumChatType.Notification);
+                    CompanionLang.For(byPlayer, "notice-communal-pack-space-placed-any-companion-in-your-pack-may"), EnumChatType.Notification);
             }
             else if (placedAsset.Path.StartsWith(PackStorageBlockPathPrefix, StringComparison.Ordinal))
             {
@@ -20398,7 +20734,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         {
             player.SendMessage(
                 GlobalConstants.GeneralChatGroup,
-                    "This diagnostic tool only reads tamed Feral Kinship companions.",
+                    CompanionLang.For(player, "notice-this-diagnostic-tool-only-reads-tamed-feral-kinship-compan"),
                 EnumChatType.Notification
             );
             return;
@@ -20409,7 +20745,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         {
             player.SendMessage(
                 GlobalConstants.GeneralChatGroup,
-                "Only the companion's owner can inspect its bonuses.",
+                CompanionLang.For(player, "notice-only-the-companion-s-owner-can-inspect-its-bonuses"),
                 EnumChatType.Notification
             );
             return;
@@ -20730,7 +21066,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         return IsForcedMood(entity) ? $"{label} (f)" : label;
     }
 
-    private string GetRequestLabel(Entity entity, string request, string personality)
+    private string GetRequestLabel(Entity entity, string request, string personality, string locale = "en")
     {
         string normalized = FoxRequestCatalog.NormalizeId(request);
         string authoringRequestId = string.Equals(request, FoxRequestType.WalkDistance, StringComparison.OrdinalIgnoreCase)
@@ -20741,20 +21077,20 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         string label = dialogueService?.Resolve(
             eventId,
             FoxPersonalityText.Request(normalized, personality),
-            context) ?? FoxPersonalityText.Request(normalized, personality);
+            context, locale) ?? FoxPersonalityText.Request(normalized, personality);
         string predatorClue = GetDomesticationStatus(entity)?.GetString(PredatorTargetClueKey, string.Empty) ?? string.Empty;
         return normalized == FoxRequestType.Predator && !string.IsNullOrWhiteSpace(predatorClue)
             ? $"{label} {predatorClue}"
             : label;
     }
 
-    private string GetCurrentThoughtText(Entity entity, ITreeAttribute? status)
+    private string GetCurrentThoughtText(Entity entity, ITreeAttribute? status, string locale)
     {
         string personality = status?.GetString(PersonalityKey) ?? string.Empty;
         string mood = status == null ? string.Empty : GetMoodDisplay(entity);
         string fallback = FoxPersonalityText.Thought(personality, mood);
         CompanionDialogueContext context = CreateDialogueContext(entity, CompanionDialogueEvent.ThoughtMood);
-        return dialogueService?.Resolve(CompanionDialogueEvent.ThoughtMood, fallback, context) ?? fallback;
+        return dialogueService?.Resolve(CompanionDialogueEvent.ThoughtMood, fallback, context, locale) ?? fallback;
     }
 
     private static string Capitalize(string value)
@@ -20857,6 +21193,7 @@ internal static class FoxSocialRequestAction
     public const int CallPackFoxToCart = 58;
     public const int SetCartRadiusNotifications = 59;
     public const int RefreshBreedingStatus = 60;
+    public const int SetFollowJob = 61;
 }
 
 internal static class FoxExpeditionType
@@ -20912,6 +21249,7 @@ internal static class CompanionWhistleCommand
     public const string DutyCategory = "duty";
     public const string UtilityCategory = "utility";
     public const string DropHeldItemsCommand = "drop-held-items";
+    public const string GiveRoomCommand = "give-me-room";
 
     public static bool IsValid(string? command)
     {
@@ -20925,12 +21263,15 @@ internal static class CompanionWhistleCommand
             CombatCategory => CompanionCombatStyle.IsValid(value),
             RiskCategory => CompanionRiskTolerance.IsValid(value),
             TargetCategory => string.Equals(value, "attack", StringComparison.Ordinal),
-            DutyCategory => value is "cleanup" or "mow" or "finished" or "flowers" or "snow" or "storagesorting" or "all" or "none"
+            DutyCategory => value is "cleanup" or "mow" or "finished" or "flowers" or "snow" or "charcoal" or "storagesorting" or "all" or "none"
                 || IsCustomDutyValue(value),
-            UtilityCategory => value == DropHeldItemsCommand,
+            UtilityCategory => value is DropHeldItemsCommand or GiveRoomCommand,
             _ => false
         };
     }
+
+    public static bool IsGiveRoom(string? command)
+        => Normalize(command ?? string.Empty) == UtilityCategory + ":" + GiveRoomCommand;
 
     public static bool IsDropHeldItems(string? command)
     {
@@ -21002,22 +21343,24 @@ internal static class CompanionWhistleCommand
             var custom when IsCustomDutyValue(custom) => "Selected duties",
             "attack" => "Attack target",
             DropHeldItemsCommand => "Drop held items",
+            GiveRoomCommand => CompanionLang.Get("ui-give-me-room"),
             _ => "Unknown command"
         };
     }
 
     public static bool IsCustomDutyValue(string? value)
     {
-        return value?.StartsWith("custom-", StringComparison.Ordinal) == true
-            && int.TryParse(value[7..], out int mask)
+        bool extended = value?.StartsWith("custom2-", StringComparison.Ordinal) == true;
+        return (extended || value?.StartsWith("custom-", StringComparison.Ordinal) == true)
+            && int.TryParse(value![(extended ? 8 : 7)..], out int mask)
             && mask >= 0
-            && mask <= (CompanionDuty.SnowballCollectionBit | CompanionDuty.AllExceptSnowballsMask);
+            && mask <= (extended ? CompanionDuty.WhistleDutiesMask : (CompanionDuty.SnowballCollectionBit | CompanionDuty.AllExceptSnowballsMask));
     }
 
     public static bool TryGetDutyMask(string command, out int mask)
     {
         string value = Value(Normalize(command));
-        if (IsCustomDutyValue(value) && int.TryParse(value[7..], out mask)) return true;
+        if (IsCustomDutyValue(value) && int.TryParse(value[(value.StartsWith("custom2-", StringComparison.Ordinal) ? 8 : 7)..], out mask)) return true;
         mask = CompanionDuty.GetDutyMask(value switch
         {
             "cleanup" => CompanionDuty.GroundCleanup,
@@ -21270,6 +21613,15 @@ public sealed class FoxWorkCartAssignmentRequestPacket
     [ProtoMember(18)] public int MiningDepth;
     [ProtoMember(19)] public int MiningLength;
     [ProtoMember(20)] public bool ResumeRescuedWorkers;
+    [ProtoMember(21)] public bool SetDigging;
+    [ProtoMember(22)] public string DigMaterial = "";
+    [ProtoMember(23)] public bool DigEnabled;
+    [ProtoMember(24)] public bool SetRuins;
+    [ProtoMember(25)] public bool RuinsEnabled;
+    [ProtoMember(26)] public bool RuinsTakeBlocks;
+    [ProtoMember(27)] public int FieldAction;
+    [ProtoMember(28)] public int FieldOption;
+    [ProtoMember(29)] public int CampAction;
 }
 
 [ProtoContract]
@@ -21338,6 +21690,21 @@ public sealed class FoxWorkCartAssignmentStatePacket
     [ProtoMember(10)] public string WorkCartKind = "generic";
     [ProtoMember(11)] public int WorkersAtCartCount;
     [ProtoMember(12)] public byte[]? ToolsSnapshot;
+    [ProtoMember(13)] public List<FoxDigMaterialPacket> DigMaterials = new();
+    [ProtoMember(14)] public bool DigEnabled;
+    [ProtoMember(15)] public bool RuinsEnabled;
+    [ProtoMember(16)] public bool RuinsTakeBlocks;
+    [ProtoMember(17)] public string RuinsStatus = "";
+    [ProtoMember(18)] public int RuinsLootTrips;
+    [ProtoMember(19)] public int RuinsExcavated;
+    [ProtoMember(20)] public int RuinsSalvaged;
+    [ProtoMember(21)] public int FieldMode;
+    [ProtoMember(22)] public int FieldGather;
+    [ProtoMember(23)] public float FieldRadius;
+    [ProtoMember(24)] public int FieldGradeY;
+    [ProtoMember(25)] public float FieldPreviewRadius;
+    [ProtoMember(26)] public int FieldPreviewY;
+    [ProtoMember(27)] public string FieldStatus = "";
 }
 
 [ProtoContract]
@@ -21495,6 +21862,17 @@ public sealed class FoxSocialStatePacket
     [ProtoMember(80)] public string SpeciesSourceCode = string.Empty;
     [ProtoMember(81)] public bool SpeciesFromSavedRecord;
     [ProtoMember(82)] public string BreedingEligibility = string.Empty;
+    [ProtoMember(83)] public bool KnappingEnabled;
+    [ProtoMember(84)] public bool ClayFormingEnabled;
+    [ProtoMember(85)] public bool ResinEnabled;
+    [ProtoMember(86)] public bool PitKilnPrepEnabled;
+    [ProtoMember(87)] public bool EggCollectionEnabled;
+    [ProtoMember(88)] public bool ScavengingEnabled;
+    [ProtoMember(89)] public int FollowJobsMask;
+    [ProtoMember(90)] public int FollowJobsRangeRank;
+    [ProtoMember(91)] public CompanionWellbeingState? Wellbeing;
+    [ProtoMember(92)] public string OwnerDisplayName = string.Empty;
+    [ProtoMember(93)] public bool OwnedByAnotherPackMember;
 }
 
 [ProtoContract]
@@ -21510,6 +21888,12 @@ public sealed class FoxPerkRankEntry
 public sealed class FoxPerkStatePacket
 {
     [ProtoMember(20)] public string SpeciesBonusKey = string.Empty;
+    [ProtoMember(21)] public List<string> PackTalents = new();
+    [ProtoMember(22)] public int PermanentRangeRank;
+    [ProtoMember(23)] public int PermanentExpeditionCapacityRank;
+    [ProtoMember(24)] public string AppearanceCode = string.Empty;
+    [ProtoMember(25)] public string FoxId = string.Empty;
+    [ProtoMember(26)] public int SpeciesTraining;
     [ProtoMember(1)]
     public long TargetEntityId;
     [ProtoMember(2)]
@@ -21863,6 +22247,11 @@ public sealed partial class FoxPackRecordV2
     [ProtoMember(143)] public bool ReseedingEnabled;
     [ProtoMember(144)] public bool FertilizerEnabled;
     [ProtoMember(145)] public bool TroughRefillEnabled;
+    [ProtoMember(181)] public bool KnappingEnabled;
+    [ProtoMember(182)] public bool ClayFormingEnabled;
+    [ProtoMember(183)] public bool ResinEnabled;
+    [ProtoMember(184)] public bool PitKilnPrepEnabled;
+    [ProtoMember(185)] public bool EggCollectionEnabled;
 
 }
 
@@ -21874,7 +22263,7 @@ public sealed class FoxPackPointsRecord
 }
 
 [ProtoContract]
-public sealed class FoxPackSaveData
+public sealed partial class FoxPackSaveData
 {
     [ProtoMember(1)]
     public int Version;
@@ -21957,6 +22346,7 @@ public sealed class FoxPackCairnRecord
     [ProtoMember(6)]
     public long PlacedSequence;
     [ProtoMember(7)] public bool IsPackCart;
+    [ProtoMember(8)] public bool IsPackCairn;
 }
 
 [ProtoContract]
@@ -22243,6 +22633,8 @@ public sealed class FoxPackMemberPacket
     [ProtoMember(56)] public bool AnimalRestoreConfirmationPending;
     [ProtoMember(57)] public bool ManualRecordRestored;
     [ProtoMember(58)] public string ReturnInfo = string.Empty;
+    [ProtoMember(59)] public bool OwnedByAnotherPackMember;
+    [ProtoMember(60)] public string OwnerDisplayName = string.Empty;
 
 }
 
@@ -22321,6 +22713,8 @@ public sealed class FoxPackStatePacket
     public List<FoxScavengeSitePacket> ScavengeSites = new();
     [ProtoMember(36), System.ComponentModel.DefaultValue(true)]
     public bool CartRadiusNotificationsEnabled = true;
+    [ProtoMember(37)] public double ExpeditionStartedTotalHours;
+    [ProtoMember(38)] public double ExpeditionElapsedSeconds;
 }
 
 [ProtoContract]
@@ -22344,6 +22738,8 @@ public sealed class FoxActiveExpeditionPacket
     [ProtoMember(16)] public bool RunningLate;
     [ProtoMember(17)] public float RawCompletion;
     [ProtoMember(18)] public float OvercapRewardFactor = 1f;
+    [ProtoMember(19)] public double StartedTotalHours;
+    [ProtoMember(20)] public double ElapsedSeconds;
 }
 
 [ProtoContract]

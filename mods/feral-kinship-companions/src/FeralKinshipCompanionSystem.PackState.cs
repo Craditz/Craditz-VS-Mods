@@ -23,9 +23,9 @@ public sealed partial class FeralKinshipCompanionSystem
         pendingPackStateOwners.Remove(owner.PlayerUID);
         RefreshLoadedFoxPackRecords();
         TryResolvePendingSafeReturns(owner.PlayerUID);
-        IReadOnlyList<FoxPackRecordV2> records = packRepository?.GetRecordsForOwner(owner.PlayerUID)
+        IReadOnlyList<FoxPackRecordV2> records = packRepository?.SharedRoster(owner.PlayerUID, archived: false)
             ?? Array.Empty<FoxPackRecordV2>();
-        IReadOnlyList<FoxPackRecordV2> archivedRecords = packRepository?.GetArchivedRecordsForOwner(owner.PlayerUID)
+        IReadOnlyList<FoxPackRecordV2> archivedRecords = packRepository?.SharedRoster(owner.PlayerUID, archived: true)
             ?? Array.Empty<FoxPackRecordV2>();
         double currentDay = owner.Entity?.World.Calendar.TotalDays ?? 0d;
         bool changedTransientStatuses = false;
@@ -55,9 +55,9 @@ public sealed partial class FeralKinshipCompanionSystem
             packRepository?.Save();
         }
 
-        List<FoxPackMemberPacket> members = records.Select(record => BuildPackMemberPacket(record, currentDay)).ToList();
+        List<FoxPackMemberPacket> members = records.Select(record => BuildPackMemberPacket(record, currentDay, owner.PlayerUID)).ToList();
         List<FoxPackMemberPacket> archivedMembers = archivedRecords
-            .Select(record => BuildPackMemberPacket(record, currentDay))
+            .Select(record => BuildPackMemberPacket(record, currentDay, owner.PlayerUID))
             .ToList();
 
         IReadOnlyList<FoxExpeditionRecord> expeditions = packRepository?.GetExpeditions(owner.PlayerUID)
@@ -108,6 +108,8 @@ public sealed partial class FeralKinshipCompanionSystem
             Message = message,
             ExpeditionType = expedition?.Type ?? string.Empty,
             ExpeditionRemainingSeconds = expeditionRemainingSeconds,
+            ExpeditionStartedTotalHours = expedition?.StartedTotalHours ?? 0d,
+            ExpeditionElapsedSeconds = ExpeditionElapsedTime.LegacySeconds(expedition?.StartedUtcMs ?? 0, UtcNowMs()),
             ExpeditionSelectedFoxIds = expedition?.SelectedFoxIds?.ToList() ?? new List<string>(),
             ExpeditionStrength = expedition?.ExpeditionStrength ?? 0f,
             ExpeditionTargetStrength = expedition?.TargetStrength ?? 0f,
@@ -131,6 +133,8 @@ public sealed partial class FeralKinshipCompanionSystem
             ActiveExpeditions = expeditions.Select(active => new FoxActiveExpeditionPacket
             {
                 ExpeditionId = active.ExpeditionId,
+                StartedTotalHours = active.StartedTotalHours,
+                ElapsedSeconds = ExpeditionElapsedTime.LegacySeconds(active.StartedUtcMs, UtcNowMs()),
                 Type = active.Type,
                 RemainingSeconds = active.CompletesTotalHours > 0d
                     ? 0f
@@ -180,7 +184,7 @@ public sealed partial class FeralKinshipCompanionSystem
         }
     }
 
-    private FoxPackMemberPacket BuildPackMemberPacket(FoxPackRecordV2 record, double currentDay)
+    private FoxPackMemberPacket BuildPackMemberPacket(FoxPackRecordV2 record, double currentDay, string viewerUid)
     {
         Entity? entity = record.EntityId > 0 ? serverApi?.World.GetEntityById(record.EntityId) : null;
         GetBackpackLedgerDisplay(
@@ -215,12 +219,15 @@ public sealed partial class FeralKinshipCompanionSystem
             AnimalRestoreConfirmationPending=HasArchiveAnimalConfirmation(record),
             ManualRecordRestored=record.ManualArchiveRecordRestored,
             FoxId = record.FoxId,
+            OwnedByAnotherPackMember = !string.Equals(record.OwnerUid, viewerUid, StringComparison.Ordinal),
+            OwnerDisplayName = serverApi?.World.PlayerByUid(record.OwnerUid)?.PlayerName
+                ?? serverApi?.PlayerData.GetPlayerDataByUid(record.OwnerUid)?.LastKnownPlayername ?? string.Empty,
             EntityId = entity?.EntityId ?? 0,
-            AtCart = entity != null && TryGetPackCartIdleTarget(entity, out Vec3d? cartTarget)
+            AtCart = entity != null && TryGetPackCampTarget(entity, out Vec3d? cartTarget)
                 && cartTarget != null && entity.Pos.SquareDistanceTo(cartTarget) <= 64d,
             Number = record.Number,
             Name = record.Name,
-            Status = record.Status,
+            Status = record.Courier is {Active:true} courier ? CourierRosterStatus(courier) : record.Status,
             ReturnInfo = string.IsNullOrEmpty(record.PendingReturnStatus) || record.ReturnTransit == null ? string.Empty
                 : record.ReturnTransit.Stage + ": " + record.ReturnTransit.Failure,
             CurrentHealth = record.CurrentHealth,
@@ -273,7 +280,8 @@ public sealed partial class FeralKinshipCompanionSystem
             BackpackOccupiedSlots = backpackOccupiedSlots,
             BackpackTotalSlots = backpackTotalSlots,
             BackpackDeliveryActive = record.BackpackDeliveryActive,
-            BackpackDeliveryPhase = record.BackpackDeliveryPhase,
+            BackpackDeliveryPhase = record.BackpackDeliveryPhase == "home" && !string.IsNullOrEmpty(record.BackpackSupplyItem)
+                ? "supply-going-home" : record.BackpackDeliveryPhase,
             BackpackReturnScheduled = record.BackpackReturnDueUtcMs > 0,
             BackpackReturnRemainingSeconds = record.BackpackDeliveryActive
                 && string.Equals(record.BackpackDeliveryPhase, "wait-return", StringComparison.Ordinal)
@@ -289,12 +297,12 @@ public sealed partial class FeralKinshipCompanionSystem
         string ownerUid = owner.PlayerUID;
         if (!TryArchivePackFoxRecord(ownerUid, foxId))
         {
-            SendPackState(owner, "Only unavailable companions can be archived; expedition members must return first.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-only-unavailable-companions-can-be-archived-expedition-mem"));
             return;
         }
 
         packRepository!.Save();
-        SendPackState(owner, "Companion archived. Its history remains in Archived.");
+        SendPackState(owner, CompanionLang.For(owner, "notice-companion-archived-its-history-remains-in-archived"));
     }
 
     private bool TryArchivePackFoxRecord(string ownerUid, string foxId)
@@ -317,18 +325,18 @@ public sealed partial class FeralKinshipCompanionSystem
             || !string.Equals(record.OwnerUid, owner.PlayerUID, StringComparison.Ordinal)
             || !record.Archived)
         {
-            SendPackState(owner, "That companion is not available to restore.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-that-companion-is-not-available-to-restore"));
             return;
         }
 
         if (!packRepository.UnarchiveRecord(owner.PlayerUID, foxId))
         {
-            SendPackState(owner, "That companion could not be restored.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-that-companion-could-not-be-restored"));
             return;
         }
 
         packRepository.Save();
-        SendPackState(owner, $"Restored {GetFoxRecordLabel(record)} to the active ledger; animal status is unchanged. " + ArchiveAnimalRestorationInfo(record,out _));
+        SendPackState(owner, CompanionLang.For(owner, "notice-restored-to-the-active-ledger-animal-status-is-unchanged", GetFoxRecordLabel(record), ArchiveAnimalRestorationInfo(record,out _)));
     }
 
     private void DeleteExpeditionReport(IServerPlayer owner, long expeditionId)
@@ -336,12 +344,12 @@ public sealed partial class FeralKinshipCompanionSystem
         if (packRepository?.Loaded != true
             || !packRepository.RemoveExpeditionReport(owner.PlayerUID, expeditionId))
         {
-            SendPackState(owner, "That expedition report no longer exists.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-that-expedition-report-no-longer-exists"));
             return;
         }
 
         packRepository.Save();
-        SendPackState(owner, $"Deleted expedition report #{expeditionId}. Expedition cargo and active parties were not changed.");
+        SendPackState(owner, CompanionLang.For(owner, "notice-deleted-expedition-report-expedition-cargo-and-active-part", expeditionId));
     }
 
     private static string GetFoxDisplayName(Entity entity)

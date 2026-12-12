@@ -51,9 +51,10 @@ internal static class FoxStorageBulkInsertion
 
     internal static int Transfer(ItemSlot source, IWorldAccessor world, ItemSlot destination, int quantity)
     {
-        if (source.Itemstack == null || !TryGetRemainingCapacity(destination, source.Itemstack, out _)) return 0;
+        if (quantity <= 0 || source.Itemstack == null
+            || !TryGetRemainingCapacity(destination, source.Itemstack, out int remaining)) return 0;
         BulkTransfer? transfer = GetTransfer(destination.GetType());
-        return transfer?.Invoke(source, world, destination, quantity) ?? 0;
+        return transfer?.Invoke(source, world, destination, Math.Min(quantity, remaining)) ?? 0;
     }
 
     private static bool HasCustomCapacity(ItemSlot slot)

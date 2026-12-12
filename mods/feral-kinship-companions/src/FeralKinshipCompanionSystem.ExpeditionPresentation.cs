@@ -114,6 +114,7 @@ public sealed partial class FeralKinshipCompanionSystem
 
     private void ReconcileCompletedExpeditionPresentationOnLoad(Entity e)
     {
+        if(IsAnimalCourierActive(e))return;
         if(QuarantineRetiredRecoveryOriginal(e))return;
         if(RetainedNativeSuspension.Marker(e)?.GetString("phase")!="Complete")return;
         ReconcileCompletedExpeditionPresentation(e,CaptureExpeditionPresentationAuthority());

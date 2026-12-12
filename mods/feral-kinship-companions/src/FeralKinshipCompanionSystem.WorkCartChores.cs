@@ -31,7 +31,7 @@ public sealed partial class FeralKinshipCompanionSystem
         if (packRepository.WorkCartCount == 0 && workCartChoreQueues.Count == 0) return;
 
         List<FoxWorkCartRecord> carts = packRepository.GetAllWorkCarts()
-            .Where(cart => cart.AssignedFoxIds.Count > 0)
+            .Where(cart => cart.AssignedFoxIds.Count > 0 && cart.Kind != "ruins")
             .OrderBy(cart => WorkCartPositionKey(new BlockPos(cart.X, cart.Y, cart.Z, cart.Dimension)))
             .ToList();
         HashSet<string> active = new(StringComparer.Ordinal);
@@ -49,6 +49,8 @@ public sealed partial class FeralKinshipCompanionSystem
             string key = WorkCartPositionKey(cartPos);
             active.Add(key);
             float radius = GetOwnerWorkCartRadius(cart.OwnerUid);
+            if (cart.Kind == "field" && serverApi.World.BlockAccessor.GetBlockEntity(cartPos) is BlockEntityFeralKinshipWorkCart field)
+                radius = GetFieldRadius(field.Field, radius);
             if (!workCartChoreQueues.TryGetValue(key, out WorkCartChoreQueue? queue)
                 || Math.Abs(queue.Radius - radius) > 0.01f)
             {
@@ -78,6 +80,9 @@ public sealed partial class FeralKinshipCompanionSystem
         }
 
         IBlockAccessor blocks = serverApi.World.BlockAccessor;
+        BlockEntityFeralKinshipWorkCart? digCart = EnsureWorkCartTools(queue.CartPos);
+        WorkCartDigState? digging = digCart?.Tools.DiggingMode == true ? digCart.Dig : null;
+        var field = digCart?.FieldMode == true ? digCart.Field : null;
         while (budget > 0 && queue.ScanIndex < queue.Columns.Count)
         {
             budget--;
@@ -93,6 +98,15 @@ public sealed partial class FeralKinshipCompanionSystem
                 BlockPos pos = new(probe.X, y, probe.Z, probe.dimension);
                 Block? block = blocks.GetBlock(pos);
                 if (block == null || block.Id == 0) continue;
+                if (field != null)
+                {
+                    if (field.Mode == WorkCartFieldState.Forage && FieldGatherOption(block, blocks, pos) >= 0)
+                        queue.Add(queue.FieldForage, pos);
+                    continue;
+                }
+                if (digging?.Enabled == true && WorkCartDigState.Category(block) is string digCategory
+                    && digging.Materials.Contains(digCategory))
+                    queue.Add(queue.Digging, pos);
                 if (FeralKinshipNaturalCleanup.IsEligible(block)) queue.Add(queue.Natural, pos);
                 if (IsFinishedProductBlock(block, pos)) queue.Add(queue.Harvest, pos);
                 if (IsFlowerRemovalBlock(block)) queue.Add(queue.Flowers, pos);
@@ -208,7 +222,7 @@ public sealed partial class FeralKinshipCompanionSystem
                 queue.DroppedItems.RemoveAt(index);
                 continue;
             }
-            if (!AllowsWellbeingCargo(fox, item.Itemstack)
+            if (ShouldLeaveStoneForQuarryBuffer(fox, item) || !AllowsWellbeingCargo(fox, item.Itemstack)
                 || GetWellbeingWorkBand(fox) >= WellbeingWorkBand.LightOnly && item.Pos.SquareDistanceTo(fox.Pos) > 64)
             { index++; continue; }
             queue.DroppedItems.RemoveAt(index);
@@ -320,11 +334,13 @@ public sealed partial class FeralKinshipCompanionSystem
         public float Radius { get; }
         public List<WorkCartScanColumn> Columns { get; }
         public List<BlockPos> Natural { get; } = new();
+        public List<BlockPos> Digging { get; } = new();
         public List<BlockPos> Harvest { get; } = new();
         public List<BlockPos> Flowers { get; } = new();
         public List<BlockPos> Snow { get; } = new();
         public List<BlockPos> Charcoal { get; } = new();
         public List<BlockPos> Mowing { get; } = new();
+        public List<BlockPos> FieldForage { get; } = new();
         public List<long> DroppedItems { get; set; } = new();
         public int ScanIndex { get; set; }
         public long NextScanAtMs { get; set; }
@@ -346,7 +362,7 @@ public sealed partial class FeralKinshipCompanionSystem
         };
         public void Reset(long nextScanAtMs)
         {
-            Natural.Clear(); Harvest.Clear(); Flowers.Clear(); Snow.Clear(); Charcoal.Clear(); Mowing.Clear();
+            Digging.Clear(); Natural.Clear(); Harvest.Clear(); Flowers.Clear(); Snow.Clear(); Charcoal.Clear(); Mowing.Clear(); FieldForage.Clear();
             ScanIndex = 0;
             NextScanAtMs = nextScanAtMs;
         }

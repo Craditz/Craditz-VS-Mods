@@ -3,7 +3,7 @@
   class: "FeralKinshipPackCairn",
   entityclass: "FeralKinshipPackCart",
   shape: { base: "block/packcairn" },
-  creativeinventory: { },
+  creativeinventory: { "general": ["*"] },
   blockmaterial: "Stone",
   replaceable: 500,
   resistance: 3,

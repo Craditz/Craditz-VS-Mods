@@ -85,7 +85,7 @@ public sealed partial class FeralKinshipCompanionSystem
                 agent.GetBehavior<EntityBehaviorTaskAI>()?.TaskManager.StopTasks();
                 agent.Controls.StopAllMovement(); agent.Pos.Motion.Set(0, 0, 0);
             }
-            SendPackState(owner, "Original found; bringing it near you and checking arrival. Restoration is not complete yet.");
+            SendPackState(owner, CompanionLang.For(owner, "notice-original-found-bringing-it-near-you-and-checking-arrival-r"));
             original.TeleportToDouble(destination.X, destination.Y, destination.Z, () =>
             {
                 if (finished || !Authorized()) return;

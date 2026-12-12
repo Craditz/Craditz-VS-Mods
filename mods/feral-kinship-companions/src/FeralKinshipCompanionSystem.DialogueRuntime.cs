@@ -28,6 +28,8 @@ internal sealed class CompanionConversationExchange
     public string PersonalityB { get; set; } = "*";
     public string RoleA { get; set; } = "Generic";
     public string RoleB { get; set; } = "Generic";
+    public bool? JuvenileA { get; set; }
+    public bool? JuvenileB { get; set; }
     public string Relationship { get; set; } = string.Empty;
     public List<CompanionConversationLine> Lines { get; set; } = new();
 }
@@ -86,35 +88,36 @@ public sealed partial class FeralKinshipCompanionSystem
     {
         nextDialogueMaintenanceUtcMs = 0;
         conversationExchanges.Clear();
-        try
+        foreach (string path in new[] { "config/dialogue/dialogue-conversations.json", "config/dialogue/dialogue-conversations-juvenile.json" })
         {
-            IAsset? asset = api.Assets.TryGet(new AssetLocation(
-                "feralkinshipcompanions", "config/dialogue/dialogue-conversations.json"));
-            CompanionConversationDocument? document = asset?.ToObject<CompanionConversationDocument>();
-            foreach (CompanionConversationExchange exchange in document?.Exchanges ?? new())
+            try
             {
-                if (!string.IsNullOrWhiteSpace(exchange.Id)
-                    && exchange.Tier is >= 1 and <= 4
-                    && exchange.Lines.Count >= 2
-                    && exchange.Lines.All(line => !string.IsNullOrWhiteSpace(line.Text)))
+                IAsset? asset = api.Assets.TryGet(new AssetLocation("feralkinshipcompanions", path));
+                CompanionConversationDocument? document = asset?.ToObject<CompanionConversationDocument>();
+                foreach (CompanionConversationExchange exchange in document?.Exchanges ?? new())
                 {
-                    conversationExchanges.Add(exchange);
+                    if (!string.IsNullOrWhiteSpace(exchange.Id)
+                        && exchange.Tier is >= 1 and <= 4
+                        && exchange.Lines.Count >= 2
+                        && exchange.Lines.All(line => !string.IsNullOrWhiteSpace(line.Text)))
+                    {
+                        conversationExchanges.Add(exchange);
+                    }
                 }
             }
-            api.Logger.Notification(
-                "[FeralKinshipCompanions] Conversation catalog loaded: {0} complete exchanges (T1 {1}, T2 {2}, T3 {3}, T4 {4}).",
-                conversationExchanges.Count,
-                conversationExchanges.Count(exchange => exchange.Tier == 1),
-                conversationExchanges.Count(exchange => exchange.Tier == 2),
-                conversationExchanges.Count(exchange => exchange.Tier == 3),
-                conversationExchanges.Count(exchange => exchange.Tier == 4));
+            catch (Exception exception)
+            {
+                api.Logger.Error("[FeralKinshipCompanions] Conversation catalog {0} could not be loaded. {1}",
+                    path, exception.Message);
+            }
         }
-        catch (Exception exception)
-        {
-            api.Logger.Error(
-                "[FeralKinshipCompanions] Conversation catalog could not be loaded; conversations are disabled. {0}",
-                exception.Message);
-        }
+        api.Logger.Notification(
+            "[FeralKinshipCompanions] Conversation catalog loaded: {0} complete exchanges (T1 {1}, T2 {2}, T3 {3}, T4 {4}).",
+            conversationExchanges.Count,
+            conversationExchanges.Count(exchange => exchange.Tier == 1),
+            conversationExchanges.Count(exchange => exchange.Tier == 2),
+            conversationExchanges.Count(exchange => exchange.Tier == 3),
+            conversationExchanges.Count(exchange => exchange.Tier == 4));
     }
 
     private void MaintainDialogueRuntime(long nowUtcMs)
@@ -231,8 +234,8 @@ public sealed partial class FeralKinshipCompanionSystem
             var triggeredMatches = matches.Where(match => triggered.Contains(match.Exchange.Context)).ToList();
             if (triggeredMatches.Count > 0) matches = triggeredMatches;
         }
-        int tier = matches.Max(match => match.Exchange.Tier);
-        matches = matches.Where(match => match.Exchange.Tier == tier).ToList();
+        int tier = matches.Max(match => GetConversationSelectionTier(match.Exchange));
+        matches = matches.Where(match => GetConversationSelectionTier(match.Exchange) == tier).ToList();
         string lastContext = lastConversationContextByOwner.GetValueOrDefault(ownerUid, string.Empty);
         var differentContextMatches = matches.Where(match =>
             !match.Exchange.Context.Equals(lastContext, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -312,6 +315,8 @@ public sealed partial class FeralKinshipCompanionSystem
             EventId = active.Exchange.Id,
             LineId = active.Exchange.Id + ":" + active.NextLine,
             Text = line.Text,
+            LocalizationId = active.Exchange.Id + "." + active.NextLine,
+            Template = line.Text,
             Channel = "bubble",
             SemanticGroup = "conversation",
             Priority = CompanionDialoguePriority.Low,
@@ -359,6 +364,9 @@ public sealed partial class FeralKinshipCompanionSystem
 
     private bool MatchesExchange(CompanionConversationExchange exchange, Entity a, Entity b)
     {
+        if ((exchange.JuvenileA is bool juvenileA && IsCompanionJuvenile(a) != juvenileA)
+            || (exchange.JuvenileB is bool juvenileB && IsCompanionJuvenile(b) != juvenileB))
+            return false;
         string personalityA = GetDomesticationStatus(a)?.GetString(PersonalityKey, string.Empty) ?? string.Empty;
         string personalityB = GetDomesticationStatus(b)?.GetString(PersonalityKey, string.Empty) ?? string.Empty;
         if (exchange.PersonalityA != "*" && !exchange.PersonalityA.Equals(personalityA, StringComparison.OrdinalIgnoreCase)) return false;
@@ -380,6 +388,10 @@ public sealed partial class FeralKinshipCompanionSystem
             _ => true
         };
     }
+
+    // Keep family exchanges first, then age-specific chatter, then generic dialogue.
+    private static int GetConversationSelectionTier(CompanionConversationExchange exchange) =>
+        exchange.Tier == 4 ? 5 : (exchange.JuvenileA.HasValue || exchange.JuvenileB.HasValue ? 4 : exchange.Tier);
 
     private static bool MatchesRelationship(CompanionConversationExchange exchange, Entity a, Entity b)
     {
@@ -517,6 +529,8 @@ public sealed partial class FeralKinshipCompanionSystem
                 EventId = exchange.Id,
                 LineId = exchange.Id + ":one-sided",
                 Text = line.Text,
+                LocalizationId = exchange.Id + "." + (exchange.Lines.IndexOf(line) + 1),
+                Template = line.Text,
                 SemanticGroup = "conversation.parent-missing",
                 Priority = CompanionDialoguePriority.Medium,
                 ExpiresAtUtcMs = nowUtcMs + 10000

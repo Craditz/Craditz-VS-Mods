@@ -210,17 +210,20 @@ internal static class CompanionBreedingCatalog
     }
 
     public static bool TryGetForJuvenile(Entity entity, out CompanionBreedingDefinition definition)
+        => TryGetForJuvenile(entity.Code, out definition);
+
+    internal static bool TryGetForJuvenile(AssetLocation code, out CompanionBreedingDefinition definition)
     {
-        if (CompanionFotsaBreedingCatalog.TryGetForJuvenile(entity.Code, out definition)) return true;
+        if (CompanionFotsaBreedingCatalog.TryGetForJuvenile(code, out definition)) return true;
         definition = null!;
-        if (entity.Code == null)
+        if (code == null)
         {
             return false;
         }
 
         foreach (CompanionBreedingDefinition candidate in AllDefinitions())
         {
-            if (candidate.MatchesJuvenileCode(entity.Code))
+            if (candidate.MatchesJuvenileCode(code))
             {
                 definition = candidate;
                 return true;

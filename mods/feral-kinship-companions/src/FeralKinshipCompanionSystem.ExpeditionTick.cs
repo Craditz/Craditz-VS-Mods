@@ -26,6 +26,7 @@ public sealed partial class FeralKinshipCompanionSystem
             return;
         }
 
+        MaintainAnimalCouriers();
         MaintainNativeLinks();
         MaintainReturnTransits();
         MaintainEmergencyRebuilds();
@@ -41,6 +42,7 @@ public sealed partial class FeralKinshipCompanionSystem
         MaintainWorkCartLoggingQueues();
         MaintainWorkCartQuarries();
         MaintainCartRescue(loadedCompanions);
+        MaintainRuinsCarts();
         MaintainWorkCartChoreQueues();
         MaintainAmbientLife();
         MaintainCampAreaNotifications();
@@ -61,6 +63,7 @@ public sealed partial class FeralKinshipCompanionSystem
             nextCargoDispatchAtMs = serverApi.World.ElapsedMilliseconds + 1000;
             MaintainPackCargoUnloading();
         }
+        MaintainPriorityCompanionActivation(loadedCompanions, nowUtcMs);
         Dictionary<string, int> returnNotifications = new(StringComparer.Ordinal);
         foreach (FoxExpeditionRecord expedition in packRepository.GetActiveExpeditions().ToArray())
         {
@@ -107,10 +110,9 @@ public sealed partial class FeralKinshipCompanionSystem
                 {
                     string cause = expedition.Story?.DelayCause ?? string.Empty;
                     SendPackState(lateOwner,
-                        $"{GetExpeditionDisplayName(expedition.Type)} expedition is running late. "
-                        + (string.IsNullOrWhiteSpace(cause)
+                        CompanionLang.For(lateOwner, "notice-expedition-is-running-late", GetExpeditionDisplayName(expedition.Type), (string.IsNullOrWhiteSpace(cause)
                             ? "The companions will return when they can."
-                            : "Its field report will explain what delayed the party."));
+                            : "Its field report will explain what delayed the party.")));
                 }
                 continue;
             }

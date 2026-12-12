@@ -220,11 +220,11 @@ public sealed partial class FeralKinshipCompanionSystem
                 void WaitForResult() {
                     if (serverApi == null) return;
                     packRepository!.TryGetRecord(target.FoxId, out var current);
-                    if (current == null || LastEmergency(current)?.Id != j.Id) { failed++; SendAdminCompanionMessage(actor, target.FoxId + ": superseded by a newer rebuild"); }
-                    else if (j.Stage == "Rebuilt") { rebuilt++; SendAdminCompanionMessage(actor, target.FoxId + ": rebuilt"); }
+                    if (current == null || LastEmergency(current)?.Id != j.Id) { failed++; SendAdminCompanionMessage(actor, CompanionLang.For(actor, "notice-superseded-by-a-newer-rebuild", target.FoxId)); }
+                    else if (j.Stage == "Rebuilt") { rebuilt++; SendAdminCompanionMessage(actor, CompanionLang.For(actor, "notice-rebuilt", target.FoxId)); }
                     else if (j.Stage == "ForceFailed") { failed++; SendAdminCompanionMessage(actor, target.FoxId + ": " + j.Error); }
                     else if (++checks < 40) { AdvanceEmergencyOperation(current); serverApi.Event.RegisterCallback(_ => WaitForResult(), 100); return; }
-                    else { pending++; SendAdminCompanionMessage(actor, target.FoxId + ": saved operation continues in background. " + j.Error); }
+                    else { pending++; SendAdminCompanionMessage(actor, CompanionLang.For(actor, "notice-saved-operation-continues-in-background", target.FoxId, j.Error)); }
                     serverApi.Event.RegisterCallback(_ => Next(), 50);
                 }
                 WaitForResult();

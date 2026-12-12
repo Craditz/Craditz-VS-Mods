@@ -216,8 +216,8 @@ public sealed partial class FeralKinshipCompanionSystem
         AwardCompanionExperienceExact(companion, amount, wellbeingEligible: false);
         packRepository?.Save();
         SendState(companion, owner, advanceLevel
-            ? $"Developer progression: advanced to level {GetCompanionLevel(status)}."
-            : $"Developer progression: awarded {amount} EXP.");
+            ? CompanionLang.For(owner, "notice-developer-progression-advanced-to-level", GetCompanionLevel(status))
+            : CompanionLang.For(owner, "notice-developer-progression-awarded-exp", amount));
     }
 
     private bool HasNearbyProgressionFamily(Entity companion)

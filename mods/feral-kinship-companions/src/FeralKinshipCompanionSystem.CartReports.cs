@@ -92,17 +92,20 @@ public sealed partial class FeralKinshipCompanionSystem
         bool ore = block.BlockMaterial == EnumBlockMaterial.Ore && !QuarryFlint(block);
         bool cave = reason.Contains("opening", StringComparison.OrdinalIgnoreCase) || reason.Contains("cave", StringComparison.OrdinalIgnoreCase);
         bool remnant = reason.StartsWith("Unreachable quarry remnant", StringComparison.Ordinal);
-        if (!ore && !cave && !remnant) return;
+        bool drop = reason.StartsWith("Unreachable quarry drop", StringComparison.Ordinal)
+            || reason.StartsWith("Unreachable work cart drop", StringComparison.Ordinal);
+        if (!ore && !cave && !remnant && !drop) return;
+        if (drop) ore = false;
         // Quarry discoveries are actual exposed findings, never distant buried ore.
         if (ore && !BlockFacing.ALLFACES.Any(f => blocks.GetChunkAtBlockPos(pos.AddCopy(f)) != null
             && blocks.GetBlock(pos.AddCopy(f)).Id == 0)) return;
-        string key = ore ? "ore:" + block.Code : remnant ? "remnant:" + block.Code : "cave";
+        string key = ore ? "ore:" + block.Code : drop ? "quarry-drop" : remnant ? "remnant:" + block.Code : "cave";
         var finding = cart.Findings.FirstOrDefault(f => f.Key == key);
         bool announce = finding == null;
         if (finding == null)
         {
             if (cart.Findings.Count >= 40) return;
-            finding = new() { Key = key, Text = ore ? "Exposed ore: " + QuarryBlockName(block, pos) : remnant ? reason : "Underground opening encountered; barrier retained." };
+            finding = new() { Key = key, Text = ore ? "Exposed ore: " + QuarryBlockName(block, pos) : remnant || drop ? reason : "Underground opening encountered; barrier retained." };
             cart.Findings.Add(finding);
         }
         var point = new QuarryPoint(pos.X, pos.Y, pos.Z);
@@ -110,8 +113,7 @@ public sealed partial class FeralKinshipCompanionSystem
         if (finding.Positions.Count < 128) finding.Positions.Add(point);
         cart.MarkDirty(true);
         if (announce && serverApi.World.PlayerByUid(packRepository.GetWorkCart(cart.Pos)!.OwnerUid) is IServerPlayer owner)
-            owner.SendMessage(GlobalConstants.GeneralChatGroup, "The companions found something at " + CartReportTitle(cart.Pos)
-                + $". <a href=\"companioncart://{cart.Pos.X}/{cart.Pos.Y}/{cart.Pos.Z}/{cart.Pos.dimension}\">Open report</a>", EnumChatType.Notification);
+            owner.SendMessage(GlobalConstants.GeneralChatGroup, CompanionLang.For(owner, "notice-the-companions-found-something-at-a-href-companioncart-ope", CartReportTitle(cart.Pos), cart.Pos.X, cart.Pos.Y, cart.Pos.Z, cart.Pos.dimension), EnumChatType.Notification);
     }
 }
 internal sealed class GuiDialogCartReport : GuiDialog
@@ -129,7 +131,7 @@ internal sealed class GuiDialogCartReport : GuiDialog
         string body = findings.Length == 0 ? "No findings recorded yet." : string.Join("\n\n", findings.Skip(page * 8).Take(8));
         SingleComposer?.Dispose();
         SingleComposer = capi.Gui.CreateCompo("companion-cart-report", ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle))
-            .AddShadedDialogBG(bounds).AddDialogTitleBar(title + " report", () => TryClose()).BeginChildElements(bounds)
+            .AddCompanionDialogBG(bounds).AddDialogTitleBar(title + " report", () => TryClose()).BeginChildElements(bounds)
             .AddStaticText(body, CairoFont.WhiteSmallText(), ElementBounds.Fixed(0, 12, 630, 355))
             .AddButton("Previous", () => { page = Math.Max(0, page - 1); Compose(); return true; }, ElementBounds.Fixed(0, 385, 150, 35))
             .AddButton("Next", () => { page = Math.Min(Math.Max(0, (findings.Length - 1) / 8), page + 1); Compose(); return true; }, ElementBounds.Fixed(170, 385, 150, 35))

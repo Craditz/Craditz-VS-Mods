@@ -256,6 +256,7 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial : EntityBehavior
         // command tasks are added alongside it with higher priorities when a
         // command is active.
         taskBehavior.TaskManager.StopTasks();
+        InstallCompanionTaskFilter(taskBehavior, agent);
         string providerFoodTask = BuildProviderHeldFoodTask(profile);
         if (providerFoodTask.Length > 0)
         {
@@ -282,9 +283,16 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial : EntityBehavior
             {"code":"feralkinshipchildfamilycheck","priority":2.85,"priorityForCancel":2.85,"movespeed":0.035,"animation":"{{run}}","animationSpeed":2.0},
             {"code":"feralkinshipmoodidle","priority":1.36,"priorityForCancel":1.36,"minduration":6000,"maxduration":12000,"mincooldown":8000,"maxcooldown":18000},
             {"code":"feralkinshipfetchdroppeditem","routeStorage":true,"priority":1.40,"priorityForCancel":1.40,"animation":"{{walk}}","animationSpeed":2.2},
+            {"code":"feralkinshipgiveroom","priority":1.3615,"priorityForCancel":1.3615,"animation":"{{walk}}","animationSpeed":2.0},
             {"code":"feralkinshippackidle","priority":1.361,"priorityForCancel":1.361,"animation":"{{walk}}","animationSpeed":2.0},
             {"code":"feralkinshipfertilizer","priority":1.3635,"priorityForCancel":1.3635,"animation":"{{walk}}","animationSpeed":2.2},
+            {"code":"feralkinshipfieldwork","priority":1.41,"priorityForCancel":1.41,"animation":"{{walk}}","animationSpeed":2.2},
             {"code":"feralkinshiptroughrefill","priority":1.3634,"priorityForCancel":1.3634,"animation":"{{walk}}","animationSpeed":2.2},
+            {"code":"feralkinshipknapping","priority":1.364,"priorityForCancel":1.364,"animation":"{{walk}}","animationSpeed":2.2},
+            {"code":"feralkinshipclayforming","priority":1.3638,"priorityForCancel":1.3638,"animation":"{{walk}}","animationSpeed":2.2},
+            {"code":"feralkinshipresin","priority":1.3637,"priorityForCancel":1.3637,"animation":"{{walk}}","animationSpeed":2.2},
+            {"code":"feralkinshippitkilnprep","priority":1.3636,"priorityForCancel":1.3636,"animation":"{{walk}}","animationSpeed":2.2},
+            {"code":"feralkinshipeggcollection","priority":1.3635,"priorityForCancel":1.3635,"animation":"{{walk}}","animationSpeed":2.2},
             {"code":"feralkinshipmowgrass","priority":1.362,"priorityForCancel":1.362,"animation":"{{walk}}","animationSpeed":2.0},
             {"code":"feralkinshipreturntoden","stormMode":false,"priority":1.75,"priorityForCancel":1.75,"movespeed":0.018,"territoryDistance":36,"animation":"{{walk}}","animationSpeed":2.0},
             {"code":"feralkinshipseekfood","emergencyOnly":false,"priority":1.74,"priorityForCancel":1.74,"movespeed":0.018,"animation":"{{walk}}","animationSpeed":2.0},
@@ -356,17 +364,7 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial : EntityBehavior
         agent.Controls.StopAllMovement();
         agent.Pos.Motion.Set(0, 0, 0);
         taskBehavior.TaskManager.AllTasks.Clear();
-        if (!companionTaskFilterInstalled)
-        {
-            taskBehavior.TaskManager.OnShouldExecuteTask += task =>
-                FeralKinshipCompanionSystem.IsWhistleHoldActive(agent)
-                    ? false
-                    : FeralKinshipCompanionSystem.IsExpeditionDeparturePending(agent)
-                        ? task is AiTaskFeralKinshipExpeditionDepart
-                        : !FeralKinshipCompanionSystem.IsAmbientCompanionTask(task)
-                            || IsAmbientCompanionTaskAllowed(agent, task);
-            companionTaskFilterInstalled = true;
-        }
+        InstallCompanionTaskFilter(taskBehavior, agent);
         foreach (JsonObject taskConfig in taskConfigs)
         {
             string? taskCode = taskConfig["code"].AsString();
@@ -577,6 +575,7 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial : EntityBehavior
         return JsonObject.FromJson($$"""
         {
           "aitasks": [
+            {"code":"feralkinshipanimalcourier","priority":5.5,"priorityForCancel":5.5,"movespeed":0.045,"animation":"{{run}}","animationSpeed":2.2},
             {"code":"feralkinshipbackpackdelivery","priority":5.0,"priorityForCancel":5.0,"movespeed":0.045,"animation":"{{run}}","animationSpeed":2.2},
             {"code":"feralkinshipclearsnow","emergencyOnly":true,"priority":4.60,"priorityForCancel":4.60,"animation":"{{walk}}","animationSpeed":2.2},
             {"code":"feralkinshipexpeditiondepart","priority":4.5,"priorityForCancel":4.5,"movespeed":0.045,"animation":"{{walk}}","animationSpeed":2.2},
@@ -604,8 +603,15 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial : EntityBehavior
             {"code":"feralkinshipcartrecovery","priority":1.368,"priorityForCancel":1.368,"animation":"{{walk}}","animationSpeed":2.2},
             {"code":"feralkinshipquarry","priority":1.366,"priorityForCancel":1.366,"animation":"{{walk}}","animationSpeed":2.2},
             {"code":"feralkinshipfertilizer","priority":1.3635,"priorityForCancel":1.3635,"animation":"{{walk}}","animationSpeed":2.2},
+            {"code":"feralkinshipfieldwork","priority":1.41,"priorityForCancel":1.41,"animation":"{{walk}}","animationSpeed":2.2},
             {"code":"feralkinshiptroughrefill","priority":1.3634,"priorityForCancel":1.3634,"animation":"{{walk}}","animationSpeed":2.2},
+            {"code":"feralkinshipknapping","priority":1.364,"priorityForCancel":1.364,"animation":"{{walk}}","animationSpeed":2.2},
+            {"code":"feralkinshipclayforming","priority":1.3638,"priorityForCancel":1.3638,"animation":"{{walk}}","animationSpeed":2.2},
+            {"code":"feralkinshipresin","priority":1.3637,"priorityForCancel":1.3637,"animation":"{{walk}}","animationSpeed":2.2},
+            {"code":"feralkinshippitkilnprep","priority":1.3636,"priorityForCancel":1.3636,"animation":"{{walk}}","animationSpeed":2.2},
+            {"code":"feralkinshipeggcollection","priority":1.3635,"priorityForCancel":1.3635,"animation":"{{walk}}","animationSpeed":2.2},
             {"code":"feralkinshipmowgrass","priority":1.362,"priorityForCancel":1.362,"animation":"{{walk}}","animationSpeed":2.2},
+            {"code":"feralkinshipgiveroom","priority":1.3615,"priorityForCancel":1.3615,"animation":"{{walk}}","animationSpeed":2.0},
             {"code":"feralkinshippackidle","priority":1.361,"priorityForCancel":1.361,"animation":"{{walk}}","animationSpeed":2.0},
             {"code":"feralkinshipmoodidle","priority":1.36,"priorityForCancel":1.36,"minduration":6000,"maxduration":12000,"mincooldown":8000,"maxcooldown":18000},
             {"code":"idle","priority":1.2,"priorityForCancel":1.35,"minduration":2500,"maxduration":7500,"mincooldown":10000,"maxcooldown":50000,"animation":"{{idle}}","animationSpeed":1.25},
@@ -896,6 +902,26 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial : EntityBehavior
             () => entity.World.Rand.Next(0, 12001));
     }
 
+    private void InstallCompanionTaskFilter(EntityBehaviorTaskAI taskBehavior, EntityAgent agent)
+    {
+        if (companionTaskFilterInstalled) return;
+
+        // Use the same gate for task starts and tasks already in flight. A
+        // juvenile can have source ambient tasks as well as Companion tasks.
+        taskBehavior.TaskManager.OnShouldExecuteTask += task =>
+        {
+            if (!FeralKinshipCompanionSystem.IsTamedFox(agent)) return true;
+            if (FeralKinshipCompanionSystem.IsWhistleHoldActive(agent)) return false;
+            if (FeralKinshipCompanionSystem.IsExpeditionDeparturePending(agent))
+                return task is AiTaskFeralKinshipExpeditionDepart;
+
+            return GetSystem().CanRunPriorityTask(agent, task)
+                && (!FeralKinshipCompanionSystem.IsAmbientCompanionTask(task)
+                    || IsAmbientCompanionTaskAllowed(agent, task));
+        };
+        companionTaskFilterInstalled = true;
+    }
+
     private bool IsAmbientCompanionTaskAllowed(EntityAgent agent, IAiTask task)
     {
         bool taskAllowed = !FeralKinshipCompanionSystem.ShouldPauseAmbientCompanionAi(agent, task);
@@ -972,6 +998,7 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial : EntityBehavior
         if (shouldSuspend)
         {
             ClearFoxfireLight();
+            if (FeralKinshipCompanionSystem.IsAnimalCourierHidden(entity)) FeralKinshipCompanionSystem.RestoreCourierBoxes(entity);
             savedCollisionBox = entity.CollisionBox?.Clone();
             savedOriginCollisionBox = entity.OriginCollisionBox?.Clone();
             savedSelectionBox = entity.SelectionBox?.Clone();
@@ -1019,6 +1046,7 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial : EntityBehavior
 
     public override void OnEntityDespawn(EntityDespawnData despawn)
     {
+        if(entity.Api.Side==EnumAppSide.Server)GetSystem().CheckpointAnimalCourierUnload(entity);
         ForgetExpeditionPresentationUpdates();
         DisposeCompanionBackpack();
         base.OnEntityDespawn(despawn);

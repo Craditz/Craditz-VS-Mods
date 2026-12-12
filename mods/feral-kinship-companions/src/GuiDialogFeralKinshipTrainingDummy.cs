@@ -62,18 +62,18 @@ public sealed class GuiDialogFeralKinshipTrainingDummy : GuiDialog
             .WithAlignment(EnumDialogArea.CenterMiddle);
         GuiComposer composer = capi.Gui
             .CreateCompo("feralkinship-training-dummy", dialogBounds)
-            .AddShadedDialogBG(contentBounds)
-            .AddDialogTitleBar("Feral Kinship Training Dummy", () => TryClose())
+            .AddCompanionDialogBG(contentBounds)
+            .AddDialogTitleBar(CompanionLang.Get("ui-feral-kinship-training-dummy"), () => TryClose())
             .BeginChildElements(contentBounds);
 
         composer.AddDynamicText(
-            "Waiting for dummy data...",
+            CompanionLang.Get("ui-waiting-for-dummy-data"),
             CairoFont.WhiteSmallText(),
             ElementBounds.Fixed(0, 16, 490, 180),
             "report"
         );
         composer.AddButton(
-            "Remove dummy",
+            CompanionLang.Get("ui-remove-dummy"),
             OnDelete,
             ElementBounds.Fixed(0, 220, 490, ButtonHeight),
             EnumButtonStyle.Normal,

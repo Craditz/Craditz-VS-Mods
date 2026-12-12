@@ -95,6 +95,8 @@ public sealed class AiTaskFeralKinshipLogging : AiTaskBase
         if (!queued && !biting && !stuck) OnStuck();
     }
 
+    internal bool IsWorkCrewProducing => plan != null && !done && !stuck;
+
     public override bool CanContinueExecute() => true;
 
     public override bool ContinueExecute(float dt)
@@ -146,6 +148,7 @@ public sealed class AiTaskFeralKinshipLogging : AiTaskBase
             return true;
         }
         if (now < nextBiteAtMs) return true;
+        if (!system.CanContinueWorkCrewLogging(entity, plan.CartPos)) return false;
 
         WorkCartLoggingBiteResult biteResult = system.TryAdvanceWorkCartLoggingBite(entity, plan);
         if (biteResult == WorkCartLoggingBiteResult.Failed)

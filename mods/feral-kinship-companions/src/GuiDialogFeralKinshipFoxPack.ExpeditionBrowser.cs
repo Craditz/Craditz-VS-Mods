@@ -41,7 +41,7 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
         ctx.Save();
         ctx.Rectangle(x, top, width, height);
         ctx.Clip();
-        DrawWrapped(ctx, $"Species: +{bonus.Strength:0.##} strength, -{bonus.TravelReduction:P0} travel",
+        DrawWrapped(ctx, CompanionLang.Get("ui-species-strength-travel", bonus.Strength, bonus.TravelReduction),
             x, top + 12 * scale, width, 14, TextMuted, 2, 11);
         if (synergyLines > 0)
             DrawWrapped(ctx, CompanionSpeciesTraits.SynergySummary(bonus, route),
@@ -51,23 +51,25 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
 
     private void DrawExpeditionBrowser(Context ctx, FoxPackStatePacket current, int width)
     {
-        DrawText(ctx, "Expeditions", 26, ContentY + 21, 29, TextWhite);
-        DrawText(ctx, "Choose an activity, review the mission, then plan a party.", 26, ContentY + 49, 15, TextMuted);
+        DrawText(ctx, CompanionLang.Get("ui-expeditions"), 26, ContentY + 21, 29, TextWhite);
+        DrawText(ctx, CompanionLang.Get("ui-choose-an-activity-review-the-mission-then-plan-a-party"), 26, ContentY + 49, 15, TextMuted);
         DrawRect(ctx, 18, MissionPanelTop, 220, 558, TextPanel);
         DrawRect(ctx, 250, MissionPanelTop, 566, 558, TextPanel);
         DrawRect(ctx, 828, MissionPanelTop, 334, 558, TextPanel);
-        DrawText(ctx, "Activity types", 32, MissionPanelTop + 29, 19, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-activity-types"), 32, MissionPanelTop + 29, 19, TextGold);
         FoxGuiTheme.DrawSectionRule(ctx, 32, MissionPanelTop + 39, 192);
         string[] categories = { "hunt", "forage", "utility" };
         for (int i = 0; i < categories.Length; i++)
             DrawChoiceButton(ctx, char.ToUpperInvariant(categories[i][0]) + categories[i][1..],
                 32, MissionPanelTop + 61 + i * 55, 192, 48, true, expeditionCategory == categories[i]);
-        DrawChoiceButton(ctx, "Scavenge sites", 32, MissionPanelTop + 226, 192, 48, true, false);
-        DrawWrapped(ctx, "Unlocked routes expand the missions shown here. Site scavenging has its own discovery board.",
-            32, MissionPanelTop + 309, 188, 19, TextMuted, 6, 13);
-        DrawText(ctx, "Available missions", 264, MissionPanelTop + 29, 19, TextGold);
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-scavenge-sites"), 32, MissionPanelTop + 226, 192, 48, true, false);
+        if (GetActiveExpeditions(current).Count > 0) DrawActiveExpeditionTimers(ctx, current);
+        else
+            DrawWrapped(ctx, CompanionLang.Get("ui-unlocked-routes-expand-the-missions-shown-here-site-scaven"),
+                32, MissionPanelTop + 309, 188, 19, TextMuted, 6, 13);
+        DrawText(ctx, CompanionLang.Get("ui-available-missions"), 264, MissionPanelTop + 29, 19, TextGold);
         List<FoxExpeditionDefinition> missions = GetCategoryMissions();
-        DrawText(ctx, $"{missions.Count} missions", 694, MissionPanelTop + 29, 13, TextMuted);
+        DrawText(ctx, CompanionLang.Get("ui-missions", missions.Count), 694, MissionPanelTop + 29, 13, TextMuted);
         FoxGuiTheme.DrawSectionRule(ctx, 264, MissionPanelTop + 39, 538);
         HashSet<string> unlocked = (current.UnlockedExpeditionTypes ?? new()).ToHashSet(StringComparer.Ordinal);
         FoxExpeditionDefinition selected = missions.FirstOrDefault(m => m.Id == selectedExpeditionType)
@@ -91,42 +93,42 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
             DrawWrapped(ctx, mission.Description, 382, y + 49, 411, 15,
                 available ? TextMuted : TextLocked, 2, 12);
             DrawText(ctx,
-                $"Party {mission.MinimumFoxes}–{mission.MaximumFoxes}  ·  {mission.RiskLabel} risk  ·  {FormatExpeditionHours(mission.BaseDurationHours)}",
+                CompanionLang.Get("ui-party-risk", mission.MinimumFoxes, mission.MaximumFoxes, mission.RiskLabel, FormatExpeditionHours(mission.BaseDurationHours)),
                 382, y + 88, 12, available ? TextGold : TextLocked);
-            if (!available) DrawText(ctx, "Locked", 734, y + 24, 12, TextRed);
+            if (!available) DrawText(ctx, CompanionLang.Get("ui-locked"), 734, y + 24, 12, TextRed);
         }
         ctx.Restore();
         DrawScrollbar(ctx, 806, MissionRowsTop, missions.Count * MissionRowHeight,
             expeditionScrollOffset, MissionRowsHeight);
-        DrawText(ctx, "Mission details", 842, MissionPanelTop + 29, 19, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-mission-details"), 842, MissionPanelTop + 29, 19, TextGold);
         FoxGuiTheme.DrawSectionRule(ctx, 842, MissionPanelTop + 39, 306);
         if (selected == null)
         {
-            DrawText(ctx, "No missions in this activity.", 842, MissionPanelTop + 78, 15, TextMuted);
+            DrawText(ctx, CompanionLang.Get("ui-no-missions-in-this-activity"), 842, MissionPanelTop + 78, 15, TextMuted);
             return;
         }
         bool routeUnlocked = selected.DefaultUnlocked || unlocked.Contains(selected.Id);
         DrawText(ctx, Trim(selected.Name, 28), 842, MissionPanelTop + 80, 21, TextWhite);
         DrawWrapped(ctx, selected.Description, 842, MissionPanelTop + 113, 305, 19,
             TextWhite, 4, 14);
-        DrawText(ctx, $"Recommended party: {selected.MinimumFoxes}–{selected.MaximumFoxes}",
+        DrawText(ctx, CompanionLang.Get("ui-recommended-party", selected.MinimumFoxes, selected.MaximumFoxes),
             842, MissionPanelTop + 209, 14, TextGold);
-        DrawText(ctx, $"Risk: {selected.RiskLabel}", 842, MissionPanelTop + 235, 14, TextWhite);
-        DrawText(ctx, $"Travel: {FormatExpeditionHours(selected.BaseDurationHours)}", 842,
+        DrawText(ctx, CompanionLang.Get("ui-risk", selected.RiskLabel), 842, MissionPanelTop + 235, 14, TextWhite);
+        DrawText(ctx, CompanionLang.Get("ui-travel", FormatExpeditionHours(selected.BaseDurationHours)), 842,
             MissionPanelTop + 261, 14, TextWhite);
-        DrawText(ctx, $"Route: {(routeUnlocked ? "Unlocked" : "Locked")}", 842,
+        DrawText(ctx, CompanionLang.Get("ui-route", (routeUnlocked ? "Unlocked" : "Locked")), 842,
             MissionPanelTop + 287, 14, routeUnlocked ? TextGold : TextRed);
         FoxGuiTheme.DrawSectionRule(ctx, 842, MissionPanelTop + 304, 306);
         int selectedCount = (current.Members ?? new()).Count(m => selectedFoxIds.Contains(m.FoxId)
             && IsExpeditionEligible(m));
-        DrawText(ctx, "Party plan", 842, MissionPanelTop + 334, 18, TextGold);
-        DrawText(ctx, $"Selected companions: {selectedCount}", 842, MissionPanelTop + 361, 14, TextWhite);
-        DrawText(ctx, $"Effective strength: {GetSelectedStrength(current.Members ?? new()):0.#}",
+        DrawText(ctx, CompanionLang.Get("ui-party-plan"), 842, MissionPanelTop + 334, 18, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-selected-companions", selectedCount), 842, MissionPanelTop + 361, 14, TextWhite);
+        DrawText(ctx, CompanionLang.Get("ui-effective-strength", GetSelectedStrength(current.Members ?? new())),
             842, MissionPanelTop + 385, 14, TextWhite);
         if (current.LootItems?.Count > 0 || current.RecruitmentReady)
-            DrawWrapped(ctx, "The cache must be cleared before departure.", 842,
+            DrawWrapped(ctx, CompanionLang.Get("ui-the-cache-must-be-cleared-before-departure"), 842,
                 MissionPanelTop + 415, 305, 17, TextRed, 2, 13);
-        DrawButton(ctx, routeUnlocked ? "Open party planner" : $"Review unlock — {selected.UnlockCost} points",
+        DrawButton(ctx, routeUnlocked ? CompanionLang.Get("ui-open-party-planner") : CompanionLang.Get("ui-review-unlock-points", selected.UnlockCost),
             842, MissionPanelTop + 469, 306, 46, true);
     }
 
@@ -148,28 +150,28 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
             && selectedCount >= mission.MinimumFoxes && selectedCount <= mission.MaximumFoxes
             && (!prepareSelected || current.PackPoints >= mission.PreparationCost)
             && (mission.Id != FoxExpeditionType.SearchLost || hasTarget);
-        DrawText(ctx, "Party planner", 26, ContentY + 21, 29, TextWhite);
-        DrawText(ctx, "Review your companions before departure. Injuries and pregnancy can reduce contribution.",
+        DrawText(ctx, CompanionLang.Get("ui-party-planner"), 26, ContentY + 21, 29, TextWhite);
+        DrawText(ctx, CompanionLang.Get("ui-review-your-companions-before-departure-injuries-and-pregn"),
             26, ContentY + 49, 15, TextMuted);
         DrawRect(ctx, 18, MissionPanelTop, 220, 558, TextPanel);
         DrawRect(ctx, 250, MissionPanelTop, 566, 558, TextPanel);
         DrawRect(ctx, 828, MissionPanelTop, 334, 558, TextPanel);
-        DrawText(ctx, "Mission summary", 32, MissionPanelTop + 29, 19, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-mission-summary"), 32, MissionPanelTop + 29, 19, TextGold);
         FoxGuiTheme.DrawSectionRule(ctx, 32, MissionPanelTop + 39, 192);
         DrawSimpleMissionSketch(ctx, mission, 32, MissionPanelTop + 56, 190, 130);
         DrawText(ctx, Trim(mission.Name, 21), 32, MissionPanelTop + 218, 20, TextWhite);
         DrawWrapped(ctx, mission.Description, 32, MissionPanelTop + 249, 190, 18,
             TextMuted, 5, 13);
-        DrawText(ctx, $"Party: {mission.MinimumFoxes}–{mission.MaximumFoxes}", 32,
+        DrawText(ctx, CompanionLang.Get("ui-party-2", mission.MinimumFoxes, mission.MaximumFoxes), 32,
             MissionPanelTop + 356, 13, TextGold);
-        DrawText(ctx, $"Travel: {FormatExpeditionHours(mission.BaseDurationHours)}", 32,
+        DrawText(ctx, CompanionLang.Get("ui-travel", FormatExpeditionHours(mission.BaseDurationHours)), 32,
             MissionPanelTop + 381, 13, TextWhite);
-        DrawText(ctx, $"Risk: {mission.RiskLabel}", 32, MissionPanelTop + 406, 13, TextWhite);
-        DrawButton(ctx, "Back to mission", 32, MissionPanelTop + 492, 190, 43, true);
-        DrawText(ctx, "Available companions", 264, MissionPanelTop + 29, 19, TextGold);
-        DrawText(ctx, $"{members.Count} companions", 688, MissionPanelTop + 29, 13, TextMuted);
+        DrawText(ctx, CompanionLang.Get("ui-risk", mission.RiskLabel), 32, MissionPanelTop + 406, 13, TextWhite);
+        DrawButton(ctx, CompanionLang.Get("ui-back-to-mission"), 32, MissionPanelTop + 492, 190, 43, true);
+        DrawText(ctx, CompanionLang.Get("ui-available-companions"), 264, MissionPanelTop + 29, 19, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-companions", members.Count), 688, MissionPanelTop + 29, 13, TextMuted);
         FoxGuiTheme.DrawSectionRule(ctx, 264, MissionPanelTop + 39, 538);
-        DrawText(ctx, "Select a companion to add or remove them.", 264,
+        DrawText(ctx, CompanionLang.Get("ui-select-a-companion-to-add-or-remove-them"), 264,
             MissionPanelTop + 67, 13, TextMuted);
         Dictionary<string, string> labels = BuildMemberLabels(members);
         ctx.Save();
@@ -192,7 +194,7 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
             animalArt.DrawFace(ctx, member.SpeciesId, member.AppearanceCode, 298, y + 4, 44, member.EntityId, member.FoxId);
             DrawText(ctx, Trim(labels[member.FoxId], 20), 350, y + 23, 15,
                 eligible || target ? TextWhite : TextMuted);
-            DrawText(ctx, target ? "Rescue target" : eligible ? $"Health {member.CurrentHealth:0.#}/{member.MaxHealth:0.#}"
+            DrawText(ctx, target ? CompanionLang.Get("ui-rescue-target") : eligible ? CompanionLang.Get("child-health", member.CurrentHealth, member.MaxHealth)
                 : FriendlyStatus(member.Status), 350, y + 43, 12, TextMuted);
             if (eligible) DrawText(ctx, $"+{GetMemberStrength(member):0.#}", 740, y + 32, 14, TextGold);
         var trait = CompanionSpeciesTraits.Get(FotsaSpeciesBonusCatalog.Resolve(member.SpeciesId, member.AppearanceCode));
@@ -201,18 +203,18 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
         ctx.Restore();
         DrawScrollbar(ctx, 806, PlannerRowsTop, members.Count * PlannerRowHeight,
             expeditionScrollOffset, PlannerRowsHeight);
-        DrawText(ctx, "Selected party", 842, MissionPanelTop + 29, 19, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-selected-party"), 842, MissionPanelTop + 29, 19, TextGold);
         FoxGuiTheme.DrawSectionRule(ctx, 842, MissionPanelTop + 39, 306);
-        DrawText(ctx, $"Members: {selectedCount}/{mission.MaximumFoxes}", 842,
+        DrawText(ctx, CompanionLang.Get("ui-members", selectedCount, mission.MaximumFoxes), 842,
             MissionPanelTop + 76, 15, TextWhite);
-        DrawText(ctx, $"Strength: {strength:0.#} / {mission.TargetStrength:0.#}", 842,
+        DrawText(ctx, CompanionLang.Get("ui-strength", strength, mission.TargetStrength), 842,
             MissionPanelTop + 102, 15, TextWhite);
         int row = 0;
         foreach (FoxPackMemberPacket member in members.Where(m => selectedFoxIds.Contains(m.FoxId)
             && IsExpeditionEligible(m)).Take(5))
             DrawText(ctx, Trim(CompanionDisplayName(member.Name), 28), 842,
                 MissionPanelTop + 136 + row++ * 24, 13, TextMuted);
-        if (selectedCount > 5) DrawText(ctx, $"and {selectedCount - 5} more", 842,
+        if (selectedCount > 5) DrawText(ctx, CompanionLang.Get("ui-and-more", selectedCount - 5), 842,
             MissionPanelTop + 136 + row * 24, 13, TextMuted);
         DrawSpeciesPartyPreview(ctx, current, mission.Id, 842, MissionPanelTop + 270, 305);
         double guidanceScale = FeralKinshipCompanionUiSettings.TextScale;
@@ -225,11 +227,11 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
             842, MissionPanelTop + 376 + 12 * guidanceScale, 305, 17, canStart ? TextGold : TextRed,
             Math.Max(1, (int)Math.Floor(50 / (17 * guidanceScale))), 12);
         ctx.Restore();
-        DrawChoiceButton(ctx, $"Preparation — {mission.PreparationCost} points", 842,
+        DrawChoiceButton(ctx, CompanionLang.Get("ui-preparation-points", mission.PreparationCost), 842,
             MissionPanelTop + 434, 306, 30, mission.PreparationCost > 0, prepareSelected);
-        DrawButton(ctx, "Auto-fill healthy", 842, MissionPanelTop + 470, 146, 32, true);
-        DrawButton(ctx, "Clear party", 998, MissionPanelTop + 470, 150, 32, selectedCount > 0);
-        DrawButton(ctx, "Start expedition", 842, MissionPanelTop + 511, 306, 38, canStart);
+        DrawButton(ctx, CompanionLang.Get("ui-auto-fill-healthy"), 842, MissionPanelTop + 470, 146, 32, true);
+        DrawButton(ctx, CompanionLang.Get("ui-clear-party"), 998, MissionPanelTop + 470, 150, 32, selectedCount > 0);
+        DrawButton(ctx, CompanionLang.Get("ui-start-expedition"), 842, MissionPanelTop + 511, 306, 38, canStart);
     }
 
     private void HandleExpeditionBrowserClick(FoxPackStatePacket current, double x, double y)

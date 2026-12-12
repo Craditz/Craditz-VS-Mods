@@ -18,12 +18,12 @@ internal static class CompanionActivityMode
         ? value!.ToLowerInvariant()
         : AtEase;
 
-    public static string DisplayName(string? value) => Normalize(value) switch
+    public static string DisplayName(string? value, string? locale = null) => Normalize(value) switch
     {
-        Follow => "Follow",
-        Rest => "Rest",
-        ReturnHome => "Return Home",
-        _ => "At Ease"
+        Follow => CompanionLang.Label("ui-follow", locale),
+        Rest => CompanionLang.Label("ui-rest", locale),
+        ReturnHome => CompanionLang.Label("ui-return-home", locale),
+        _ => CompanionLang.Label("ui-at-ease", locale)
     };
 }
 
@@ -42,6 +42,12 @@ internal static class CompanionDuty
     public const string Reseeding = "reseed-crops";
     public const string Fertilizer = "fertilize-crops";
     public const string TroughRefill = "refill-troughs";
+    public const string Knapping = "assist-knapping";
+    public const string ClayForming = "assist-clay-forming";
+    public const string Resin = "collect-resin";
+    public const string PitKilnPrep = "prep-pit-kilns";
+    public const string EggCollection = "collect-eggs";
+    public const string Scavenging = "scavenge-finds";
     public const string FinishedBerries = "finished-berries";
     public const string FinishedMushrooms = "finished-mushrooms";
     public const string FlowerRemoval = "flowerremoval";
@@ -53,7 +59,8 @@ internal static class CompanionDuty
     public static readonly string[] Subtasks =
     {
         GroundDroppedItems, GroundCattails, GroundFlint, GroundSticks, GroundBoulders, GroundRocks,
-        Reseeding, Fertilizer, TroughRefill, FinishedCrops, FinishedBerries, FinishedMushrooms, FlowerRemoval, SnowShoveling, SnowballCollection
+        Reseeding, Fertilizer, TroughRefill, Knapping, ClayForming, Resin, PitKilnPrep, EggCollection, Scavenging,
+        FinishedCrops, FinishedBerries, FinishedMushrooms, FlowerRemoval, SnowShoveling, SnowballCollection
     };
 
     public static bool IsSubtask(string? value) => Subtasks.Contains(value ?? string.Empty, StringComparer.Ordinal);
@@ -70,6 +77,12 @@ internal static class CompanionDuty
         Reseeding => "feralKinshipReseedingEnabled",
         Fertilizer => "feralKinshipFertilizerEnabled",
         TroughRefill => "feralKinshipTroughRefillEnabled",
+        Knapping => "feralKinshipKnappingEnabled",
+        ClayForming => "feralKinshipClayFormingEnabled",
+        Resin => "feralKinshipResinEnabled",
+        PitKilnPrep => "feralKinshipPitKilnPrepEnabled",
+        EggCollection => "feralKinshipEggCollectionEnabled",
+        Scavenging => "feralKinshipScavengingEnabled",
         FinishedBerries => "feralKinshipFinishedBerriesEnabled",
         FinishedMushrooms => "feralKinshipFinishedMushroomsEnabled",
         FlowerRemoval => "feralKinshipFlowerRemovalEnabled",
@@ -90,6 +103,12 @@ internal static class CompanionDuty
         Reseeding => "Reseed harvested crops",
         Fertilizer => "Tend growing crops with fertilizer",
         TroughRefill => "Refill troughs",
+        Knapping => "Assist with knapping",
+        ClayForming => "Assist with clay forming",
+        Resin => "Collect resin",
+        PitKilnPrep => "Prep pit kilns",
+        EggCollection => "Collect eggs",
+        Scavenging => "Scavenge rare finds",
         FinishedBerries => "Berries",
         FinishedMushrooms => "Mushrooms",
         FlowerRemoval => "Flower removal",
@@ -117,8 +136,26 @@ internal static class CompanionDuty
     public const int StorageSortingBit = 1 << 13;
     public const int CharcoalShovelingBit = 1 << 14;
     public const int ReseedingBit = 1 << 15;
+    public const int FertilizerBit = 1 << 16;
+    public const int TroughRefillBit = 1 << 17;
+    public const int KnappingBit = 1 << 18;
+    public const int ClayFormingBit = 1 << 19;
+    public const int ResinBit = 1 << 20;
+    public const int PitKilnPrepBit = 1 << 21;
+    public const int EggCollectionBit = 1 << 22;
+    public const int ScavengingBit = 1 << 23;
+    // Keep legacy presets/defaults stable. New selections use custom2 tokens.
     public const int AllDutiesMask = (1 << 16) - 1;
     public const int AllExceptSnowballsMask = AllDutiesMask & ~SnowballCollectionBit & ~ReseedingBit;
+    public const int WhistleDutiesMask = (1 << 24) - 1;
+    public const int WhistleRoutineMask = WhistleDutiesMask & ~SnowballCollectionBit & ~ReseedingBit
+        & ~FertilizerBit & ~TroughRefillBit & ~ClayFormingBit & ~PitKilnPrepBit;
+    public static readonly (string Option, int Bit)[] WhistleExtraDuties =
+    {
+        (Fertilizer, FertilizerBit), (TroughRefill, TroughRefillBit), (Knapping, KnappingBit),
+        (ClayForming, ClayFormingBit), (Resin, ResinBit), (PitKilnPrep, PitKilnPrepBit),
+        (EggCollection, EggCollectionBit), (Scavenging, ScavengingBit)
+    };
 
     public static int GetDutyMask(string? value)
     {
@@ -152,20 +189,20 @@ internal static class CompanionDuty
     public static bool IsValid(string? value) => value is GroundCleanup or MowLawn or GatherFinishedProducts or FlowerRemoval or SnowShoveling or CharcoalShoveling;
 
     public static string DisplayName(string? value) => value == GroundCleanup
-        ? "Ground Cleanup"
+        ? CompanionLang.Get("ui-ground-cleanup")
         : value == MowLawn
-            ? "Mow the Lawn"
+            ? CompanionLang.Get("ui-mow-the-lawn")
             : value == GatherFinishedProducts
-                ? "Gather Finished Products"
+                ? CompanionLang.Get("ui-gather-finished-products")
                 : value == FlowerRemoval
-                    ? "Flower Removal"
+                    ? CompanionLang.Get("ui-flower-removal")
                     : value == SnowShoveling
-                        ? "Snow Shoveling"
+                        ? CompanionLang.Get("ui-snow-shoveling")
                         : value == CharcoalShoveling
-                            ? "Charcoal Shoveling"
+                            ? CompanionLang.Get("ui-charcoal-shoveling")
                         : value == StorageSorting
-                            ? "Sort storage"
-        : "Unknown duty";
+                            ? CompanionLang.Get("ui-sort-storage")
+        : CompanionLang.Get("ui-unknown-duty");
 }
 
 internal static class CompanionFollowDistance
@@ -180,11 +217,11 @@ internal static class CompanionFollowDistance
         ? value!.ToLowerInvariant()
         : Normal;
 
-    public static string DisplayName(string? value) => Normalize(value) switch
+    public static string DisplayName(string? value, string? locale = null) => Normalize(value) switch
     {
-        Close => "Close",
-        Back => "Back",
-        _ => "Normal"
+        Close => CompanionLang.Label("ui-close", locale),
+        Back => CompanionLang.Label("ui-back", locale),
+        _ => CompanionLang.Label("ui-normal", locale)
     };
 
     public static void GetRing(string? value, out float innerRadius, out float outerRadius)
@@ -222,14 +259,14 @@ internal static class CompanionCombatStyle
         ? value!.ToLowerInvariant()
         : Defensive;
 
-    public static string DisplayName(string? value) => Normalize(value) switch
+    public static string DisplayName(string? value, string? locale = null) => Normalize(value) switch
     {
-        Passive => "Passive",
-        Protect => "Protect",
-        Assist => "Assist",
-        Aggressive => "Aggressive",
-        Flee => "Flee",
-        _ => "Defensive"
+        Passive => CompanionLang.Label("ui-passive", locale),
+        Protect => CompanionLang.Label("ui-protect", locale),
+        Assist => CompanionLang.Label("ui-assist", locale),
+        Aggressive => CompanionLang.Label("ui-aggressive", locale),
+        Flee => CompanionLang.Label("ui-flee", locale),
+        _ => CompanionLang.Label("ui-defensive", locale)
     };
 }
 
@@ -245,11 +282,11 @@ internal static class CompanionRiskTolerance
         ? value!.ToLowerInvariant()
         : Steady;
 
-    public static string DisplayName(string? value) => Normalize(value) switch
+    public static string DisplayName(string? value, string? locale = null) => Normalize(value) switch
     {
-        Cautious => "Cautious",
-        Fearless => "Fearless",
-        _ => "Steady"
+        Cautious => CompanionLang.Label("ui-cautious", locale),
+        Fearless => CompanionLang.Label("ui-fearless", locale),
+        _ => CompanionLang.Label("ui-steady", locale)
     };
 
     public static float RetreatHealthFraction(string? value) => Normalize(value) switch

@@ -1,0 +1,42 @@
+{
+  "class": "FeralKinshipCampDecor",
+  "drops": [],
+  "attributes": {
+    "handbook": {
+      "exclude": true
+    }
+  },
+  "code": "glass",
+  "variantgroups": [
+    {
+      "code": "color",
+      "states": [
+        "plain"
+      ]
+    }
+  ],
+  "shape": {
+    "base": "game:block/glass/framed"
+  },
+  "drawtype": "json",
+  "blockmaterial": "Glass",
+  "faceCullMode": "MergeMaterial",
+  "lightAbsorption": 0,
+  "renderPass": "Transparent",
+  "vertexFlags": {
+    "zOffset": 2,
+    "shiny": true
+  },
+  "textures": {
+    "material": {
+      "base": "game:block/glass/plain"
+    }
+  },
+  "resistance": 0.25,
+  "sideopaque": {
+    "all": false
+  },
+  "sidesolid": {
+    "all": true
+  }
+}

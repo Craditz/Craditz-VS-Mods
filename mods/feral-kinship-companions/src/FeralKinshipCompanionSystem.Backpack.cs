@@ -19,7 +19,8 @@ public enum CompanionBackpackAction
     Open = 0,
     Close = 1,
     UnloadAtHome = 2,
-    UnloadAndReturn = 3
+    UnloadAndReturn = 3,
+    BringSupplies = 4
 }
 
 [ProtoContract]
@@ -27,6 +28,8 @@ public sealed class CompanionBackpackRequestPacket
 {
     [ProtoMember(1)] public long TargetEntityId { get; set; }
     [ProtoMember(2)] public CompanionBackpackAction Action { get; set; }
+    [ProtoMember(3)] public string SupplyItem { get; set; } = string.Empty;
+    [ProtoMember(4)] public int SupplyQuantity { get; set; }
 }
 
 [ProtoContract]
@@ -37,6 +40,7 @@ public sealed class CompanionBackpackStatePacket
     [ProtoMember(3)] public bool Locked { get; set; }
     [ProtoMember(4)] public string Title { get; set; } = "Companion backpack";
     [ProtoMember(5)] public bool Reopen { get; set; }
+    [ProtoMember(6)] public bool SupportsSupplyRequests { get; set; }
 }
 
 public sealed partial class FeralKinshipCompanionSystem
@@ -104,8 +108,10 @@ public sealed partial class FeralKinshipCompanionSystem
         if (serverApi?.World.GetEntityById(packet.TargetEntityId) is not Entity entity)
         {
             if (packet.Action == CompanionBackpackAction.Close
-                && backpackViewByOwner.Remove(fromPlayer.PlayerUID, out long staleEntityId))
+                && backpackViewByOwner.TryGetValue(fromPlayer.PlayerUID, out long staleEntityId)
+                && staleEntityId == packet.TargetEntityId)
             {
+                backpackViewByOwner.Remove(fromPlayer.PlayerUID);
                 EndMenuAttention(staleEntityId);
             }
             return;
@@ -118,17 +124,19 @@ public sealed partial class FeralKinshipCompanionSystem
         if (packet.Action == CompanionBackpackAction.Close)
         {
             behavior.CloseCompanionBackpackServer(fromPlayer);
-            backpackViewByOwner.Remove(fromPlayer.PlayerUID);
+            if (backpackViewByOwner.TryGetValue(fromPlayer.PlayerUID, out long openEntityId) && openEntityId == entity.EntityId)
+                backpackViewByOwner.Remove(fromPlayer.PlayerUID);
             EndMenuAttention(entity.EntityId);
             return;
         }
 
-        if (!CanPlayerUseCompanionBackpack(fromPlayer, entity)) return;
+        if (!CanPlayerUseCompanionBackpack(fromPlayer, entity)
+            || !HasSharedCompanionMenu(entity, fromPlayer, opening: false)) return;
 
         if (packet.Action == CompanionBackpackAction.Open)
         {
             behavior.OpenCompanionBackpackServer(fromPlayer);
-            if (!IsBackpackDeliveryActive(entity))
+            if (!IsCompanionTransportBusy(entity))
             {
                 backpackViewByOwner[fromPlayer.PlayerUID] = entity.EntityId;
                 BeginMenuAttention(entity, fromPlayer.Entity);
@@ -137,11 +145,21 @@ public sealed partial class FeralKinshipCompanionSystem
             return;
         }
 
-        if (!behavior.HasCompanionBackpack
-            || IsBackpackDeliveryActive(entity))
+        if (!IsOwner(entity, fromPlayer.PlayerUID) || IsCompanionTransportBusy(entity))
         {
             return;
         }
+
+        if (packet.Action == CompanionBackpackAction.BringSupplies)
+        {
+            if (CompanionSupplyRequest.Find(packet.SupplyItem) is SupplyChoice choice
+                && Enum.IsDefined((SupplyAmount)packet.SupplyQuantity))
+                StartSupplyFetch(fromPlayer, entity, choice, (SupplyAmount)packet.SupplyQuantity);
+            return;
+        }
+
+        if (!behavior.HasCompanionBackpack || packet.Action is not
+            (CompanionBackpackAction.UnloadAtHome or CompanionBackpackAction.UnloadAndReturn)) return;
 
         StartBackpackDelivery(
             fromPlayer,
@@ -151,14 +169,15 @@ public sealed partial class FeralKinshipCompanionSystem
 
     internal bool CanPlayerUseCompanionBackpack(IServerPlayer player, Entity entity)
     {
-        return entity.Alive
+        return player.Entity is { Alive: true } actor
+            && entity.Alive
             && !IsFoxAwayFromWorld(entity)
             && IsTamedFox(entity)
             && !IsCompanionJuvenile(entity)
             && !IsFoxIncapacitated(entity)
-            && string.Equals(GetCompanionOwnerUid(entity), player.PlayerUID, StringComparison.Ordinal)
-            && entity.Pos.Dimension == player.Entity.Pos.Dimension
-            && entity.Pos.SquareDistanceTo(player.Entity.Pos.XYZ) <= SocialActionRangeSquared;
+            && CanTalkToCompanion(entity, player.PlayerUID)
+            && entity.Pos.Dimension == actor.Pos.Dimension
+            && entity.Pos.SquareDistanceTo(actor.Pos.XYZ) <= SocialActionRangeSquared;
     }
 
     internal void SendCompanionBackpackState(
@@ -173,9 +192,10 @@ public sealed partial class FeralKinshipCompanionSystem
         {
             TargetEntityId = entity.EntityId,
             BackpackItem = stack?.ToBytes() ?? Array.Empty<byte>(),
-            Locked = IsBackpackDeliveryActive(entity),
+            Locked = IsCompanionTransportBusy(entity),
             Title = $"{GetFoxDisplayName(entity)}'s backpack",
-            Reopen = reopen
+            Reopen = reopen,
+            SupportsSupplyRequests = true
         }, player);
     }
 
@@ -190,7 +210,7 @@ public sealed partial class FeralKinshipCompanionSystem
             stack.ResolveBlockOrItem(clientApi.World);
         }
         entity.GetBehavior<EntityBehaviorFeralKinshipFoxSocial>()?
-            .OpenCompanionBackpackClient(stack, packet.Locked, packet.Title);
+            .OpenCompanionBackpackClient(stack, packet.Locked, packet.Title, packet.SupportsSupplyRequests);
     }
 
     internal void OnCompanionBackpackChanged(Entity entity)
@@ -214,7 +234,7 @@ public sealed partial class FeralKinshipCompanionSystem
         }, owner);
         owner.SendMessage(
             GlobalConstants.GeneralChatGroup,
-            $"{GetFoxDisplayName(companion)} cannot unload: {reason}",
+            CompanionLang.For(owner, "notice-cannot-unload", GetFoxDisplayName(companion), reason),
             EnumChatType.Notification);
     }
 
@@ -229,7 +249,7 @@ public sealed partial class FeralKinshipCompanionSystem
         }, owner);
         owner.SendMessage(
             GlobalConstants.GeneralChatGroup,
-            $"{GetFoxDisplayName(companion)} has nothing in the backpack to unload.",
+            CompanionLang.For(owner, "notice-has-nothing-in-the-backpack-to-unload", GetFoxDisplayName(companion)),
             EnumChatType.Notification);
     }
 
@@ -264,6 +284,18 @@ public sealed partial class FeralKinshipCompanionSystem
             companion.GetBehavior<EntityBehaviorFeralKinshipFoxSocial>();
         if (behavior?.HasCompanionBackpack != true) return;
 
+        BeginBackpackTransport(owner, companion, behavior, cart, "home",
+            returnToPlayer, GetCompanionBackpackCargoCount(companion));
+        owner.SendMessage(
+            GlobalConstants.GeneralChatGroup,
+            CompanionLang.For(owner, "notice-is-heading-home-to-unload", GetFoxDisplayName(companion)),
+            EnumChatType.Notification);
+    }
+
+    private void BeginBackpackTransport(IServerPlayer owner, Entity companion, EntityBehaviorFeralKinshipFoxSocial behavior,
+        BlockPos cart, string phase, bool returnToPlayer, int startingCount, string supplyItem = "")
+    {
+        backpackPreflights.Remove(companion.EntityId);
         ITreeAttribute status = GetDomesticationStatus(companion, true)!;
         string previousActivity = GetCompanionActivityMode(companion);
         behavior.CloseCompanionBackpackServer(owner);
@@ -275,20 +307,21 @@ public sealed partial class FeralKinshipCompanionSystem
 
         status.SetString(BackpackPreviousActivityKey, previousActivity);
         status.SetBool(BackpackReturnToPlayerKey, returnToPlayer);
-        status.SetString(BackpackDeliveryPhaseKey, "home");
+        status.SetString(BackpackSupplyItemKey, supplyItem);
+        status.SetString(BackpackDeliveryPhaseKey, phase);
         status.SetLong(BackpackPhaseStartedUtcMsKey, UtcNowMs());
         status.SetLong(BackpackReturnDueUtcMsKey, 0);
         status.SetLong(BackpackReturnRetryUntilUtcMsKey, 0);
         status.SetBool(BackpackReturnSnapshotTakenKey, false);
         status.SetBool(BackpackUnloadAccessFailedKey, false);
-        status.SetInt(BackpackDeliveryStartingItemCountKey, GetCompanionBackpackCargoCount(companion));
+        status.SetInt(BackpackDeliveryStartingItemCountKey, startingCount);
         status.SetInt(BackpackDeliveryMovedItemCountKey, 0);
         status.SetInt(BackpackCartXKey, cart.X);
         status.SetInt(BackpackCartYKey, cart.Y);
         status.SetInt(BackpackCartZKey, cart.Z);
         status.SetInt(BackpackCartDimensionKey, cart.dimension);
         companion.WatchedAttributes.SetBool(BackpackDeliveryActiveKey, true);
-        companion.WatchedAttributes.SetString(BackpackDeliveryPhaseKey, "home");
+        companion.WatchedAttributes.SetString(BackpackDeliveryPhaseKey, phase);
         companion.WatchedAttributes.MarkPathDirty(BackpackDeliveryActiveKey);
         companion.WatchedAttributes.MarkPathDirty(BackpackDeliveryPhaseKey);
         SetCompanionActivityState(companion, CompanionActivityMode.AtEase);
@@ -299,10 +332,6 @@ public sealed partial class FeralKinshipCompanionSystem
             $"returnToPlayer={returnToPlayer} cart={FormatBackpackPosition(cart)} previousActivity={previousActivity} "
             + $"cargoItems={GetCompanionBackpackCargoCount(companion)}");
         RefreshBackpackLedgerViewer(companion);
-        owner.SendMessage(
-            GlobalConstants.GeneralChatGroup,
-            $"{GetFoxDisplayName(companion)} is heading home to unload.",
-            EnumChatType.Notification);
     }
 
     private void PersistCompanionBackpack(Entity entity)
@@ -319,6 +348,7 @@ public sealed partial class FeralKinshipCompanionSystem
         record.BackpackItem = stack?.ToBytes() ?? Array.Empty<byte>();
         record.BackpackDeliveryActive = IsBackpackDeliveryActive(entity);
         record.BackpackDeliveryPhase = status?.GetString(BackpackDeliveryPhaseKey, string.Empty) ?? string.Empty;
+        record.BackpackSupplyItem = status?.GetString(BackpackSupplyItemKey, string.Empty) ?? string.Empty;
         record.BackpackReturnToPlayer = status?.GetBool(BackpackReturnToPlayerKey, false) == true;
         record.BackpackPreviousActivity = status?.GetString(BackpackPreviousActivityKey, string.Empty) ?? string.Empty;
         record.BackpackPhaseStartedUtcMs = status?.GetLong(BackpackPhaseStartedUtcMsKey, 0) ?? 0;
@@ -373,20 +403,28 @@ public sealed partial class FeralKinshipCompanionSystem
         status.SetInt(BackpackDeliveryStartingItemCountKey, record.BackpackDeliveryStartingItemCount);
         status.SetInt(BackpackDeliveryMovedItemCountKey, record.BackpackDeliveryMovedItemCount);
 
+        bool supplyJob = CompanionSupplyRequest.Find(record.BackpackSupplyItem) != null;
         bool validJob = record.BackpackDeliveryActive
             && stack != null
-            && record.BackpackDeliveryPhase is "home" or "unload" or "wait-return"
+            && (supplyJob
+                ? record.BackpackDeliveryPhase is "home" or "wait-return" or SupplyWalkBack
+                    || IsSupplySearch(record.BackpackDeliveryPhase)
+                : string.IsNullOrEmpty(record.BackpackSupplyItem)
+                    && record.BackpackDeliveryPhase is "home" or "unload" or "wait-return")
             && record.BackpackPhaseStartedUtcMs > 0;
         if (!validJob)
         {
             record.BackpackDeliveryActive = false;
             record.BackpackDeliveryPhase = string.Empty;
+            record.BackpackSupplyItem = string.Empty;
+            status.RemoveAttribute(BackpackSupplyItemKey);
             entity.WatchedAttributes.SetBool(BackpackDeliveryActiveKey, false);
             entity.WatchedAttributes.SetString(BackpackDeliveryPhaseKey, string.Empty);
             entity.GetBehavior<EntityBehaviorFeralKinshipFoxSocial>()?.RefreshCompanionBackpackLock();
             return;
         }
 
+        status.SetString(BackpackSupplyItemKey, record.BackpackSupplyItem ?? string.Empty);
         status.SetString(BackpackDeliveryPhaseKey, record.BackpackDeliveryPhase);
         status.SetBool(BackpackReturnToPlayerKey, record.BackpackReturnToPlayer);
         status.SetString(BackpackPreviousActivityKey, record.BackpackPreviousActivity);
@@ -419,7 +457,7 @@ public sealed partial class FeralKinshipCompanionSystem
         storage = null;
         if (serverApi == null || packRepository?.Loaded != true) return false;
         string ownerUid = GetCompanionOwnerUid(companion);
-        double radius = GetOwnerCampRadius(ownerUid);
+        double radius = GetOwnerCampRadius(ownerUid, cart);
         var candidates = new List<(BlockPos Position, bool Contains, double Fullness, double Distance)>();
         foreach (FoxPackAmenityRecord record in packRepository.GetAmenitiesForOwner(ownerUid))
         {
@@ -490,7 +528,7 @@ public sealed partial class FeralKinshipCompanionSystem
     {
         if (serverApi == null || packRepository?.Loaded != true) return false;
         string ownerUid = GetCompanionOwnerUid(companion);
-        double radius = GetOwnerCampRadius(ownerUid);
+        double radius = GetOwnerCampRadius(ownerUid, cart);
         List<BlockPos> pendingPositions = new();
         foreach (FoxPackAmenityRecord record in packRepository.GetAmenitiesForOwner(ownerUid))
         {
@@ -651,6 +689,7 @@ public sealed partial class FeralKinshipCompanionSystem
             || !backpackPreflights.TryGetValue(entityId, out BackpackPreflight? preflight)) return;
         if (serverApi.World.GetEntityById(entityId) is not Entity companion
             || serverApi.World.PlayerByUid(preflight.OwnerUid) is not IServerPlayer owner
+            || !IsOwner(companion, owner.PlayerUID)
             || !CanPlayerUseCompanionBackpack(owner, companion))
         {
             backpackPreflights.Remove(entityId);
@@ -694,6 +733,8 @@ public sealed partial class FeralKinshipCompanionSystem
                 portal.Z + 0.5);
             return companion.Pos.Dimension == cart.dimension;
         }
+        if (IsSupplyFetch(status) && (IsSupplySearch(phase) || phase == SupplyWalkBack))
+            return TryResolveSupplyTarget(companion, status, phase, out target);
         if (phase != "unload") return false;
 
         EntityBehaviorFeralKinshipFoxSocial? behavior = companion.GetBehavior<EntityBehaviorFeralKinshipFoxSocial>();
@@ -730,6 +771,19 @@ public sealed partial class FeralKinshipCompanionSystem
         return true;
     }
 
+    internal bool TryFinishBackpackHomeDeparture(Entity companion)
+    {
+        if (!BackpackDeliveryBodyAvailable(companion) || !IsBackpackDeliveryActive(companion)
+            || GetDomesticationStatus(companion)?.GetString(BackpackDeliveryPhaseKey) != "home"
+            || !TryResolveBackpackDeliveryTarget(companion, out Vec3d? home)
+            || home == null || !TryTeleportCompanionToCommandHome(companion, home))
+        {
+            return false;
+        }
+        OnBackpackDeliveryArrived(companion);
+        return true;
+    }
+
     internal void OnBackpackDeliveryArrived(Entity companion)
     {
         if (!BackpackDeliveryBodyAvailable(companion)) return;
@@ -740,7 +794,12 @@ public sealed partial class FeralKinshipCompanionSystem
         {
             LogBackpackDelivery(companion, "arrived-home", "switching to unload phase");
             RegisterFoxInPack(companion);
-            SetBackpackDeliveryPhase(companion, status, "unload");
+            SetBackpackDeliveryPhase(companion, status, IsSupplyFetch(status) ? SupplyRemoteSearch : "unload");
+            return;
+        }
+        if (IsSupplyFetch(status) && (IsSupplySearch(phase) || phase == SupplyWalkBack))
+        {
+            OnSupplyFetchArrived(companion, status, phase);
             return;
         }
         if (phase != "unload" || serverApi == null) return;
@@ -904,6 +963,15 @@ public sealed partial class FeralKinshipCompanionSystem
 
     internal void OnBackpackDeliveryRouteFailed(Entity companion)
     {
+        string phase = companion.WatchedAttributes.GetString(BackpackDeliveryPhaseKey, string.Empty);
+        if (IsSupplySearch(phase) && supplyRoutes.TryGetValue(companion.EntityId, out SupplyRoute? route)
+            && route.Storage is BlockPos failedStorage)
+        {
+            route.VisitedStorage.Add(failedStorage);
+            route.Storage = null;
+            LogBackpackDelivery(companion, "supply-route-failed", $"storage={failedStorage}");
+            return;
+        }
         // Keep the durable phase intact. The high-priority task will retry;
         // the phase watchdog supplies the bounded safe fallback.
         LogBackpackDeliveryThrottled(companion, "route-failed", 10_000,
@@ -936,8 +1004,25 @@ public sealed partial class FeralKinshipCompanionSystem
             if (teleported)
             {
                 RegisterFoxInPack(companion);
-                SetBackpackDeliveryPhase(companion, status, "unload");
+                SetBackpackDeliveryPhase(companion, status, IsSupplyFetch(status) ? SupplyRemoteSearch : "unload");
             }
+            else if (IsSupplyFetch(status))
+            {
+                FinishSupplyFetch(companion, status, false);
+            }
+            else if (now - started >= PriorityHomeWindowMs)
+            {
+                CancelBackpackDelivery(companion, restorePreviousActivity: true);
+                NotifyBackpackDeliveryComplete(companion, "could not reach home and kept the items in its backpack.");
+            }
+        }
+        else if (IsSupplySearch(phase) && now - started >= SupplyRouteTimeoutMs)
+        {
+            FinishSupplyPickup(companion, status, phase);
+        }
+        else if (phase == SupplyWalkBack && now - started >= SupplyRouteTimeoutMs)
+        {
+            FinishSupplyFetch(companion, status, false);
         }
         else if (phase == "unload" && now - started >= BackpackUnloadTimeoutMs)
         {
@@ -956,6 +1041,11 @@ public sealed partial class FeralKinshipCompanionSystem
                 status.SetBool(BackpackUnloadAccessFailedKey, true);
                 LogBackpackDelivery(companion, "storage-area-load-timeout",
                     $"remaining={GetCompanionBackpackCargoCount(companion)}; preserving every untransferred item");
+            }
+            else if (IsPriorityActiveOffscreen(companion))
+            {
+                ProcessUnloadedBackpackUnload(companion);
+                return IsBackpackDeliveryActive(companion);
             }
             LogBackpackDelivery(companion, "unload-watchdog",
                 $"remaining={GetCompanionBackpackCargoCount(companion)}; completing with anything that fit");
@@ -1029,15 +1119,21 @@ public sealed partial class FeralKinshipCompanionSystem
         status.SetBool(BackpackReturnSnapshotTakenKey, true);
         PersistCompanionBackpack(companion);
         packRepository?.Save();
+        if (IsSupplyFetch(status))
+        {
+            ownerPlayer!.SendMessage(GlobalConstants.GeneralChatGroup,
+                CompanionLang.For(ownerPlayer, "notice-supply-returning", GetFoxDisplayName(companion),
+                    FormatBackpackTravelTime(travelMs)), EnumChatType.Notification);
+            RefreshBackpackLedgerViewer(companion);
+            return;
+        }
         bool partial = CompanionBackpackHasCargo(companion);
         bool accessFailed = status.GetBool(BackpackUnloadAccessFailedKey, false);
         ownerPlayer!.SendMessage(
             GlobalConstants.GeneralChatGroup,
-            $"{GetFoxDisplayName(companion)} "
-                + (accessFailed
+            CompanionLang.For(ownerPlayer!, "notice-and-will-return-in", GetFoxDisplayName(companion), (accessFailed
                     ? "could not access home storage"
-                    : partial ? "unloaded everything it could" : "unloaded everything")
-                + $" and will return in {FormatBackpackTravelTime(travelMs)}.",
+                    : partial ? "unloaded everything it could" : "unloaded everything"), FormatBackpackTravelTime(travelMs)),
             EnumChatType.Notification);
         LogBackpackDelivery(companion, "return-scheduled",
             $"distance={distance:0.0} speed={blocksPerSecond:0.###} homewardBoundRank={returnTalentRank} "
@@ -1094,6 +1190,11 @@ public sealed partial class FeralKinshipCompanionSystem
         {
             companion.TeleportTo(safe);
             companion.PositionBeforeFalling.Set(safe.X, safe.Y, safe.Z);
+            if (IsSupplyFetch(status))
+            {
+                FinishSupplyFetch(companion, status, true);
+                return;
+            }
             bool partial = CompanionBackpackHasCargo(companion);
             bool accessFailed = status.GetBool(BackpackUnloadAccessFailedKey, false);
             LogBackpackDelivery(companion, "return-succeeded",
@@ -1109,6 +1210,11 @@ public sealed partial class FeralKinshipCompanionSystem
         }
         if (now >= retryUntil)
         {
+            if (IsSupplyFetch(status))
+            {
+                FinishSupplyFetch(companion, status, false);
+                return;
+            }
             LogBackpackDelivery(companion, "return-placement-timeout",
                 $"ownerPosition={FormatBackpackPosition(owner.Pos.AsBlockPos)} retryUntilUtcMs={retryUntil}");
             CancelBackpackDelivery(companion, restorePreviousActivity: false);
@@ -1150,6 +1256,8 @@ public sealed partial class FeralKinshipCompanionSystem
         companion.WatchedAttributes.MarkPathDirty(BackpackDeliveryActiveKey);
         companion.WatchedAttributes.MarkPathDirty(BackpackDeliveryPhaseKey);
         status.SetString(BackpackDeliveryPhaseKey, string.Empty);
+        status.RemoveAttribute(BackpackSupplyItemKey);
+        supplyRoutes.Remove(companion.EntityId);
         status.SetLong(BackpackPhaseStartedUtcMsKey, 0);
         status.SetLong(BackpackReturnDueUtcMsKey, 0);
         status.SetLong(BackpackReturnRetryUntilUtcMsKey, 0);

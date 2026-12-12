@@ -43,8 +43,8 @@ public sealed class GuiDialogFeralKinshipFoxBed : GuiDialog
         ElementBounds dialog = ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle);
         GuiComposer composer = capi.Gui
             .CreateCompo("feralkinship-fox-bed", dialog)
-            .AddShadedDialogBG(content)
-            .AddDialogTitleBar("Assign Companion Den", () => TryClose())
+            .AddCompanionDialogBG(content)
+            .AddDialogTitleBar(CompanionLang.Get("ui-assign-companion-den"), () => TryClose())
             .BeginChildElements(content);
 
         surface = new GuiElementFeralKinshipFoxBedSurface(
@@ -215,7 +215,7 @@ internal sealed class GuiElementFeralKinshipFoxBedSurface : GuiElementFeralKinsh
 
         if (state != null)
         {
-            DrawRow(ctx, "No companion", "Leave this den unassigned", 0,
+            DrawRow(ctx, CompanionLang.Get("ui-no-companion"), CompanionLang.Get("ui-leave-this-den-unassigned"), 0,
                 string.IsNullOrWhiteSpace(state.AssignedFoxId));
             List<FoxBedCandidatePacket> candidates = state.Candidates ?? new List<FoxBedCandidatePacket>();
             Dictionary<string, int> nameTotals = candidates

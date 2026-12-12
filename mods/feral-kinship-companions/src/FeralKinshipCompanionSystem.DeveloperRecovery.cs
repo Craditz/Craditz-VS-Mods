@@ -369,7 +369,7 @@ public sealed partial class FeralKinshipCompanionSystem
                 r.StatusExpiresDay = 0; r.CurrentHealth = health!.Health; r.MaxHealth = health.MaxHealth; r.HealthState = replacement.WatchedAttributes.GetInt(EntityHealthStateKey);
                 r.DeveloperRecoveryNativeEscrow = Array.Empty<byte>();
                 packRepository!.Save();
-                try { SendState(replacement, actor, "Server rebuild committed; use /companiondiag to verify client arrival/rendering."); }
+                try { SendState(replacement, actor, CompanionLang.For(actor, "notice-server-rebuild-committed-use-companiondiag-to-verify-clien")); }
                 catch (Exception error) { serverApi.Logger.Warning("[FeralKinshipCompanions] Rebuild committed but client state delivery failed: {0}", error.Message); }
                 Finish("recovered", "Server rebuild committed with a fresh native body. Identity, progression and native inventory retained; client arrival/rendering needs /companiondiag verification");
             }
@@ -440,7 +440,7 @@ public sealed partial class FeralKinshipCompanionSystem
                 SendCompanionRecoveryState(actor, result);
                 SendAdminCompanionMessage(actor, result);
                 foreach (string reason in reasons.Take(12)) SendAdminCompanionMessage(actor, reason);
-                if (reasons.Count > 12) SendAdminCompanionMessage(actor, $"{reasons.Count - 12} additional skipped/failed animals; inspect their recovery ledger rows for the current reasons");
+                if (reasons.Count > 12) SendAdminCompanionMessage(actor, CompanionLang.For(actor, "notice-additional-skipped-failed-animals-inspect-their-recovery-l", reasons.Count - 12));
                 return;
             }
             string id = ids[index++];

@@ -20,7 +20,7 @@ internal static class NativeStartupCompatibility
             api.Logger.Notification("[Companions Startup] Native1.22.7 compatibility=qualified for remote client only (Optimum0.3.13); local server/save support is unavailable; {0}",NativeChunkCompatibility.DescribeProvenance(native));
             return true;
         }
-        api.Logger.Notification("[Companions Startup] Native1.22.7 compatibility={0}; {1}", accepted ? "qualified" : "rejected: " + reason, NativeChunkCompatibility.DescribeProvenance(native));
+        api.Logger.Notification("[Companions Startup] Native compatibility={0}; {1}", accepted ? "qualified" : "rejected: " + reason, NativeChunkCompatibility.DescribeProvenance(native));
         if (accepted) return true;
         Reject(api, reason); return false;
     }

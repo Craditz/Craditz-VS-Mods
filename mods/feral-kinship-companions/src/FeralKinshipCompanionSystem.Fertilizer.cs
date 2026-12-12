@@ -24,11 +24,12 @@ public sealed partial class FeralKinshipCompanionSystem
             || IsCompanionJuvenile(entity) || IsFoxIncapacitated(entity) || IsFoxAwayFromWorld(entity)
             || IsCompanionOwnerOffline(entity) || IsCompanionFoodRestricted(entity)
             || GetCompanionActivityMode(entity) != CompanionActivityMode.AtEase
-            || !IsFertilizerEnabled(entity) || !IsFinishedProductsEnabled(entity) || !IsFinishedCropsEnabled(entity)
             || target.dimension != entity.Pos.Dimension
             || serverApi.World.BlockAccessor.GetChunkAtBlockPos(target) == null
             || serverApi.World.BlockAccessor.GetChunkAtBlockPos(target.DownCopy()) == null
             || !CanCompanionModifyBlock(entity, target) || !CanCompanionModifyBlock(entity, target.DownCopy())) return false;
+        if (TryGetFieldCart(entity, out _)) return IsManagedFieldBed(entity, target) && FieldWorkerReady(entity);
+        if (!IsFertilizerEnabled(entity) || !IsFinishedProductsEnabled(entity) || !IsFinishedCropsEnabled(entity)) return false;
         string owner = GetCompanionOwnerUid(entity);
         string id = GetDomesticationStatus(entity)?.GetString(FoxIdKey, string.Empty) ?? string.Empty;
         if (!packRepository.TryGetRecord(id, out var record) || record?.OwnerUid != owner) return false;
@@ -62,7 +63,19 @@ public sealed partial class FeralKinshipCompanionSystem
         farm = candidate; return true;
     }
 
-    private bool TryFertilizerSupply(Entity entity, BlockPos pos, out IBlockEntityContainer? container)
+    private static bool IsDutySupplyCargo(Entity entity) =>
+        entity.WatchedAttributes.GetBool(FertilizerCarryKey) || entity.WatchedAttributes.GetBool(TroughCarryKey)
+        || entity.WatchedAttributes.GetBool(ClayCarryKey) || entity.WatchedAttributes.GetBool(PitKilnCarryKey);
+
+    private static void ClearDutySupplyCargo(Entity entity)
+    {
+        entity.WatchedAttributes.RemoveAttribute(FertilizerCarryKey);
+        entity.WatchedAttributes.RemoveAttribute(TroughCarryKey);
+        entity.WatchedAttributes.RemoveAttribute(ClayCarryKey);
+        entity.WatchedAttributes.RemoveAttribute(PitKilnCarryKey);
+    }
+
+    private bool TryGetDutySupply(Entity entity, BlockPos pos, out IBlockEntityContainer? container)
     {
         container = null;
         if (serverApi == null || packRepository?.Loaded != true || pos.dimension != entity.Pos.Dimension
@@ -134,17 +147,21 @@ public sealed partial class FeralKinshipCompanionSystem
     {
         job = null;
         if (serverApi == null || HasFoxStorageCargo(entity) || HasFoxCommandedStorageJob(entity)
-            || !IsFertilizerEnabled(entity) || IsCompanionOwnerOffline(entity) || IsCompanionFoodRestricted(entity)
+            || IsCompanionOwnerOffline(entity) || IsCompanionFoodRestricted(entity)
             || GetCompanionActivityMode(entity) != CompanionActivityMode.AtEase
-            || !IsFinishedProductsEnabled(entity) || !IsFinishedCropsEnabled(entity)
             || !TryGetGroundCleanupCenter(entity, out var center) || center == null) return false;
+        if (TryGetFieldCart(entity, out var fieldCart))
+        {
+            if (fieldCart!.Field.Mode != WorkCartFieldState.Farm || fieldCart.Field.Layout == null) return false;
+        }
+        else if (!IsFertilizerEnabled(entity) || !IsFinishedProductsEnabled(entity) || !IsFinishedCropsEnabled(entity)) return false;
         // Bounded local discovery on the normal duty cadence. Never expand the work boundary.
         int range = Math.Min(12, GetGroundCleanupSearchRange(entity));
         var supplies = new List<(BlockPos Position, int Slot, ItemStack Stack, Vec3d Approach)>();
         foreach (var record in packRepository!.GetAmenitiesForOwner(GetCompanionOwnerUid(entity)))
         {
             var pos = new BlockPos(record.X, record.Y, record.Z, record.Dimension);
-            if (!TryFertilizerSupply(entity, pos, out var container)
+            if (!TryGetDutySupply(entity, pos, out var container)
                 || !TryGetFoxStorageApproachTarget(entity, pos, out var approach) || approach == null) continue;
             for (int i = 0; i < container!.Inventory.Count; i++)
             {
@@ -184,7 +201,7 @@ public sealed partial class FeralKinshipCompanionSystem
     {
         if (HasFoxStorageCargo(entity) || entity.Pos.SquareDistanceTo(job.SourceApproach) > 4
             || !TryFertilizerNeed(entity, job.Crop, job.CropCode, out _, out var need)
-            || !TryFertilizerSupply(entity, job.Source, out var source)
+            || !TryGetDutySupply(entity, job.Source, out var source)
             || job.Slot < 0 || job.Slot >= source!.Inventory.Count) return false;
         var slot = source.Inventory[job.Slot];
         if (!CompanionFertilizer.SupportedSourceSlot(slot) || slot?.Itemstack?.Collectible.Code.ToString() != job.ItemCode

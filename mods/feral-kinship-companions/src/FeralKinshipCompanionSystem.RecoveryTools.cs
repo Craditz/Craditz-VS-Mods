@@ -181,7 +181,7 @@ public sealed partial class FeralKinshipCompanionSystem
             || record == null
             || !string.Equals(record.OwnerUid, DeveloperTargetOwnerUid(admin), StringComparison.Ordinal))
         {
-            SendAdminCompanionMessage(admin, "Teleport refused: that companion is not in your pack ledger.");
+            SendAdminCompanionMessage(admin, CompanionLang.For(admin, "notice-teleport-refused-that-companion-is-not-in-your-pack-ledger"));
             return;
         }
         string validationError = ValidateAdminTeleportRecord(record);
@@ -191,16 +191,16 @@ public sealed partial class FeralKinshipCompanionSystem
         if (loaded != null)
         {
             if (TryTeleportExistingCompanionToPlayer(loaded, record, admin, out string error))
-                SendAdminCompanionMessage(admin, $"Moving {GetFoxRecordLabel(record)} to a safe spot beside you...");
-            else SendAdminCompanionMessage(admin, "Teleport failed: " + error);
+                SendAdminCompanionMessage(admin, CompanionLang.For(admin, "notice-moving-to-a-safe-spot-beside-you", GetFoxRecordLabel(record)));
+            else SendAdminCompanionMessage(admin, CompanionLang.For(admin, "notice-teleport-failed", error));
             return;
         }
-        if (!record.HasLastKnownPosition) { SendAdminCompanionMessage(admin, "Teleport refused: no last-known location is saved. No replacement was spawned."); return; }
-        if (record.LastKnownDimension != admin.Entity?.Pos.Dimension) { SendAdminCompanionMessage(admin, "Teleport refused: the saved companion is in another dimension."); return; }
+        if (!record.HasLastKnownPosition) { SendAdminCompanionMessage(admin, CompanionLang.For(admin, "notice-teleport-refused-no-last-known-location-is-saved-no-replac")); return; }
+        if (record.LastKnownDimension != admin.Entity?.Pos.Dimension) { SendAdminCompanionMessage(admin, CompanionLang.For(admin, "notice-teleport-refused-the-saved-companion-is-in-another-dimensi")); return; }
 
         string pendingKey = DeveloperTargetOwnerUid(admin) + ":" + record.FoxId;
         if (pendingRecoveryChecks.Contains(record.FoxId) || !pendingAdminCompanionTeleports.Add(pendingKey))
-        { SendAdminCompanionMessage(admin, "Teleport refused: a saved-location lookup is already in progress."); return; }
+        { SendAdminCompanionMessage(admin, CompanionLang.For(admin, "notice-teleport-refused-a-saved-location-lookup-is-already-in-pro")); return; }
 
         int chunkX = (int)Math.Floor(record.LastKnownX / (double)GlobalConstants.ChunkSize);
         int chunkZ = (int)Math.Floor(record.LastKnownZ / (double)GlobalConstants.ChunkSize);
@@ -216,8 +216,8 @@ public sealed partial class FeralKinshipCompanionSystem
             {
                 pendingAdminCompanionTeleports.Remove(pendingKey);
                 if (TryTeleportExistingCompanionToPlayer(existing, record, admin, out string error))
-                    SendAdminCompanionMessage(admin, $"Moving the verified original {GetFoxRecordLabel(record)}; waiting for the native teleport callback.");
-                else SendAdminCompanionMessage(admin, "Teleport failed: " + error);
+                    SendAdminCompanionMessage(admin, CompanionLang.For(admin, "notice-moving-the-verified-original-waiting-for-the-native-telepo", GetFoxRecordLabel(record)));
+                else SendAdminCompanionMessage(admin, CompanionLang.For(admin, "notice-teleport-failed", error));
                 return;
             }
             if (++checks >= MaximumChecks) { Finish("The saved chunk was checked, but the original companion was not loaded. No replacement was spawned."); return; }
@@ -244,13 +244,13 @@ public sealed partial class FeralKinshipCompanionSystem
             else serverApi.WorldManager.LoadChunkColumnForDimension(chunkX, chunkZ, record.LastKnownDimension);
             if (record.LastKnownDimension != 0)
                 serverApi.World.RegisterCallback(_ => BeginChecks(), 1000);
-            SendAdminCompanionMessage(admin, "Loading the existing companion's last-known chunk. No replacement will be spawned.");
+            SendAdminCompanionMessage(admin, CompanionLang.For(admin, "notice-loading-the-existing-companion-s-last-known-chunk-no-repla"));
         }
         catch (Exception exception)
         {
             pendingAdminCompanionTeleports.Remove(pendingKey);
             serverApi.Logger.Warning("[FeralKinshipCompanions] Developer teleport lookup could not load the saved chunk for {0}: {1}", record.FoxId, exception.Message);
-            SendAdminCompanionMessage(admin, "The saved chunk could not be loaded. No replacement was spawned.");
+            SendAdminCompanionMessage(admin, CompanionLang.For(admin, "notice-the-saved-chunk-could-not-be-loaded-no-replacement-was-spa"));
         }
     }
 

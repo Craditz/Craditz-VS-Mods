@@ -34,6 +34,8 @@ internal sealed partial class CompanionNavigation
 {
     private const int QueueRetryMs = 100;
     private const int ProgressCheckMs = 1400;
+    private const int DoorApproachPollMs = 250;
+    private long nextDoorApproachAtMs;
     private const float ApproachWaypointRadius = 0.28f;
     private const int SnowRecoveryWindowMs = 12000;
     private const int DoorTransitPollMs = 250;
@@ -144,6 +146,7 @@ internal sealed partial class CompanionNavigation
 
     internal bool IsRunning => running;
     internal bool HasActiveRoute => running && traverser.Active;
+    internal bool HasBlockedDoorRoute => blockedDoorCells.Count > 0;
     internal bool IsAtValidatedDestination =>
         targetKind == CompanionNavigationTargetKind.StorageApproach
             ? IsAtStorageApproachDestination()
@@ -187,8 +190,27 @@ internal sealed partial class CompanionNavigation
         if (entity.Pos.SquareDistanceTo(desiredTarget) > allowed * allowed) return false;
 
         double verticalOffset = Math.Clamp(entity.CollisionBox.YSize * 0.45d, 0.18d, 0.55d);
-        Vec3d from = entity.Pos.XYZ.AddCopy(0, verticalOffset, 0);
-        Vec3d to = desiredTarget.AddCopy(0, verticalOffset, 0);
+        return HasClearInteractionRay(entity, entity.Pos.XYZ, desiredTarget, verticalOffset, verticalOffset, allowTargetBlock);
+    }
+
+    internal static bool CanReachDroppedItem(Entity entity, EntityItem item, double reach = 2.2d) =>
+        CanReachDroppedItemFrom(entity, item, entity.Pos.XYZ, reach);
+
+    internal static bool CanReachDroppedItemFrom(Entity entity, EntityItem item, Vec3d from, double reach = 2.2d)
+    {
+        if (!item.Alive || item.Itemstack == null || item.Pos.Dimension != entity.Pos.Dimension
+            || Math.Abs(item.Pos.InternalY - from.Y) > 1.0d
+            || item.Pos.SquareDistanceTo(from) > reach * reach) return false;
+        double mouthHeight = Math.Clamp(entity.CollisionBox.YSize * 0.5d, 0.2d, 0.65d);
+        return HasClearInteractionRay(entity, from, item.Pos.XYZ, mouthHeight, 0.12d, allowTargetBlock: false);
+    }
+
+    private static bool HasClearInteractionRay(Entity entity, Vec3d origin, Vec3d target, double fromHeight, double toHeight,
+        bool allowTargetBlock)
+    {
+        using var flapAccess = CompanionFlapAccess.Enter(entity);
+        Vec3d from = origin.AddCopy(0, fromHeight, 0);
+        Vec3d to = target.AddCopy(0, toHeight, 0);
         BlockSelection? blockSelection = null;
         EntitySelection? entitySelection = null;
         entity.World.RayTraceForSelection(
@@ -200,11 +222,12 @@ internal sealed partial class CompanionNavigation
             _ => false);
         if (blockSelection == null) return true;
 
-        return allowTargetBlock && blockSelection.Position.Equals(desiredTarget.AsBlockPos);
+        return allowTargetBlock && blockSelection.Position.Equals(target.AsBlockPos);
     }
 
     internal static bool CanReachSnowLayer(EntityAgent entity, BlockPos snowPosition, double reach)
     {
+        using var flapAccess = CompanionFlapAccess.Enter(entity);
         if (snowPosition.dimension != entity.Pos.Dimension) return false;
         double verticalOffset = Math.Clamp(entity.CollisionBox.YSize * 0.5d, 0.2d, 0.65d);
         Vec3d from = entity.Pos.XYZ.AddCopy(0, verticalOffset, 0);
@@ -317,6 +340,13 @@ internal sealed partial class CompanionNavigation
         }
 
         long now = entity.World.ElapsedMilliseconds;
+        // Use the remaining route, not the final destination: stairs and walls can
+        // put the destination on the other side of an entirely different door.
+        if (activeCandidate != null && traverser.Active && now >= nextDoorApproachAtMs)
+        {
+            nextDoorApproachAtMs = now + DoorApproachPollMs;
+            TryOpenNearbyDoor(activeCandidate);
+        }
         if (useJourneyPlanner && TickOwnedJourney(now)) return;
         if (queuePending && now >= nextQueueAtMs)
         {
@@ -653,15 +683,16 @@ internal sealed partial class CompanionNavigation
         if (useJourneyPlanner) { RetryOwnedJourney("movement-interrupted"); return; }
         FeralKinshipCompanionSystem system =
             entity.Api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>();
+        bool openedDoorNow = false;
         bool blockingSnowAvailable = system.TryFindSnowRescueTarget(entity, out _, out bool emergencySnow)
             && emergencySnow;
         if (!blockingSnowAvailable
             && !openedDoorForCurrentCandidate
-            && attempts >= 2
             && system.DoorUseEnabled
             && TryOpenRouteDoor(system))
         {
             openedDoorForCurrentCandidate = true;
+            openedDoorNow = true;
             retrySameCandidate = true;
             attempts = Math.Max(0, attempts - 1);
         }
@@ -670,7 +701,7 @@ internal sealed partial class CompanionNavigation
 
         traverser.Stop();
         queuePending = true;
-        nextQueueAtMs = entity.World.ElapsedMilliseconds + retryDelayMs;
+        nextQueueAtMs = entity.World.ElapsedMilliseconds + (openedDoorNow ? QueueRetryMs : retryDelayMs);
     }
 
     private void ReportNavigationFailure()
@@ -721,34 +752,86 @@ internal sealed partial class CompanionNavigation
         }
 
         foreach (DoorCandidate door in nearby.OrderBy(candidate => center.DistanceTo(candidate.Position)))
+            if (TryOpenDoorCandidate(system, door)) return true;
+        return false;
+    }
+
+    // This helper never acquires a lease or interrupts the caller's active route.
+    internal bool TryOpenNearbyDoor(Vec3d goal)
+    {
+        var system = entity.Api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>();
+        if (!system.DoorUseEnabled) return false;
+        if (traverser.Active && WaypointsField?.GetValue(traverser) is List<Vec3d> route
+            && WaypointIndexField?.GetValue(traverser) is int index
+            && index >= 0 && index < route.Count)
         {
-            if (!IsClaimTraverseable(door.Block)) continue;
-            if (entity.World.Claims.TestAccess(owner, door.Position, EnumBlockAccessFlags.Use)
-                != EnumWorldAccessResponse.Granted) continue;
-
-            ModSystemBlockReinforcement? reinforcement =
-                entity.Api.ModLoader.GetModSystem<ModSystemBlockReinforcement>();
-            if (reinforcement?.IsLockedForInteract(door.Position, owner) == true) continue;
-
-            BlockSelection selection = new()
+            List<Vec3d> ahead = new();
+            Vec3d from = entity.Pos.XYZ;
+            double remaining = 3;
+            for (int i = index; i < route.Count && remaining > .01; i++)
             {
-                Position = door.Position,
-                Face = BlockFacing.UP
-            };
-            door.Block.OnBlockInteractStart(entity.World, owner, selection);
-
-            if (!IsDoorOpen(entity.World, door.Position)) continue;
-
-            // Vanilla correctly broadcasts the interaction sound to everyone
-            // except the supplied player because ordinary player interactions
-            // also play it client-side. A fox interaction is server-only, so
-            // explicitly send the missing spatial sound to its owner.
-            system.SendOwnerSpatialSound(owner, door.OpenSound, door.Position, door.OpenPitch);
-            TrackDoorTransit(ownerUid, door);
-            return true;
+                Vec3d to = route[i];
+                double distance = Math.Sqrt(from.SquareDistanceTo(to));
+                if (distance > remaining)
+                {
+                    double t = remaining / distance;
+                    ahead.Add(new Vec3d(from.X + (to.X-from.X)*t,
+                        from.Y + (to.Y-from.Y)*t, from.Z + (to.Z-from.Z)*t));
+                    break;
+                }
+                ahead.Add(to);
+                remaining -= distance;
+                from = to;
+            }
+            foreach (CompanionBlockedPathCell cell in FindClosedDoorCellsOnRoute(ahead))
+            {
+                BlockPos pos = new(cell.X, cell.Y, cell.Z, cell.Dimension);
+                if (TryDescribeClosedDoor(pos, out DoorCandidate? door) && door != null
+                    && TryOpenDoorCandidate(system, door)) return true;
+            }
+            return false;
         }
 
+        // A failed search has no waypoints; retain the guarded straight-route recovery.
+        return TryOpenRouteDoorForGoal(system, goal);
+    }
+
+    private bool TryOpenRouteDoorForGoal(FeralKinshipCompanionSystem system, Vec3d goal)
+    {
+        BlockPos center = entity.Pos.AsBlockPos;
+        HashSet<string> seen = new(StringComparer.Ordinal);
+        for (int dx=-2; dx<=2; dx++)
+        for (int dz=-2; dz<=2; dz++)
+        for (int dy=-1; dy<=2; dy++)
+        {
+            BlockPos pos = center.AddCopy(dx,dy,dz);
+            if (center.DistanceTo(pos)>2.8 || !TryDescribeClosedDoor(pos,out DoorCandidate? door)
+                || door==null || !seen.Add(DoorKey(door.Position))) continue;
+            if (DoorMatchesRouteIntent(door,goal) && TryOpenDoorCandidate(system,door)) return true;
+        }
         return false;
+    }
+
+    private bool CanUseDoor(FeralKinshipCompanionSystem system, DoorCandidate door, out IPlayer? owner)
+    {
+        owner = null;
+        if (!system.DoorUseEnabled || !IsClaimTraverseable(door.Block)) return false;
+        string ownerUid = FeralKinshipCompanionSystem.GetCompanionOwnerUid(entity);
+        owner = entity.World.PlayerByUid(ownerUid);
+        if (owner == null || entity.World.Claims.TestAccess(owner,door.Position,EnumBlockAccessFlags.Use)
+            != EnumWorldAccessResponse.Granted) return false;
+        return entity.Api.ModLoader.GetModSystem<ModSystemBlockReinforcement>()
+            ?.IsLockedForInteract(door.Position,owner) != true;
+    }
+
+    private bool TryOpenDoorCandidate(FeralKinshipCompanionSystem system, DoorCandidate door)
+    {
+        if (!CanUseDoor(system,door,out IPlayer? owner) || owner == null) return false;
+        door.Block.OnBlockInteractStart(entity.World,owner,new BlockSelection{Position=door.Position,Face=BlockFacing.UP});
+        if (!IsDoorOpen(entity.World,door.Position)) return false;
+        system.SendOwnerSpatialSound(owner,door.OpenSound,door.Position,door.OpenPitch);
+        TrackDoorTransit(owner.PlayerUID,door);
+        return true;
     }
 
     private bool TryDescribeClosedDoor(BlockPos scannedPosition, out DoorCandidate? door)
@@ -999,8 +1082,7 @@ internal sealed partial class CompanionNavigation
         if (queuedPathLease != 0 && OwnsLease(queuedPathLease))
         {
             queuedPathLease = 0;
-            if (!entity.Api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>().DoorUseEnabled
-                && RejectClosedDoorRoute())
+            if (RejectClosedDoorRoute())
             {
                 return;
             }
@@ -1084,6 +1166,11 @@ internal sealed partial class CompanionNavigation
             || waypoints.Count == 0) return false;
 
         HashSet<CompanionBlockedPathCell> routeDoors = FindClosedDoorCellsOnRoute(waypoints);
+        var system = entity.Api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>();
+        if (system.DoorUseEnabled)
+            routeDoors.RemoveWhere(cell => TryDescribeClosedDoor(
+                new BlockPos(cell.X,cell.Y,cell.Z,cell.Dimension),out DoorCandidate? door)
+                && door != null && CanUseDoor(system,door,out _));
         if (routeDoors.Count == 0) return false;
 
         bool learnedNewDoor = false;
@@ -1106,7 +1193,7 @@ internal sealed partial class CompanionNavigation
             return true;
         }
 
-        // Never accept a known closed-door route while door use is disabled.
+        // Never accept a route through a known door this companion cannot use.
         // If the exclusion cannot produce a different route, advance through
         // the normal bounded candidates and eventually abandon cleanly.
         RetryCurrentFailure();

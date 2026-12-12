@@ -8,26 +8,6 @@ namespace FeralKinshipCompanions;
 /// <summary>Companion voice and non-statistical personality flavor.</summary>
 internal static class FoxPersonalityText
 {
-    private static readonly Dictionary<string, string> summaries = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["timid"] = "Cautious and soft-spoken; safety matters more than pride.",
-        ["bold"] = "Direct, eager, and usually the first nose into trouble.",
-        ["curious"] = "Forever investigating odd places, creatures, and machines.",
-        ["affectionate"] = "Happiest close to familiar people and packmates.",
-        ["independent"] = "Values company, but only on their own terms.",
-        ["playful"] = "Turns ordinary pack life into games whenever possible.",
-        ["restless"] = "Needs movement, novelty, and room to roam.",
-        ["homebody"] = "Fond of warm dens, known paths, and familiar comforts.",
-        ["social"] = "Actively seeks out the bustle of the whole pack.",
-        ["solitary"] = "Prefers quiet corners and unhurried time alone.",
-        ["protective"] = "Keeps one ear turned toward danger and the pack.",
-        ["territorial"] = "Treats the pack's home ground as a personal responsibility.",
-        ["greedy"] = "Food-motivated, opportunistic, and shameless about both.",
-        ["demanding"] = "Knows exactly what they want and expects follow-through.",
-        ["stubborn"] = "Slow to be persuaded and slower still to abandon a decision.",
-        ["skittish"] = "Quick to startle, quicker to seek a safer vantage point."
-    };
-
     private static readonly Dictionary<string, string> actions = new(StringComparer.OrdinalIgnoreCase)
     {
         [FoxRequestType.Predator] = "drive that danger away", [FoxRequestType.StayClose] = "stay close for a while",
@@ -47,8 +27,8 @@ internal static class FoxPersonalityText
         [FoxRequestType.InsideUntilMorning] = "let me remain safely inside until morning"
     };
 
-    public static string Summary(string personality) => summaries.TryGetValue(personality ?? string.Empty, out string? text)
-        ? text : "Still deciding what kind of companion to become.";
+    public static string Summary(string personality, string locale) =>
+        CompanionLang.In(locale, "personality-summary-" + personality.ToLowerInvariant(), "personality-summary-unknown");
 
     public static string Request(string request, string personality)
     {

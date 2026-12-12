@@ -143,6 +143,9 @@ internal sealed class CompanionDialogueSelection
     public string EventId { get; init; } = string.Empty;
     public string LineId { get; init; } = string.Empty;
     public string Text { get; init; } = string.Empty;
+    public string? LocalizationId { get; init; }
+    public string? Template { get; init; }
+    public CompanionDialogueContext? Context { get; init; }
     public string Channel { get; init; } = "bubble";
     public string SemanticGroup { get; init; } = string.Empty;
     public int Priority { get; init; }
@@ -150,6 +153,15 @@ internal sealed class CompanionDialogueSelection
     public bool OnceOnlyEvent { get; init; }
     public bool OnceOnlyVariant { get; init; }
     public long ExpiresAtUtcMs { get; init; }
+
+    internal string Localize(string locale)
+    {
+        if (LocalizationId == null || Template == null) return Text;
+        string translated = CompanionLang.Dialogue(LocalizationId, Template, locale);
+        if (Context == null) return translated;
+        string expanded = CompanionDialogueRegistry.ExpandTokens(translated, Context);
+        return string.IsNullOrWhiteSpace(expanded) ? Text : expanded;
+    }
 }
 
 internal sealed class CompanionDialogueRegistry
@@ -179,32 +191,32 @@ internal sealed class CompanionDialogueRegistry
         coverageEvents = DialogueCoverage.CreateFallbackCoverage();
         requiredPersonalities = DialogueCoverage.Personalities.ToList();
         supportedSpecies = DialogueCoverage.CreateFallbackSpecies();
-        try
+        foreach (string path in new[] { DialogueAssetPath, "config/dialogue/dialogue-juvenile.json" })
         {
-            IAsset? asset = api.Assets.TryGet(new AssetLocation("feralkinshipcompanions", DialogueAssetPath));
-            CompanionDialogueDocument? document = asset?.ToObject<CompanionDialogueDocument>();
-            foreach (CompanionDialogueEntry entry in document?.Entries ?? new List<CompanionDialogueEntry>())
+            try
             {
-                if (string.IsNullOrWhiteSpace(entry.Event)) continue;
-                if (!entries.TryGetValue(entry.Event, out List<CompanionDialogueEntry>? list))
+                IAsset? asset = api.Assets.TryGet(new AssetLocation("feralkinshipcompanions", path));
+                CompanionDialogueDocument? document = asset?.ToObject<CompanionDialogueDocument>();
+                foreach (CompanionDialogueEntry entry in document?.Entries ?? new List<CompanionDialogueEntry>())
                 {
-                    list = new List<CompanionDialogueEntry>();
-                    entries[entry.Event] = list;
+                    if (string.IsNullOrWhiteSpace(entry.Event)) continue;
+                    if (!entries.TryGetValue(entry.Event, out List<CompanionDialogueEntry>? list))
+                    {
+                        list = new List<CompanionDialogueEntry>();
+                        entries[entry.Event] = list;
+                    }
+                    list.Add(entry);
                 }
-                list.Add(entry);
             }
-
-            api.Logger.Notification(
-                "[FeralKinshipCompanions] Dialogue catalog loaded: {0} runtime pools, {1} authored lines.",
-                EntryCount,
-                VariantCount);
+            catch (Exception exception)
+            {
+                api.Logger.Error("[FeralKinshipCompanions] Dialogue catalog {0} could not be loaded. {1}",
+                    path, exception.Message);
+            }
         }
-        catch (Exception exception)
-        {
-            api.Logger.Error(
-                "[FeralKinshipCompanions] Dialogue catalog could not be loaded; legacy fallback remains active. {0}",
-                exception.Message);
-        }
+        api.Logger.Notification(
+            "[FeralKinshipCompanions] Dialogue catalog loaded: {0} runtime pools, {1} authored lines.",
+            EntryCount, VariantCount);
 
         try
         {
@@ -241,7 +253,7 @@ internal sealed class CompanionDialogueRegistry
             return false;
         }
 
-        var candidates = new List<(CompanionDialogueEntry Entry, CompanionDialogueVariant Variant, int Score)>();
+        var candidates = new List<(CompanionDialogueEntry Entry, CompanionDialogueVariant Variant, int Score, bool ChildVoice)>();
         foreach (CompanionDialogueEntry entry in eventEntries)
         {
             if (!MatchesEntry(entry, context)) continue;
@@ -274,14 +286,19 @@ internal sealed class CompanionDialogueRegistry
                 // Follow pools deliberately combine generic and matching-personality lines.
                 // Eligibility (including safety facts) is still checked above; weights supply the bonus.
                 if (entry.Event.StartsWith("idle.follow.", StringComparison.Ordinal)) specificity = 0;
-                candidates.Add((entry, variant, specificity));
+                bool childVoice = IsExact("juvenile", context.AgeStage)
+                    && (IsExact(entry.Age, context.AgeStage) || IsExact(variant.Age, context.AgeStage));
+                candidates.Add((entry, variant, specificity, childVoice));
             }
         }
 
         if (candidates.Count == 0) return false;
+        if (candidates.Any(candidate => candidate.ChildVoice))
+            candidates.RemoveAll(candidate => !candidate.ChildVoice);
         int bestScore = candidates.Max(candidate => candidate.Score);
         List<(CompanionDialogueEntry Entry, CompanionDialogueVariant Variant, int Score)> best =
-            candidates.Where(candidate => candidate.Score == bestScore).ToList();
+            candidates.Where(candidate => candidate.Score == bestScore)
+                .Select(candidate => (candidate.Entry, candidate.Variant, candidate.Score)).ToList();
         List<(CompanionDialogueEntry Entry, CompanionDialogueVariant Variant, int Score)> freshLines =
             best.Where(candidate =>
                 !IsRecent(recentLineIds, GetLineId(candidate.Entry, candidate.Variant))
@@ -333,6 +350,9 @@ internal sealed class CompanionDialogueRegistry
             EventId = chosen.Entry.Event,
             LineId = selectedLineId,
             Text = ExpandTokens(chosen.Variant.Text, context),
+            LocalizationId = chosen.Variant.Id,
+            Template = chosen.Variant.Text,
+            Context = context,
             Channel = chosen.Entry.Channel,
             SemanticGroup = semanticGroup,
             Priority = chosen.Entry.Priority,
@@ -645,7 +665,7 @@ internal sealed class CompanionDialogueRegistry
     private static bool IsExact(string value, string actual) =>
         !string.IsNullOrWhiteSpace(value) && value != "*" && value.Equals(actual, StringComparison.OrdinalIgnoreCase);
 
-    private static string ExpandTokens(string text, CompanionDialogueContext context)
+    internal static string ExpandTokens(string text, CompanionDialogueContext context)
     {
         string result = text;
         foreach ((string key, string value) in context.Facts)
@@ -668,7 +688,7 @@ internal sealed class CompanionDialogueService
 
     private readonly CompanionDialogueRegistry registry = new();
     private readonly Dictionary<string, DialogueMemory> memoryByCompanion = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> resolvedTextByContext = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (string Fallback, CompanionDialogueSelection? Selection)> resolvedTextByContext = new(StringComparer.Ordinal);
     private readonly Queue<string> resolvedTextOrder = new();
     private readonly Dictionary<string, long> lastSharedEventByOwner = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> lastSpeakByOwner = new(StringComparer.Ordinal);
@@ -693,27 +713,24 @@ internal sealed class CompanionDialogueService
     public string Resolve(
         string eventId,
         string fallback,
-        CompanionDialogueContext context)
+        CompanionDialogueContext context,
+        string locale = "en")
     {
         string cacheKey = BuildResolveCacheKey(eventId, context);
-        if (resolvedTextByContext.TryGetValue(cacheKey, out string? cached)) return cached;
+        if (resolvedTextByContext.TryGetValue(cacheKey, out var cached))
+            return cached.Selection?.Localize(locale) ?? cached.Fallback;
 
-        string resolved = fallback;
-        if (registry.TrySelect(
+        registry.TrySelect(
                 context with { EventId = eventId },
                 null,
                 null,
                 null,
                 null,
                 UtcNowMs(),
-                out CompanionDialogueSelection? selection)
-            && selection != null
-            && !string.IsNullOrWhiteSpace(selection.Text))
-        {
-            resolved = selection.Text;
-        }
-        CacheResolvedText(cacheKey, resolved);
-        return resolved;
+                out CompanionDialogueSelection? selection);
+        if (string.IsNullOrWhiteSpace(selection?.Text)) selection = null;
+        CacheResolvedText(cacheKey, (fallback, selection));
+        return selection?.Localize(locale) ?? fallback;
     }
 
     public bool TryEmit(
@@ -833,13 +850,8 @@ internal sealed class CompanionDialogueService
 
     private static long UtcNowMs() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
-    private void CacheResolvedText(string key, string value)
+    private void CacheResolvedText(string key, (string Fallback, CompanionDialogueSelection? Selection) value)
     {
-        if (resolvedTextByContext.ContainsKey(key))
-        {
-            resolvedTextByContext[key] = value;
-            return;
-        }
         resolvedTextByContext[key] = value;
         resolvedTextOrder.Enqueue(key);
         while (resolvedTextOrder.Count > ResolveCacheLimit)

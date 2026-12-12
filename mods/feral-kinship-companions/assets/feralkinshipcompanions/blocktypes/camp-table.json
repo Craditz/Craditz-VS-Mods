@@ -1,0 +1,90 @@
+{
+  "class": "FeralKinshipCampDecor",
+  "drops": [],
+  "attributes": {
+    "handbook": {
+      "exclude": true
+    }
+  },
+  "code": "table",
+  "variantgroups": [
+    {
+      "code": "type",
+      "states": [
+        "normal"
+      ]
+    }
+  ],
+  "shape": {
+    "base": "game:block/wood/table"
+  },
+  "blockmaterial": "Wood",
+  "resistance": 1.5,
+  "lightAbsorption": 1,
+  "sidesolid": {
+    "up": true,
+    "all": false
+  },
+  "sideopaque": {
+    "up": true,
+    "all": false
+  },
+  "texturesByType": {
+    "*-whitemarble": {
+      "sides": {
+        "base": "game:block/wood/table/normal/sides-{type}"
+      },
+      "top": {
+        "base": "game:block/stone/polishedrock/{type}-inside"
+      },
+      "bottom": {
+        "base": "game:block/wood/table/normal/bottom"
+      },
+      "legs": {
+        "base": "game:block/wood/table/normal/legs"
+      }
+    },
+    "*-redmarble": {
+      "sides": {
+        "base": "game:block/wood/table/normal/sides-{type}"
+      },
+      "top": {
+        "base": "game:block/stone/polishedrock/{type}-inside"
+      },
+      "bottom": {
+        "base": "game:block/wood/table/normal/bottom"
+      },
+      "legs": {
+        "base": "game:block/wood/table/normal/legs"
+      }
+    },
+    "*-greenmarble": {
+      "sides": {
+        "base": "game:block/wood/table/normal/sides-{type}"
+      },
+      "top": {
+        "base": "game:block/stone/polishedrock/{type}-inside"
+      },
+      "bottom": {
+        "base": "game:block/wood/table/normal/bottom"
+      },
+      "legs": {
+        "base": "game:block/wood/table/normal/legs"
+      }
+    },
+    "*": {
+      "sides": {
+        "base": "game:block/wood/table/{type}/sides"
+      },
+      "top": {
+        "base": "game:block/wood/table/{type}/top"
+      },
+      "bottom": {
+        "base": "game:block/wood/table/{type}/bottom"
+      },
+      "legs": {
+        "base": "game:block/wood/table/{type}/legs"
+      }
+    }
+  }
+}

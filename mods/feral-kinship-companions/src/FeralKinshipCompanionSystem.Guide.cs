@@ -94,7 +94,7 @@ public sealed partial class FeralKinshipCompanionSystem
     internal static bool IsGuideFox(Entity entity)
         => GetDomesticationStatus(entity)?.GetBool(GuideFoxKey, false) == true;
 
-    internal string BrambleLine(string id, string fallback = "") => brambleDialogue.Line(id, fallback);
+    internal string BrambleLine(string id, string fallback = "", string? locale = null) => brambleDialogue.Line(id, fallback, locale);
     internal IReadOnlyList<BrambleDialogueEntry> BrambleLines(string prefix) => brambleDialogue.WithPrefix(prefix);
 
     private void LoadBrambleDialogue(ICoreAPI api)
@@ -448,78 +448,78 @@ public sealed partial class FeralKinshipCompanionSystem
             .OrderByDescending(record => serverApi?.World.GetEntityById(record.EntityId) != null)
             .ThenBy(record => record.Number).ToList() ?? new List<FoxPackRecordV2>();
 
-    private BrambleRecommendation EvaluateBrambleRecommendation(BramblePlayerRecord state)
+    private BrambleRecommendation EvaluateBrambleRecommendation(BramblePlayerRecord state, string locale)
     {
         List<FoxPackRecordV2> companions = CurrentBrambleCompanionRecords(state.OwnerUid);
         if (brambleRecommendationOverrides.TryGetValue(state.OwnerUid, out string? forced) && !string.IsNullOrWhiteSpace(forced))
-            return BuildForcedBrambleRecommendation(forced, companions.FirstOrDefault(), state);
+            return BuildForcedBrambleRecommendation(forced, companions.FirstOrDefault(), state, locale);
 
         FoxPackRecordV2? mortal = companions.FirstOrDefault(record => record.HealthState == MortallyWoundedHealthState);
-        if (mortal != null) return RecommendationForRecord("mortal", mortal, GuideAdviceAction.TreatmentHelp, CompanionDialoguePriority.Critical);
+        if (mortal != null) return RecommendationForRecord(locale, "mortal", mortal, GuideAdviceAction.TreatmentHelp, CompanionDialoguePriority.Critical);
         FoxPackRecordV2? wounded = companions.FirstOrDefault(record => record.HealthState == RecoveringHealthState
             || record.CurrentHealth > 0f && record.MaxHealth > 0f && record.CurrentHealth / record.MaxHealth <= 0.35f);
-        if (wounded != null) return RecommendationForRecord("wounded", wounded, GuideAdviceAction.TreatmentHelp, CompanionDialoguePriority.Critical);
+        if (wounded != null) return RecommendationForRecord(locale, "wounded", wounded, GuideAdviceAction.TreatmentHelp, CompanionDialoguePriority.Critical);
         FoxPackRecordV2? request = companions.Where(record => !string.IsNullOrWhiteSpace(record.ActiveRequestId)
                 || !string.IsNullOrWhiteSpace(record.ActiveRequest) && !string.Equals(record.ActiveRequest, "None", StringComparison.OrdinalIgnoreCase))
             .OrderBy(record => record.RequestExpiresUtcMs <= 0 ? long.MaxValue : record.RequestExpiresUtcMs).FirstOrDefault();
-        if (request != null) return RecommendationForRecord("request", request, GuideAdviceAction.OpenSocial, CompanionDialoguePriority.High);
+        if (request != null) return RecommendationForRecord(locale, "request", request, GuideAdviceAction.OpenSocial, CompanionDialoguePriority.High);
         FoxPackRecordV2? hungry = companions.Where(record => record.FoodStateInitialized && record.FoodLevel < 0.25f)
             .OrderBy(record => record.FoodLevel).FirstOrDefault();
-        if (hungry != null) return RecommendationForRecord("hungry", hungry, GuideAdviceAction.OpenCompanion, CompanionDialoguePriority.High);
+        if (hungry != null) return RecommendationForRecord(locale, "hungry", hungry, GuideAdviceAction.OpenCompanion, CompanionDialoguePriority.High);
         FoxPackRecordV2? adult = companions.FirstOrDefault(record => !record.IsJuvenile);
         if (adult != null && !state.FirstRequestCompleted)
-            return RecommendationForRecord("never_requested", adult, GuideAdviceAction.OpenSocial, CompanionDialoguePriority.Medium);
+            return RecommendationForRecord(locale, "never_requested", adult, GuideAdviceAction.OpenSocial, CompanionDialoguePriority.Medium);
         if (adult != null && !state.TalentsExplored)
-            return RecommendationForRecord("talents", adult, GuideAdviceAction.OpenTalents, CompanionDialoguePriority.Medium);
+            return RecommendationForRecord(locale, "talents", adult, GuideAdviceAction.OpenTalents, CompanionDialoguePriority.Medium);
         if (companions.Count > 0 && !state.PackExplored)
-            return RecommendationForRecord("pack_unseen", companions[0], GuideAdviceAction.OpenPack, CompanionDialoguePriority.Medium);
+            return RecommendationForRecord(locale, "pack_unseen", companions[0], GuideAdviceAction.OpenPack, CompanionDialoguePriority.Medium);
         if (companions.Count > 0 && !state.PackCartExplored)
-            return SimpleRecommendation("pack_cart", "Set up your Pack Cart", GuideAdviceAction.None, CompanionDialoguePriority.Medium);
+            return SimpleRecommendation(locale, "pack_cart", "Set up your Pack Cart", GuideAdviceAction.None, CompanionDialoguePriority.Medium);
         if (companions.Count > 0 && companions.All(record => record.IsJuvenile))
-            return SimpleRecommendation("juveniles_only", "Young Companions need time", GuideAdviceAction.None, CompanionDialoguePriority.Medium);
+            return SimpleRecommendation(locale, "juveniles_only", "Young Companions need time", GuideAdviceAction.None, CompanionDialoguePriority.Medium);
         if (companions.Count == 0)
         {
             if (serverApi?.World.PlayerByUid(state.OwnerUid) is IServerPlayer owner
                 && FindNearbyWildTutorialTarget(owner, state.SpeciesId) != null)
             {
-                return SimpleRecommendation("nearby_target", "A possible Companion is nearby", GuideAdviceAction.OpenTamingGuide, CompanionDialoguePriority.Medium, state.SpeciesId);
+                return SimpleRecommendation(locale, "nearby_target", "A possible Companion is nearby", GuideAdviceAction.OpenTamingGuide, CompanionDialoguePriority.Medium, state.SpeciesId);
             }
-            return SimpleRecommendation("no_companion", "Find your first Companion", GuideAdviceAction.OpenTamingGuide, CompanionDialoguePriority.Medium, state.SpeciesId);
+            return SimpleRecommendation(locale, "no_companion", "Find your first Companion", GuideAdviceAction.OpenTamingGuide, CompanionDialoguePriority.Medium, state.SpeciesId);
         }
         return new BrambleRecommendation
         {
             Id = "clear",
             Heading = "Nothing urgent",
-            Body = BrambleLine("bramble.ambient.observation.02", "Nothing needs explaining right now."),
+            Body = BrambleLine("bramble.ambient.observation.02", "Nothing needs explaining right now.", locale),
             Priority = CompanionDialoguePriority.Low
         };
     }
 
-    private BrambleRecommendation BuildForcedBrambleRecommendation(string forced, FoxPackRecordV2? target, BramblePlayerRecord state)
+    private BrambleRecommendation BuildForcedBrambleRecommendation(string forced, FoxPackRecordV2? target, BramblePlayerRecord state, string locale)
     {
         forced = forced.Trim().ToLowerInvariant();
-        if (forced is "none" or "clear") return new BrambleRecommendation { Id = "clear", Heading = "Nothing urgent", Body = BrambleLine("bramble.ambient.observation.02") };
-        if (forced == "no_companion") return SimpleRecommendation(forced, "Find your first Companion", GuideAdviceAction.OpenTamingGuide, CompanionDialoguePriority.Medium, state.SpeciesId);
-        if (forced == "juveniles_only") return SimpleRecommendation(forced, "Young Companions need time", GuideAdviceAction.None, CompanionDialoguePriority.Medium);
+        if (forced is "none" or "clear") return new BrambleRecommendation { Id = "clear", Heading = "Nothing urgent", Body = BrambleLine("bramble.ambient.observation.02", locale: locale) };
+        if (forced == "no_companion") return SimpleRecommendation(locale, forced, "Find your first Companion", GuideAdviceAction.OpenTamingGuide, CompanionDialoguePriority.Medium, state.SpeciesId);
+        if (forced == "juveniles_only") return SimpleRecommendation(locale, forced, "Young Companions need time", GuideAdviceAction.None, CompanionDialoguePriority.Medium);
         target ??= new FoxPackRecordV2 { Name = "Test Companion", FoxId = "bramble-test" };
         return forced switch
         {
-            "mortal" => RecommendationForRecord(forced, target, GuideAdviceAction.TreatmentHelp, CompanionDialoguePriority.Critical),
-            "wounded" => RecommendationForRecord(forced, target, GuideAdviceAction.TreatmentHelp, CompanionDialoguePriority.Critical),
-            "request" => RecommendationForRecord(forced, target, GuideAdviceAction.OpenSocial, CompanionDialoguePriority.High),
-            "hungry" => RecommendationForRecord(forced, target, GuideAdviceAction.OpenCompanion, CompanionDialoguePriority.High),
-            "never_requested" => RecommendationForRecord(forced, target, GuideAdviceAction.OpenSocial, CompanionDialoguePriority.Medium),
-            "talents" => RecommendationForRecord(forced, target, GuideAdviceAction.OpenTalents, CompanionDialoguePriority.Medium),
-            "pack_unseen" => RecommendationForRecord(forced, target, GuideAdviceAction.OpenPack, CompanionDialoguePriority.Medium),
-            "pack_cart" => SimpleRecommendation(forced, "Set up your Pack Cart", GuideAdviceAction.None, CompanionDialoguePriority.Medium),
+            "mortal" => RecommendationForRecord(locale, forced, target, GuideAdviceAction.TreatmentHelp, CompanionDialoguePriority.Critical),
+            "wounded" => RecommendationForRecord(locale, forced, target, GuideAdviceAction.TreatmentHelp, CompanionDialoguePriority.Critical),
+            "request" => RecommendationForRecord(locale, forced, target, GuideAdviceAction.OpenSocial, CompanionDialoguePriority.High),
+            "hungry" => RecommendationForRecord(locale, forced, target, GuideAdviceAction.OpenCompanion, CompanionDialoguePriority.High),
+            "never_requested" => RecommendationForRecord(locale, forced, target, GuideAdviceAction.OpenSocial, CompanionDialoguePriority.Medium),
+            "talents" => RecommendationForRecord(locale, forced, target, GuideAdviceAction.OpenTalents, CompanionDialoguePriority.Medium),
+            "pack_unseen" => RecommendationForRecord(locale, forced, target, GuideAdviceAction.OpenPack, CompanionDialoguePriority.Medium),
+            "pack_cart" => SimpleRecommendation(locale, forced, "Set up your Pack Cart", GuideAdviceAction.None, CompanionDialoguePriority.Medium),
             _ => new BrambleRecommendation { Id = "clear", Heading = "Nothing urgent", Body = "Unknown test recommendation override." }
         };
     }
 
-    private BrambleRecommendation RecommendationForRecord(string kind, FoxPackRecordV2 record, GuideAdviceAction action, int priority)
+    private BrambleRecommendation RecommendationForRecord(string locale, string kind, FoxPackRecordV2 record, GuideAdviceAction action, int priority)
     {
         string name = string.IsNullOrWhiteSpace(record.Name) ? $"Companion #{record.Number}" : record.Name;
-        string body = BrambleLine("bramble.next." + kind + ".01", name + " needs your attention.")
+        string body = BrambleLine("bramble.next." + kind + ".01", name + " needs your attention.", locale)
             .Replace("{name}", name, StringComparison.Ordinal);
         return new BrambleRecommendation
         {
@@ -540,10 +540,10 @@ public sealed partial class FeralKinshipCompanionSystem
         };
     }
 
-    private BrambleRecommendation SimpleRecommendation(string kind, string heading, GuideAdviceAction action, int priority, string speciesId = "")
+    private BrambleRecommendation SimpleRecommendation(string locale, string kind, string heading, GuideAdviceAction action, int priority, string speciesId = "")
     {
         string species = GetBrambleSpeciesDisplayName(speciesId);
-        string body = BrambleLine("bramble.next." + kind + ".01", heading).Replace("{species}", species, StringComparison.OrdinalIgnoreCase);
+        string body = BrambleLine("bramble.next." + kind + ".01", heading, locale).Replace("{species}", species, StringComparison.OrdinalIgnoreCase);
         return new BrambleRecommendation
         {
             Id = kind,
@@ -580,7 +580,7 @@ public sealed partial class FeralKinshipCompanionSystem
         if (target == null) return false;
 
         const string id = "bramble.unprompted.taming_started.01";
-        string fallback = BrambleLine(id, "That one has accepted your first offering. Keep the approach calm and keep going.");
+        string fallback = BrambleLine(id, "That one has accepted your first offering. Keep the approach calm and keep going.", owner.LanguageCode);
         if (!EmitDialogueEvent(bramble, owner, id, fallback, CompanionDialoguePriority.Medium, "bramble.taming")) return false;
         state.FirstTamingStarted = true;
         brambleRepository?.Save();
@@ -595,7 +595,7 @@ public sealed partial class FeralKinshipCompanionSystem
 
         const string id = "bramble.next.nearby_target.01";
         string species = GetBrambleSpeciesDisplayName(state.SpeciesId);
-        string fallback = BrambleLine(id, "There is a {species} nearby. If you were waiting for a candidate, that is one.")
+        string fallback = BrambleLine(id, "There is a {species} nearby. If you were waiting for a candidate, that is one.", owner.LanguageCode)
             .Replace("{species}", species, StringComparison.OrdinalIgnoreCase);
         if (!EmitDialogueEvent(bramble, owner, id, fallback, CompanionDialoguePriority.Medium, "bramble.hint")) return false;
         state.LastWildTargetEntityId = target.EntityId;
@@ -609,10 +609,10 @@ public sealed partial class FeralKinshipCompanionSystem
         long now = UtcNowMs();
         long cooldown = state.HintMode == BrambleHintMode.Frequent ? BrambleFrequentHintCooldownMs : BrambleOccasionalHintCooldownMs;
         if (now - state.LastHintUtcMs < cooldown) return;
-        BrambleRecommendation recommendation = EvaluateBrambleRecommendation(state);
+        BrambleRecommendation recommendation = EvaluateBrambleRecommendation(state, owner.LanguageCode);
         string? hintId = GetTransitionHintId(state, recommendation);
         if (hintId == null) return;
-        string fallback = BrambleLine(hintId, recommendation.Body)
+        string fallback = BrambleLine(hintId, recommendation.Body, owner.LanguageCode)
             .Replace("{name}", recommendation.TargetName, StringComparison.Ordinal)
             .Replace("{species}", GetBrambleSpeciesDisplayName(state.SpeciesId), StringComparison.OrdinalIgnoreCase);
         if (!EmitDialogueEvent(bramble, owner, hintId, fallback, recommendation.Priority, "bramble.hint")) return;
@@ -693,7 +693,7 @@ public sealed partial class FeralKinshipCompanionSystem
     {
         if (state.HintMode == BrambleHintMode.Quiet) return;
         long now = UtcNowMs();
-        if (now - state.LastAmbientUtcMs < BrambleAmbientCooldownMs || EvaluateBrambleRecommendation(state).Id != "clear") return;
+        if (now - state.LastAmbientUtcMs < BrambleAmbientCooldownMs || EvaluateBrambleRecommendation(state, owner.LanguageCode).Id != "clear") return;
         int denominator = state.HintMode == BrambleHintMode.Frequent ? 900 : 2400;
         if (serverApi?.World.Rand.Next(denominator) != 0) return;
         string id = state.Follow ? (serverApi.World.Rand.Next(2) == 0 ? "bramble.ambient.follow.01" : "bramble.ambient.follow.02") : "bramble.ambient.observation.01";
@@ -725,7 +725,7 @@ public sealed partial class FeralKinshipCompanionSystem
     }
 
     private bool EmitBrambleLine(Entity bramble, IServerPlayer owner, string id, int priority)
-        => EmitDialogueEvent(bramble, owner, id, BrambleLine(id), priority, "bramble");
+        => EmitDialogueEvent(bramble, owner, id, BrambleLine(id, locale: owner.LanguageCode), priority, "bramble");
 
     private void SendBrambleState(
         IServerPlayer player,
@@ -742,7 +742,7 @@ public sealed partial class FeralKinshipCompanionSystem
         }
         UpdateBrambleMilestones(state);
         Entity? bramble = EnsureBrambleForPlayer(player);
-        BrambleRecommendation recommendation = EvaluateBrambleRecommendation(state);
+        BrambleRecommendation recommendation = EvaluateBrambleRecommendation(state, player.LanguageCode);
         serverChannel.SendPacket(new BrambleStatePacket
         {
             Open = true,
@@ -789,7 +789,7 @@ public sealed partial class FeralKinshipCompanionSystem
             case BrambleRequestPacket.SetHintMode:
                 if (!BrambleHintMode.IsValid(packet.Value)) return;
                 state.HintMode = BrambleHintMode.Normalize(packet.Value);
-                SendBrambleState(player, responseLine: BrambleLine("bramble.hints." + state.HintMode + ".01"));
+                SendBrambleState(player, responseLine: BrambleLine("bramble.hints." + state.HintMode + ".01", locale: player.LanguageCode));
                 break;
             case BrambleRequestPacket.Refresh:
                 SendBrambleState(player);
@@ -797,7 +797,7 @@ public sealed partial class FeralKinshipCompanionSystem
             case BrambleRequestPacket.BeginDismissal:
                 SendBrambleState(
                     player,
-                    responseLine: "I think I can manage from here. Let Bramble move on?",
+                    responseLine: CompanionLang.For(player, "notice-i-think-i-can-manage-from-here-let-bramble-move-on"),
                     dismissalPending: true);
                 break;
             case BrambleRequestPacket.CancelDismissal:
@@ -975,9 +975,9 @@ public sealed partial class FeralKinshipCompanionSystem
         bool reopen = true;
         switch ((choice ?? string.Empty).Trim().ToLowerInvariant())
         {
-            case "accept": state.OnboardingState = BrambleOnboardingState.Accepted; state.LastOnboardingChoice = "accept"; response = BrambleLine("bramble.onboarding.accept.01"); break;
-            case "not-now": state.OnboardingState = BrambleOnboardingState.NotNow; state.LastOnboardingChoice = "not-now"; response = BrambleLine("bramble.onboarding.not_now.01"); break;
-            case "ask-later": state.OnboardingState = BrambleOnboardingState.AskLater; state.LastOnboardingChoice = "ask-later"; response = BrambleLine("bramble.onboarding.ask_later.01"); break;
+            case "accept": state.OnboardingState = BrambleOnboardingState.Accepted; state.LastOnboardingChoice = "accept"; response = BrambleLine("bramble.onboarding.accept.01", locale: player.LanguageCode); break;
+            case "not-now": state.OnboardingState = BrambleOnboardingState.NotNow; state.LastOnboardingChoice = "not-now"; response = BrambleLine("bramble.onboarding.not_now.01", locale: player.LanguageCode); break;
+            case "ask-later": state.OnboardingState = BrambleOnboardingState.AskLater; state.LastOnboardingChoice = "ask-later"; response = BrambleLine("bramble.onboarding.ask_later.01", locale: player.LanguageCode); break;
             case "dismiss": state.OnboardingState = BrambleOnboardingState.AskLater; state.LastOnboardingChoice = "ask-later"; response = string.Empty; reopen = false; break;
             default: return;
         }
@@ -997,11 +997,11 @@ public sealed partial class FeralKinshipCompanionSystem
         {
             state.SpeciesId = previous;
             state.SpeciesChosen = previousChosen;
-            SendBrambleState(player, responseLine: "I could not safely take that form here. Move to open ground and try again.");
+            SendBrambleState(player, responseLine: CompanionLang.For(player, "notice-i-could-not-safely-take-that-form-here-move-to-open-ground"));
             return;
         }
         brambleRepository?.Save();
-        SendBrambleState(player, responseLine: BrambleLine("bramble.species_selected." + speciesId + ".01"));
+        SendBrambleState(player, responseLine: BrambleLine("bramble.species_selected." + speciesId + ".01", locale: player.LanguageCode));
     }
 
     private static string GetPlayerSpeciesRelationship(IServerPlayer player, string selectedSpecies)

@@ -14,6 +14,7 @@ public sealed class AiTaskFeralKinshipQuarry : AiTaskBase
     private WorkCartQuarryJob? job;
     private bool arrived, failed;
     private Vec3d? workerApproach;
+    private BlockPos? swingTarget;
     private long nextScan, nextSwing;
     private string attack = "";
     private FeralKinshipCompanionSystem System => entity.Api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>();
@@ -24,6 +25,9 @@ public sealed class AiTaskFeralKinshipQuarry : AiTaskBase
         base.SetDefaultValues(); Priority = 1.366f; priorityForCancel = 1.366f;
         MinCooldownMs = 100; MaxCooldownMs = 350;
     }
+    internal bool IsQuarryHauling(BlockEntityFeralKinshipWorkCart cart)
+        => job is { Done: false, Kind: QuarryJobKind.Collect or QuarryJobKind.Deliver } && job.Cart == cart;
+
     public override bool ShouldExecute()
     {
         long now = entity.World.ElapsedMilliseconds;
@@ -33,7 +37,7 @@ public sealed class AiTaskFeralKinshipQuarry : AiTaskBase
     }
     public override void StartExecute()
     {
-        base.StartExecute(); arrived = failed = false; nextSwing = 0;
+        base.StartExecute(); arrived = failed = false; nextSwing = 0; swingTarget = null;
         if (job == null || job.Done || !System.TryGetCartJobApproach(entity, job, out workerApproach) || workerApproach == null) { failed = true; return; }
         if (!navigation.Start(workerApproach, FeralKinshipCompanionSystem.GetDutyMovementSpeed(entity, .024f),
             job.Cart.MiningMode ? .35f : .55f, Reached, Stuck, 10000, CompanionNavigationTargetKind.Position, 6, adaptiveSearch: true, exactTargetOnly: true)
@@ -43,18 +47,31 @@ public sealed class AiTaskFeralKinshipQuarry : AiTaskBase
     public override bool ContinueExecute(float dt)
     {
         if (job == null || job.Done || failed || !System.CanContinueQuarry(entity, job.Cart)) return false;
+        if (job.Kind != QuarryJobKind.Deliver && System.IsPriorityActiveOffscreen(entity)) return false;
         long now = entity.World.ElapsedMilliseconds;
         job.Workers[entity.EntityId] = now;
         if (job.Cart.QuarrySupplyWorker == entity.EntityId) job.Cart.QuarrySupplyLease = now + 15000;
         if (!arrived)
         {
-            if (navigation.IsAtValidatedDestination) Reached();
+            if (job.Kind is (QuarryJobKind.Mine or QuarryJobKind.Build)
+                && (job.Cart.QuarrySweep.Phase != QuarrySweepPhase.Working || job.Cart.QuarrySweep.StorageBlocked))
+                return false;
+            if (job.Kind == QuarryJobKind.Collect
+                && entity.World.GetEntityById(job.ItemEntityId) is EntityItem item
+                && CompanionNavigation.CanReachDroppedItem(entity, item))
+            {
+                navigation.Cancel();
+                arrived = true;
+            }
+            else if (navigation.IsAtValidatedDestination) Reached();
             else navigation.Tick();
             return arrived || navigation.IsRunning;
         }
         entity.Controls.StopAllMovement();
-        if (job.Kind is QuarryJobKind.Mine or QuarryJobKind.Build && now >= nextSwing)
+        if (job.Kind is QuarryJobKind.Mine or QuarryJobKind.Build
+            && (now >= nextSwing || job.ContinuedFromStand && !job.Target.Equals(swingTarget)))
         {
+            swingTarget = job.Target;
             double dx = job.Target.X + .5 - entity.Pos.X, dz = job.Target.Z + .5 - entity.Pos.Z;
             if (dx * dx + dz * dz > .01) entity.Pos.Yaw = (float)Math.Atan2(dx, dz);
             if (attack.Length == 0) attack = FeralKinshipCompanionSystem.ResolveCompanionAnimation(entity, "attack");

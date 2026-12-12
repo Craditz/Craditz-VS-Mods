@@ -25,6 +25,7 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial
         if(entity.Api.Side!=EnumAppSide.Client || expeditionPresentationListenerAttached)return;
         entity.WatchedAttributes.RegisterModifiedListener(RetainedNativeSuspension.Key,OnPresentationMarkerUpdated);
         entity.WatchedAttributes.RegisterModifiedListener("domesticationstatus",OnPresentationStatusUpdated);
+        entity.WatchedAttributes.RegisterModifiedListener(FeralKinshipCompanionSystem.CourierHiddenKey,OnPresentationStatusUpdated);
         expeditionPresentationListenerAttached=true;
     }
     private void ForgetExpeditionPresentationUpdates()

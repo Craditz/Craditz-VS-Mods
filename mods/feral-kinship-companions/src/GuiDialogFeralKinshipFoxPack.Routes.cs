@@ -15,32 +15,32 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
 
     private void DrawRoutesOverview(Context ctx, FoxPackStatePacket current, int width)
     {
-        DrawText(ctx, "Unlock new expeditions", 26, ContentY + 21, 29, TextWhite);
-        DrawText(ctx, "Spend shared pack points to unlock stronger expedition options.",
+        DrawText(ctx, CompanionLang.Get("ui-unlock-new-expeditions"), 26, ContentY + 21, 29, TextWhite);
+        DrawText(ctx, CompanionLang.Get("ui-spend-shared-pack-points-to-unlock-stronger-expedition-opt"),
             26, ContentY + 49, 15, TextMuted);
         DrawRect(ctx, 18, RouteTop, 218, 558, TextPanel);
         DrawRect(ctx, 248, RouteTop, 574, 558, TextPanel);
         DrawRect(ctx, 834, RouteTop, 328, 558, TextPanel);
-        DrawText(ctx, "How unlocks work", 32, RouteTop + 30, 19, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-how-unlocks-work"), 32, RouteTop + 30, 19, TextGold);
         FoxGuiTheme.DrawSectionRule(ctx, 32, RouteTop + 39, 190);
-        string[] steps = { "1  Spend pack points", "2  Unlock a route", "3  New mission appears" };
+        string[] steps = { CompanionLang.Get("ui-1-spend-pack-points"), CompanionLang.Get("ui-2-unlock-a-route"), CompanionLang.Get("ui-3-new-mission-appears") };
         for (int i = 0; i < steps.Length; i++)
         {
             DrawText(ctx, steps[i], 32, RouteTop + 85 + i * 82, 16, TextWhite);
             DrawWrapped(ctx, i switch
                 {
-                    0 => "Use the pack's shared point pool.",
-                    1 => "Check the cost and prerequisites.",
-                    _ => "Find it under the matching activity."
+                    0 => CompanionLang.Get("ui-use-the-pack-s-shared-point-pool"),
+                    1 => CompanionLang.Get("ui-check-the-cost-and-prerequisites"),
+                    _ => CompanionLang.Get("ui-find-it-under-the-matching-activity")
                 }, 32, RouteTop + 108 + i * 82, 186, 16, TextMuted, 2, 12);
         }
         FoxGuiTheme.DrawSectionRule(ctx, 32, RouteTop + 348, 190);
-        DrawText(ctx, "Available pack points", 32, RouteTop + 384, 15, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-available-pack-points"), 32, RouteTop + 384, 15, TextGold);
         DrawText(ctx, current.PackPoints.ToString(), 32, RouteTop + 425, 36, TextWhite);
-        DrawWrapped(ctx, "Unlocked routes are permanent and add missions to Expeditions.",
+        DrawWrapped(ctx, CompanionLang.Get("ui-unlocked-routes-are-permanent-and-add-missions-to-expediti"),
             32, RouteTop + 462, 186, 19, TextMuted, 4, 12);
-        DrawText(ctx, "Available unlocks", 262, RouteTop + 30, 19, TextGold);
-        DrawText(ctx, $"{FoxExpeditionCatalog.Unlockable.Count} routes", 702,
+        DrawText(ctx, CompanionLang.Get("ui-available-unlocks"), 262, RouteTop + 30, 19, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-routes", FoxExpeditionCatalog.Unlockable.Count), 702,
             RouteTop + 30, 13, TextMuted);
         FoxGuiTheme.DrawSectionRule(ctx, 262, RouteTop + 39, 546);
         HashSet<string> unlocked = (current.UnlockedExpeditionTypes ?? new()).ToHashSet(StringComparer.Ordinal);
@@ -64,28 +64,28 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
             DrawText(ctx, Trim(route.Name, 19), x + 90, y + 25, 15, TextWhite);
             DrawText(ctx, route.TierLabel, x + 90, y + 44, 12, TextGold);
             DrawWrapped(ctx, route.Description, x + 90, y + 61, 171, 14, TextMuted, 2, 11);
-            DrawText(ctx, bought ? "Unlocked" : $"Cost: {route.UnlockCost} points",
+            DrawText(ctx, bought ? CompanionLang.Get("ui-unlocked") : CompanionLang.Get("ui-cost-points", route.UnlockCost),
                 x + 11, y + 101, 12, bought ? TextGold : TextWhite);
         }
         ctx.Restore();
-        DrawText(ctx, "Unlock details", 848, RouteTop + 30, 19, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-unlock-details"), 848, RouteTop + 30, 19, TextGold);
         FoxGuiTheme.DrawSectionRule(ctx, 848, RouteTop + 39, 300);
         if (selected == null) return;
         DrawText(ctx, Trim(selected.Name, 27), 848, RouteTop + 80, 20, TextWhite);
         DrawSimpleMissionSketch(ctx, selected, 848, RouteTop + 94, 300, 154);
         DrawWrapped(ctx, selected.Description, 848, RouteTop + 276, 300, 18,
             TextWhite, 4, 13);
-        DrawText(ctx, $"Cost: {selected.UnlockCost} pack points", 848, RouteTop + 358, 14, TextGold);
-        DrawText(ctx, $"Party: {selected.MinimumFoxes}–{selected.MaximumFoxes}", 848,
+        DrawText(ctx, CompanionLang.Get("ui-cost-pack-points", selected.UnlockCost), 848, RouteTop + 358, 14, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-party-2", selected.MinimumFoxes, selected.MaximumFoxes), 848,
             RouteTop + 383, 14, TextWhite);
-        DrawText(ctx, $"Travel: {FormatExpeditionHours(selected.BaseDurationHours)}", 848,
+        DrawText(ctx, CompanionLang.Get("ui-travel", FormatExpeditionHours(selected.BaseDurationHours)), 848,
             RouteTop + 408, 14, TextWhite);
-        DrawWrapped(ctx, "Requires: " + GetRoutePrerequisiteNames(selected), 848,
+        DrawWrapped(ctx, CompanionLang.Get("ui-requires-2", GetRoutePrerequisiteNames(selected)), 848,
             RouteTop + 436, 300, 16,
             AreRoutePrerequisitesMet(selected, unlocked) ? TextMuted : TextRed, 2, 12);
         bool canBuy = !unlocked.Contains(selected.Id) && current.PackPoints >= selected.UnlockCost
             && AreRoutePrerequisitesMet(selected, unlocked);
-        DrawButton(ctx, unlocked.Contains(selected.Id) ? "Unlocked" : $"Unlock route — {selected.UnlockCost} points",
+        DrawButton(ctx, unlocked.Contains(selected.Id) ? CompanionLang.Get("ui-unlocked") : CompanionLang.Get("ui-unlock-route-points", selected.UnlockCost),
             848, RouteTop + 483, 300, 41, canBuy);
     }
 

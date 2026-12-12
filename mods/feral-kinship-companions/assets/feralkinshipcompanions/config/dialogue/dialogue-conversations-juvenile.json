@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "exchanges": [
+    {
+      "id": "conversation.juvenile.footprints",
+      "tier": 1,
+      "context": "travel",
+      "juvenileA": true,
+      "juvenileB": true,
+      "lines": [
+        {"speaker":"A","text":"Can you put your feet where I put mine?"},
+        {"speaker":"B","text":"Only if you make bigger steps."},
+        {"speaker":"A","text":"These are my biggest steps!"}
+      ]
+    },
+    {
+      "id": "conversation.juvenile.sticks",
+      "tier": 1,
+      "context": "social",
+      "juvenileA": true,
+      "juvenileB": true,
+      "lines": [
+        {"speaker":"A","text":"I found a stick for our collection."},
+        {"speaker":"B","text":"We have a collection?"},
+        {"speaker":"A","text":"We do now. It has one stick."}
+      ]
+    },
+    {
+      "id": "conversation.juvenile.chase",
+      "tier": 1,
+      "context": "idle_checkin",
+      "juvenileA": true,
+      "juvenileB": true,
+      "lines": [
+        {"speaker":"A","text":"Want to play chase?"},
+        {"speaker":"B","text":"I chased you last time."},
+        {"speaker":"A","text":"Okay. This time we both run."}
+      ]
+    },
+    {
+      "id": "conversation.juvenile.quiet",
+      "tier": 1,
+      "context": "quiet_companionship",
+      "juvenileA": true,
+      "juvenileB": true,
+      "lines": [
+        {"speaker":"A","text":"Do you want to sit here with me?"},
+        {"speaker":"B","text":"Can we be quiet together?"},
+        {"speaker":"A","text":"Yes. I can do quiet with you."}
+      ]
+    },
+    {
+      "id": "conversation.juvenile.rain",
+      "tier": 1,
+      "context": "weather_rain",
+      "juvenileA": true,
+      "juvenileB": true,
+      "lines": [
+        {"speaker":"A","text":"Did a drop get in your ear too?"},
+        {"speaker":"B","text":"No. It got right in my eye."},
+        {"speaker":"A","text":"Oh. Yours was better at aiming."}
+      ]
+    },
+    {
+      "id": "conversation.juvenile.den",
+      "tier": 1,
+      "context": "home_den",
+      "juvenileA": true,
+      "juvenileB": true,
+      "lines": [
+        {"speaker":"A","text":"I made a little spot over here."},
+        {"speaker":"B","text":"Is there room for me?"},
+        {"speaker":"A","text":"If we curl up really small."}
+      ]
+    },
+    {
+      "id": "conversation.juvenile.pebble",
+      "tier": 1,
+      "context": "social",
+      "juvenileA": true,
+      "juvenileB": false,
+      "lines": [
+        {"speaker":"A","text":"Look at this pebble. It's the nicest one I found."},
+        {"speaker":"B","text":"What makes it the nicest?"},
+        {"speaker":"A","text":"It fits exactly in the spot I want to keep it."}
+      ]
+    },
+    {
+      "id": "conversation.juvenile.questions",
+      "tier": 1,
+      "context": "learning",
+      "juvenileA": true,
+      "juvenileB": false,
+      "lines": [
+        {"speaker":"A","text":"How did you know where to go?"},
+        {"speaker":"B","text":"I've come this way before."},
+        {"speaker":"A","text":"If I go twice, will I know too?"}
+      ]
+    },
+    {
+      "id": "conversation.juvenile.pace",
+      "tier": 1,
+      "context": "travel",
+      "juvenileA": true,
+      "juvenileB": false,
+      "lines": [
+        {"speaker":"A","text":"Can I be in front for a little while?"},
+        {"speaker":"B","text":"Stay where you can hear me."},
+        {"speaker":"A","text":"Call me if I get too far."}
+      ]
+    },
+    {
+      "id": "conversation.juvenile.listen",
+      "tier": 1,
+      "context": "quiet_companionship",
+      "juvenileA": true,
+      "juvenileB": false,
+      "lines": [
+        {"speaker":"A","text":"Can you hear what I'm hearing?"},
+        {"speaker":"B","text":"The little sound, or the big one?"},
+        {"speaker":"A","text":"The little one. It's easier when you're quiet."}
+      ]
+    },
+    {
+      "id": "conversation.juvenile.snowsize",
+      "tier": 1,
+      "context": "weather_snow",
+      "juvenileA": true,
+      "juvenileB": false,
+      "lines": [
+        {"speaker":"A","text":"My steps are so little in the snow."},
+        {"speaker":"B","text":"That's how I know which ones are yours."},
+        {"speaker":"A","text":"Can you find mine all the way back?"}
+      ]
+    }
+  ]
+}

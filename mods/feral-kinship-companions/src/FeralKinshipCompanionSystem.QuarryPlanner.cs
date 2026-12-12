@@ -64,6 +64,8 @@ public sealed partial class FeralKinshipCompanionSystem
             if (job.Workers.Count == 0) FinishQuarryPrimary(cart, job);
         }
         if (cart.MiningMode) return;
+        foreach (long id in cart.QuarryShifts.Where(pair => now - pair.Value.LastCut > 120000).Select(pair => pair.Key).ToArray())
+            cart.QuarryShifts.Remove(id);
         MaintainQuarryRemnants(cart);
         if (!cart.Quarry.Enabled || cart.Quarry.UnreadablePayload != null) return;
         AdvanceQuarrySurvey(cart, 32);

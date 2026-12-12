@@ -19,11 +19,11 @@ public sealed partial class FeralKinshipCompanionSystem
             var pos = new BlockPos(marker.X, marker.Y, marker.Z, marker.Dimension);
             if (serverApi.World.BlockAccessor.GetChunkAtBlockPos(pos) == null)
             {
-                if (marker.IsPackCart)
+                if (marker.IsPackCart || marker.IsPackCairn)
                 {
                     changed |= packRepository.MarkWellbeingHomeEstablished(ownerUid);
                     if (changed) packRepository.Save();
-                    return CompanionHomeStatus.Present; // Registered unloaded carts remain homes.
+                    return CompanionHomeStatus.Present; // Registered unloaded camp markers remain homes.
                 }
                 unknown = true; // Legacy marker type cannot be inferred from an unloaded block.
                 continue;
@@ -31,11 +31,17 @@ public sealed partial class FeralKinshipCompanionSystem
             var block = serverApi.World.BlockAccessor.GetBlock(pos);
             bool actualCart = block.Code?.Domain == "feralkinshipcompanions"
                 && block.Code.Path.StartsWith("packcart", StringComparison.Ordinal);
-            if (marker.IsPackCart) changed |= packRepository.MarkWellbeingHomeEstablished(ownerUid);
-            if (!actualCart) continue;
+            bool actualCairn = block.Code is { Domain: "feralkinshipcompanions", Path: PackCairnBlockPath };
+            if (marker.IsPackCart || marker.IsPackCairn) changed |= packRepository.MarkWellbeingHomeEstablished(ownerUid);
+            if (!actualCart && !actualCairn) continue;
             var ownership = ResolvePackCartOwnership(pos, applyRepairs: true);
             if (!string.Equals(ownership.OwnerUid, ownerUid, StringComparison.Ordinal)) continue;
-            if (!marker.IsPackCart) { marker.IsPackCart = true; changed = true; }
+            if (marker.IsPackCart != actualCart || marker.IsPackCairn != actualCairn)
+            {
+                marker.IsPackCart = actualCart;
+                marker.IsPackCairn = actualCairn;
+                changed = true;
+            }
             changed |= packRepository.MarkWellbeingHomeEstablished(ownerUid);
             if (changed) packRepository.Save();
             return CompanionHomeStatus.Present;

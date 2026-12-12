@@ -134,36 +134,36 @@ public sealed partial class FeralKinshipCompanionSystem
     private void RestoreArchivedAnimal(IServerPlayer owner,string foxId)
     {
         if(serverApi==null || packRepository?.Loaded!=true || !packRepository.TryGetRecord(foxId,out FoxPackRecordV2? r)
-            || r==null || r.OwnerUid!=owner.PlayerUID){SendPackState(owner,"Animal restoration refused: no matching owned record.");return;}
+            || r==null || r.OwnerUid!=owner.PlayerUID){SendPackState(owner,CompanionLang.For(owner, "notice-animal-restoration-refused-no-matching-owned-record"));return;}
         string info=ArchiveAnimalRestorationInfo(r,out bool canAttempt);
         if(!canAttempt){SendPackState(owner,info);return;}
         string key=r.OwnerUid+":"+r.FoxId;long now=serverApi.World.ElapsedMilliseconds;
-        if(archiveOriginalLookups.Contains(key)){SendPackState(owner,"Animal restoration is still checking arrival; wait for its result.");return;}
-        if(!HasArchiveAnimalConfirmation(r)){archiveAnimalConfirmations[key]=now+30000;SendPackState(owner,"Confirm manual animal restoration within 30 seconds. The original will be brought to safe space near you in the same dimension. A dead original may be revived; no replacement or invented cargo will be created.");return;}
+        if(archiveOriginalLookups.Contains(key)){SendPackState(owner,CompanionLang.For(owner, "notice-animal-restoration-is-still-checking-arrival-wait-for-its"));return;}
+        if(!HasArchiveAnimalConfirmation(r)){archiveAnimalConfirmations[key]=now+30000;SendPackState(owner,CompanionLang.For(owner, "notice-confirm-manual-animal-restoration-within-30-seconds-the-or"));return;}
         archiveAnimalConfirmations.Remove(key);
         Entity? existing=FindArchiveOriginal(r,out string problem);
-        if(archiveOriginalLookups.Count>=16 || !archiveOriginalLookups.Add(key)){SendPackState(owner,"An original lookup is already running or the lookup limit is reached.");return;}
+        if(archiveOriginalLookups.Count>=16 || !archiveOriginalLookups.Add(key)){SendPackState(owner,CompanionLang.For(owner, "notice-an-original-lookup-is-already-running-or-the-lookup-limit"));return;}
         if(existing!=null){BringRestoredOriginalToOwner(owner,r,existing,key);return;}
-        if(!r.HasLastKnownPosition){archiveOriginalLookups.Remove(key);SendPackState(owner,problem+" No saved location/native snapshot is available. Restore record remains available.");return;}
+        if(!r.HasLastKnownPosition){archiveOriginalLookups.Remove(key);SendPackState(owner,CompanionLang.For(owner, "notice-no-saved-location-native-snapshot-is-available-restore-rec", problem));return;}
         int checks=0;bool lookupEnded=false;
         void Check(){
             if(lookupEnded || serverApi==null || !archiveOriginalLookups.Contains(key))return;
             if(packRepository?.TryGetRecord(foxId,out var current)!=true || !ReferenceEquals(current,r) || r.OwnerUid!=owner.PlayerUID){lookupEnded=true;archiveOriginalLookups.Remove(key);return;}
             Entity? original=FindArchiveOriginal(r,out string why);
             if(original!=null){lookupEnded=true;BringRestoredOriginalToOwner(owner,r,original,key);return;}
-            if(++checks>=20){lookupEnded=true;archiveOriginalLookups.Remove(key);SendPackState(owner,why+" Original lookup ended; no replacement/cargo was fabricated. Ledger history can still be restored.");return;}
+            if(++checks>=20){lookupEnded=true;archiveOriginalLookups.Remove(key);SendPackState(owner,CompanionLang.For(owner, "notice-original-lookup-ended-no-replacement-cargo-was-fabricated", why));return;}
             serverApi.World.RegisterCallback(_=>Check(),500);
         }
         try {
             int x=(int)Math.Floor(r.LastKnownX/(double)GlobalConstants.ChunkSize),z=(int)Math.Floor(r.LastKnownZ/(double)GlobalConstants.ChunkSize);
             if(r.LastKnownDimension==0)serverApi.WorldManager.LoadChunkColumnPriority(x,z,new ChunkLoadOptions{KeepLoaded=false,OnLoaded=()=>serverApi.Event.EnqueueMainThreadTask(Check,"manual-archived-original-lookup")});
             else {serverApi.WorldManager.LoadChunkColumnForDimension(x,z,r.LastKnownDimension);serverApi.World.RegisterCallback(_=>Check(),1000);}
-            SendPackState(owner,"Checking the original's saved location. No replacement will be spawned.");
+            SendPackState(owner,CompanionLang.For(owner, "notice-checking-the-original-s-saved-location-no-replacement-will"));
             // The loader callback is not guaranteed after a failed load. One
             // watchdog releases the operation even when OnLoaded never arrives.
             serverApi.World.RegisterCallback(_=>{
-                if(!lookupEnded && archiveOriginalLookups.Remove(key)){lookupEnded=true;SendPackState(owner,"Animal restoration could not verify arrival in time. The original and cargo are preserved; refresh before retrying.");}
+                if(!lookupEnded && archiveOriginalLookups.Remove(key)){lookupEnded=true;SendPackState(owner,CompanionLang.For(owner, "notice-animal-restoration-could-not-verify-arrival-in-time-the-or"));}
             },20000);
-        } catch(Exception ex){archiveOriginalLookups.Remove(key);SendPackState(owner,"Original location could not be loaded ("+ex.GetType().Name+"). Record/cargo preserved.");}
+        } catch(Exception ex){archiveOriginalLookups.Remove(key);SendPackState(owner,CompanionLang.For(owner, "notice-original-location-could-not-be-loaded-record-cargo-preserv", ex.GetType().Name));}
     }
 }

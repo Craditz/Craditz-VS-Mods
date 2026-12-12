@@ -45,6 +45,7 @@ internal static partial class RetainedNativeSuspension
     internal static void DeferAdmission(Entity e) { Gate g=gates.GetValue(e,_=>new());Volatile.Write(ref g.Blocked,1); }
     internal static bool Protected(Entity e)
     {
+        if(FeralKinshipCompanionSystem.IsAnimalCourierHidden(e))return true;
         Gate g = gates.GetValue(e, _ => new());
         if (Volatile.Read(ref g.Blocked) != 0) return true;
         if (Enabled && g.Admitted && e.Api?.Side==EnumAppSide.Server) return false;
@@ -233,6 +234,7 @@ internal static partial class RetainedNativeSuspension
     // removes a marker, or opens Hold/Suspended/Returning bodies.
     internal static bool ReconcileCompletedPresentation(Entity e,FoxPackRecordV2 r)
     {
+        if(FeralKinshipCompanionSystem.IsAnimalCourierActive(e))return false;
         Gate g=gates.GetValue(e,_=>new());lock(g.Sync) {
             ITreeAttribute? m=Marker(e);
             if(!Enabled || e.Api?.Side!=EnumAppSide.Server || !e.Alive || e.Teleporting

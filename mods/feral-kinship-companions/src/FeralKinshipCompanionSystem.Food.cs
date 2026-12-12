@@ -35,13 +35,14 @@ public sealed partial class FeralKinshipCompanionSystem
     {
         FoodCategories = new[] { EnumFoodCategory.Protein }
     };
-    // WolfTaming 5.0.1 consumes Protein in its useinventory task but supplies
-    // no creatureDiet, for adults or pups. Keep that provider contract local;
-    // do not copy the broader Kinship wolf diet onto dogs.
+    // WolfTaming supplies no creatureDiet for adults or pups. Retain its
+    // Protein foods and give both ages the same explicit plain-food roles.
+    // Safety checks and plant-protein classification still apply below.
     private static readonly CreatureDiet DogsCompanionDiet = new()
     {
         FoodCategories = new[] { EnumFoodCategory.Protein },
-        WeightedFoodTags = new[] { new WeightedFoodTag { Code = "meat", Weight = 1f } }
+        WeightedFoodTags = new[] { "meat", "fish", "egg", "fruit", "vegetable", "grain", "insect" }
+            .Select(tag => new WeightedFoodTag { Code = tag, Weight = 1f }).ToArray()
     };
     private static readonly CreatureDiet ExactProviderDiet = new();
     private static readonly string[] CatsCompanionFoodPaths =
@@ -193,8 +194,7 @@ public sealed partial class FeralKinshipCompanionSystem
         }
 
         float previousLevel = Math.Clamp(status.GetFloat(FoodLevelKey, 1f), 0f, 1f);
-        double foodDurationHours = FullFoodDurationHours
-            * (1d + FeralKinshipCompanionSystem.GetFoxPackTalentRank(entity, "efficient-metabolism") * 0.20d);
+        double foodDurationHours = CompanionFoodDuration(GetFoxPackTalentRank(entity, "efficient-metabolism"));
         float currentLevel = Math.Clamp(
             previousLevel - (float)(elapsedHours / foodDurationHours),
             0f,
@@ -574,14 +574,17 @@ public sealed partial class FeralKinshipCompanionSystem
     {
         float foodBefore = GetCompanionFoodLevel(entity);
         FoodNutritionProperties? nutrition = food.Collectible.GetNutritionProperties(entity.World, food, entity);
-        float restored = Math.Clamp(
-            MinimumFoodPerItem + Math.Max(0f, nutrition?.Satiety ?? 0f) / SatietyForFullFoodBonus,
-            MinimumFoodPerItem,
-            MaximumFoodPerItem);
-        RestoreCompanionFoodAmount(entity, restored * (1f + GetFoxPackTalentRank(entity, "better-portions") * 0.20f));
+        RestoreCompanionFoodAmount(entity, CompanionMealRestoration(nutrition, GetFoxPackTalentRank(entity, "better-portions")));
         if (foodBefore < FoodFeedCutoff && GetCompanionFoodLevel(entity) > foodBefore)
             CreditWellbeingFavoriteFood(entity, food);
     }
+
+    private static double CompanionFoodDuration(int metabolismRank) =>
+        FullFoodDurationHours * (1d + metabolismRank * .20d);
+
+    private static float CompanionMealRestoration(FoodNutritionProperties? nutrition, int portionsRank) =>
+        Math.Clamp(MinimumFoodPerItem + Math.Max(0f, nutrition?.Satiety ?? 0f) / SatietyForFullFoodBonus,
+            MinimumFoodPerItem, MaximumFoodPerItem) * (1f + portionsRank * .20f);
 
     private void RestoreCompanionFoodAmount(Entity entity, float amount)
     {
@@ -604,12 +607,25 @@ public sealed partial class FeralKinshipCompanionSystem
     private static bool IsWithinDiningBoardInteractionRadius(Entity entity, BlockPos diningPos)
     {
         // The route target is a safe standing position beside the board, not
-        // the board's center. Keep this check horizontal so the board's
-        // raised collision box does not make a correctly arrived companion
-        // appear too far away vertically.
+        // the board's center. Allow the board's raised collision box while
+        // excluding companions on another floor.
         double dx = entity.Pos.X - (diningPos.X + 0.5d);
         double dz = entity.Pos.Z - (diningPos.Z + 0.5d);
-        return dx * dx + dz * dz <= DiningBoardInteractionRadius * DiningBoardInteractionRadius;
+        if (entity.Pos.Dimension != diningPos.dimension
+            || dx * dx + dz * dz > DiningBoardInteractionRadius * DiningBoardInteractionRadius
+            || Math.Abs(entity.Pos.Y - diningPos.Y) > 1.5d) return false;
+
+        // The nearby-care tick must obey the same walls and floors as a walking
+        // companion. A board's own raised collision box is a valid endpoint.
+        double height = Math.Clamp(entity.CollisionBox.YSize * .45d, .18d, .55d);
+        BlockSelection? hit = null;
+        EntitySelection? selected = null;
+        entity.World.RayTraceForSelection(entity.Pos.XYZ.AddCopy(0,height,0),
+            new Vec3d(diningPos.X+.5d,diningPos.InternalY+.2d,diningPos.Z+.5d),
+            ref hit,ref selected,
+            (pos,block) => block.GetCollisionBoxes(entity.World.BlockAccessor,pos)?.Length > 0,
+            _ => false);
+        return hit == null || hit.Position.Equals(diningPos);
     }
 
     private IEnumerable<(FoxPackAmenityRecord amenity, BlockEntityFeralKinshipDiningBoard dining)>
@@ -703,16 +719,36 @@ public sealed partial class FeralKinshipCompanionSystem
     }
 
     private static bool IsSuitableDiningBoardFood(Entity entity, ItemStack stack, CreatureDiet diet)
+        => IsSuitableDiningBoardFood(entity.World, entity.Code,
+            TryGetCompanionSpecies(entity, out var species) ? species.Id : null, entity, stack, diet);
+
+    private static bool IsSuitableDiningBoardFood(IWorldAccessor world, AssetLocation entityCode, string? species,
+        Entity? eater, ItemStack stack, CreatureDiet diet)
     {
         if (CompanionOptionalFoodCatalog.UnsafeCodes.Contains(stack.Collectible.Code.ToString())) return false;
         string[]? tags = (stack.Collectible.GetCollectibleInterface<ICreatureDietFoodTags>()?.GetFoodTags(stack)
             ?? stack.Collectible.Attributes?["foodTags"].AsArray<string>())?.OfType<string>().ToArray();
-        if (diet.SkipFoodTags != null && tags?.Any(tag => diet.SkipFoodTags.Contains(tag)) == true) return false;
+        FoodNutritionProperties? actualNutrition = stack.Collectible.GetNutritionProperties(world, stack, eater);
+        if (CompanionFoodCompatibility.IsUnsafe(stack, actualNutrition, tags)) return false;
+        string[]? foodRoles = CompanionFoodCompatibility.GetTags(stack.Collectible.Code, actualNutrition);
+        // Browsing POI tags describe a standing plant, not a meal made from
+        // swallowing its block item (including an empty/poisonous berry bush).
+        if (stack.Class == EnumItemClass.Block && actualNutrition == null
+            && tags?.Length > 0 && tags.All(tag => tag is "sweetBerryBush" or "nibbleCrop")) return false;
+        if (species is ("dog" or "cat")
+            && stack.Collectible.Code.Path.Split('-').Any(part => part is "onion" or "garlic" or "leek" or "avocado"
+                or "raisin" or "raisins"
+                || part.StartsWith("macadamia", StringComparison.Ordinal)
+                || part.EndsWith("grape", StringComparison.Ordinal) || part.EndsWith("grapes", StringComparison.Ordinal))) return false;
+        if (diet.SkipFoodTags != null && (tags?.Any(tag => diet.SkipFoodTags.Contains(tag)) == true
+            || foodRoles?.Any(tag => diet.SkipFoodTags.Contains(tag)) == true
+            || foodRoles != null && stack.Collectible.Code.Path.Split('-').Any(part => diet.SkipFoodTags.Contains(part)))) return false;
         if (ReferenceEquals(diet, ExactProviderDiet))
-            return CompanionProviderFoodPolicy.ExactFoodCodes.TryGetValue(entity.Code.ToString(), out string[]? foods)
+            return CompanionProviderFoodPolicy.ExactFoodCodes.TryGetValue(entityCode.ToString(), out string[]? foods)
                 && (foods.Contains(stack.Collectible.Code.ToString(), StringComparer.OrdinalIgnoreCase)
                     || (foods.Contains("feralkinshipcompanions:kibble-meat-dry", StringComparer.OrdinalIgnoreCase)
-                        && IsAuditedOptionalMeat(entity, stack)));
+                        && (IsAuditedOptionalMeat(stack, actualNutrition)
+                            || foodRoles?.Any(tag => tag is "meat" or "fish" or "egg") == true)));
         // PetAI cookies intentionally have no generic nutrition/tags. Only
         // fully baked treats map to their existing diet category/tag; dough
         // and part-baked variants never inherit this mapping.
@@ -724,8 +760,7 @@ public sealed partial class FeralKinshipCompanionSystem
             if (foodCode.Path == "petcookie-veggie-perfect")
                 return diet.Matches(EnumFoodCategory.Vegetable, new[] { "vegetable" });
         }
-        if (string.Equals(entity.Code.Domain, "cats", StringComparison.OrdinalIgnoreCase)
-            && entity.Code.Path.StartsWith("cat-", StringComparison.OrdinalIgnoreCase))
+        if (IsCatsProvider(entityCode))
         {
             AssetLocation code = stack.Collectible.Code;
             if (CatsCompanionFoodPaths.Contains(code.Path, StringComparer.OrdinalIgnoreCase)
@@ -739,13 +774,28 @@ public sealed partial class FeralKinshipCompanionSystem
             // Cats retain their existing explicit whitelist for ordinary
             // domains. Only audited optional food contracts may pass
             // after that whitelist; never fall through to generic diet tags.
-            return MatchesOptionalButcheringFood(entity, stack, diet) || IsAuditedOptionalMeat(entity, stack);
+            return foodRoles?.Any(tag => tag is "meat" or "fish" or "egg") == true
+                || MatchesOptionalButcheringFood(species, stack, diet) || IsAuditedOptionalMeat(stack, actualNutrition);
         }
 
         // Use the live stack/eater API so optional runtime nutrition classes
         // keep their own ingredient and preparation logic. Do not turn the
         // broad Protein category into a new global meat tag.
-        FoodNutritionProperties? actualNutrition = stack.Collectible.GetNutritionProperties(entity.World, stack, entity);
+        if (foodRoles != null)
+        {
+            if (diet.Matches(EnumFoodCategory.NoNutrition, foodRoles)) return true;
+            if (species != null)
+            {
+                // Dogs can share plain plant foods as well as animal protein;
+                // Fox Taming foxes should share the core fox's fruit/grain foods.
+                if (species == "fox" && foodRoles.Any(t => t is "fruit" or "grain")
+                    || foodRoles.Contains("insect") && species is "bear" or "pig" or "raccoon" or "fox" or "chicken") return true;
+            }
+            // Plant Protein does not turn nuts/beans into meat for a strictly
+            // animal-food provider diet, regardless of its broad category.
+            if (CompanionFoodCompatibility.IsPlantProtein(stack.Collectible.Code)) return false;
+        }
+        if (actualNutrition?.Satiety <= 0f && tags?.Length is not > 0 && foodRoles == null) return false;
         if (diet.Matches(actualNutrition?.FoodCategory ?? (EnumFoodCategory)(-1), tags)) return true;
         // Vanilla carrots and other authored vegetables use tastyvegetable;
         // core Companion diets use vegetable. Keep the source species diet
@@ -754,18 +804,13 @@ public sealed partial class FeralKinshipCompanionSystem
             && diet.Matches(EnumFoodCategory.NoNutrition, new[] { "vegetable" })) return true;
         if (CompanionFishFoodCatalog.Codes.Contains(foodCode.ToString())
             && diet.Matches(EnumFoodCategory.NoNutrition, new[] { "fish" })) return true;
-        return MatchesOptionalButcheringFood(entity, stack, diet)
-            || (IsAuditedOptionalMeat(entity, stack) && diet.Matches(EnumFoodCategory.NoNutrition, new[] { "meat" }));
+        return MatchesOptionalButcheringFood(species, stack, diet)
+            || (IsAuditedOptionalMeat(stack, actualNutrition) && diet.Matches(EnumFoodCategory.NoNutrition, new[] { "meat" }));
     }
 
-    private static bool IsAuditedOptionalMeat(Entity entity, ItemStack food)
-    {
-        if (!CompanionOptionalFoodCatalog.MeatCodes.Contains(food.Collectible.Code.ToString())) return false;
-        // Optional mappings never turn a harmful preparation into a meal.
-        // Actual perish transitions and storage freshness stay engine-owned.
-        FoodNutritionProperties? nutrition = food.Collectible.GetNutritionProperties(entity.World, food, entity);
-        return nutrition == null || nutrition.Health >= 0f;
-    }
+    private static bool IsAuditedOptionalMeat(ItemStack food, FoodNutritionProperties? nutrition)
+        => CompanionOptionalFoodCatalog.MeatCodes.Contains(food.Collectible.Code.ToString())
+            && (nutrition == null || nutrition.Health >= 0f);
 
     internal static bool IsCompanionFoodAccepted(Entity entity, ItemStack stack)
     {
@@ -773,37 +818,69 @@ public sealed partial class FeralKinshipCompanionSystem
         return diet != null && IsSuitableDiningBoardFood(entity, stack, diet);
     }
 
-    private static bool MatchesOptionalButcheringFood(Entity entity, ItemStack stack, CreatureDiet diet)
+    private static bool MatchesOptionalButcheringFood(string? species, ItemStack stack, CreatureDiet diet)
     {
         if (diet.SkipFoodTags?.Contains("meat", StringComparer.OrdinalIgnoreCase) == true) return false;
         bool acceptsMeat = (diet.WeightedFoodTags?.Any(tag =>
                 string.Equals(tag.Code, "meat", StringComparison.OrdinalIgnoreCase)) == true)
             || (diet.FoodCategories?.Contains(EnumFoodCategory.Protein) == true);
-        return TryGetCompanionSpecies(entity, out CompanionSpeciesProfile species)
-            && CompanionButcheringFoodPolicy.Matches(
-                species.Id,
+        return species != null && CompanionButcheringFoodPolicy.Matches(
+                species,
                 stack.Collectible.Code.Domain,
                 stack.Collectible.Code.Path,
                 acceptsMeat);
     }
 
+    private static bool IsCatsProvider(AssetLocation code) =>
+        string.Equals(code.Domain, "cats", StringComparison.OrdinalIgnoreCase)
+        && code.Path.StartsWith("cat-", StringComparison.OrdinalIgnoreCase);
+
     private static CreatureDiet? GetCreatureDiet(Entity entity)
+        => GetCreatureDiet(entity.World, entity.Code, entity.Properties,
+            TryGetCompanionSpecies(entity, out var species) ? species.Id : null,
+            IsTamedFox(entity) && IsCompanionJuvenile(entity) && GetCompanionOwnerUid(entity).Length > 0,
+            GetDomesticationStatus(entity)?.GetString(ChildAdultEntityCodeKey, string.Empty) ?? string.Empty);
+
+    private static CreatureDiet? GetCreatureDiet(IWorldAccessor world, AssetLocation entityCode, EntityProperties properties, string? species,
+        bool ownedJuvenile, string adultCode)
     {
         // Cats replaces its entity AI and does not consistently expose a
         // creatureDiet attribute on every age definition (notably kittens).
         // Companions needs the diet here for Dining Board discovery and
         // consumption, so keep the Cats compatibility contract explicit.
-        if (string.Equals(entity.Code.Domain, "cats", StringComparison.OrdinalIgnoreCase)
-            && entity.Code.Path.StartsWith("cat-", StringComparison.OrdinalIgnoreCase))
+        if (IsCatsProvider(entityCode))
         {
             return CatsCompanionDiet;
         }
 
-        string code = entity.Code.ToString();
+        // Every owned FOTSA juvenile with a validated native growth destination
+        // shares that adult's diet. This also covers nest birds which have no
+        // enabled multiply behavior and therefore cannot use the breeding map.
+        if (ownedJuvenile && CompanionFotsaBreedingCatalog.TryGetGrowth(entityCode, out CompanionFotsaOffspring growth))
+        {
+            EntityProperties? adult = world.GetEntityType(new AssetLocation(growth.AdultCode));
+            if (adult?.Attributes?["creatureDiet"].AsObject<CreatureDiet>() is CreatureDiet grownDiet) return grownDiet;
+            if (CompanionProviderFoodPolicy.InheritedDietJson.TryGetValue(growth.AdultCode, out string? inheritedAdult))
+                return JsonObject.FromJson(inheritedAdult).AsObject<CreatureDiet>();
+        }
+
+        // Owned core juveniles use the diet of their verified companion adult form.
+        // Vanilla kits otherwise keep their wild meat/egg diet even though the
+        // core companion fox diet and tameable treats also support fruit.
+        if (ownedJuvenile && adultCode.StartsWith("feralkinship:", StringComparison.Ordinal)
+            && CompanionBreedingCatalog.TryGetForJuvenile(entityCode, out CompanionBreedingDefinition family))
+        {
+            var adultLocation = new AssetLocation(adultCode);
+            if (family.MatchesAdultCode(adultLocation)
+                && world.GetEntityType(adultLocation)?.Attributes?["creatureDiet"].AsObject<CreatureDiet>() is CreatureDiet companionDiet)
+                return companionDiet;
+        }
+
+        string code = entityCode.ToString();
         if (CompanionProviderFoodPolicy.CorrectedMonitorCodes.Contains(code)) return ExactProviderDiet;
-        CreatureDiet? native = entity.Properties.Attributes?["creatureDiet"].AsObject<CreatureDiet>();
+        CreatureDiet? native = properties.Attributes?["creatureDiet"].AsObject<CreatureDiet>();
         if (native != null) return native;
-        if (TryGetCompanionSpecies(entity, out CompanionSpeciesProfile profile) && profile.Id == "dog")
+        if (species == "dog")
             return DogsCompanionDiet;
         if (CompanionProviderFoodPolicy.InheritedDietJson.TryGetValue(code, out string? inherited))
             return JsonObject.FromJson(inherited).AsObject<CreatureDiet>();

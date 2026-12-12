@@ -3,6 +3,7 @@
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
+using Vintagestory.GameContent;
 
 namespace FeralKinshipCompanions;
 
@@ -23,6 +24,17 @@ public sealed class ItemFeralKinshipPackLedger : Item
     {
         if (!firstEvent || byEntity is not EntityPlayer player)
         {
+            return;
+        }
+
+        if (blockSel?.Position is { } pos
+            && byEntity.World.BlockAccessor.GetBlockEntity(pos) is BlockEntityHenBox { } nest
+            && nest.GetBehavior<CompanionEggCollectionBehavior>() != null)
+        {
+            if (!player.Controls.Sneak) return;
+            handling = EnumHandHandling.PreventDefaultAction;
+            if (byEntity.Api.Side == EnumAppSide.Client)
+                byEntity.Api.ModLoader.GetModSystem<FeralKinshipCompanionSystem>()?.RequestLedgerEggToggle(pos);
             return;
         }
 
@@ -58,6 +70,12 @@ public sealed class ItemFeralKinshipPackLedger : Item
             new WorldInteraction
             {
                 ActionLangCode = "feralkinshipcompanions:heldhelp-pack-ledger",
+                MouseButton = EnumMouseButton.Right
+            },
+            new WorldInteraction
+            {
+                ActionLangCode = "feralkinshipcompanions:heldhelp-pack-ledger-henbox",
+                HotKeyCode = "sneak",
                 MouseButton = EnumMouseButton.Right
             }
         };

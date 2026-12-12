@@ -1,0 +1,152 @@
+{
+  "class": "FeralKinshipCampDecor",
+  "drops": [],
+  "attributes": {
+    "handbook": {
+      "exclude": true
+    }
+  },
+  "code": "flower",
+  "variantgroups": [
+    {
+      "code": "flower",
+      "states": [
+        "lupine"
+      ]
+    },
+    {
+      "code": "color",
+      "states": [
+        "blue",
+        "orange",
+        "purple",
+        "red",
+        "white"
+      ]
+    },
+    {
+      "code": "cover",
+      "states": [
+        "free"
+      ]
+    }
+  ],
+  "renderpass": "OpaqueNoCull",
+  "drawtypeByType": {
+    "*-free": "JSON",
+    "*-snow": "JSONAndSnowLayer"
+  },
+  "shape": {
+    "base": "game:block/plant/lupine/one-plant",
+    "alternates": [
+      {
+        "base": "game:block/plant/lupine/one-plant"
+      },
+      {
+        "base": "game:block/plant/lupine/two-plants"
+      },
+      {
+        "base": "game:block/plant/lupine/two-plants"
+      },
+      {
+        "base": "game:block/plant/lupine/three-plants"
+      },
+      {
+        "base": "game:block/plant/lupine/three-plants"
+      },
+      {
+        "base": "game:block/plant/lupine/four-plants"
+      },
+      {
+        "base": "game:block/plant/lupine/five-plants"
+      }
+    ]
+  },
+  "randomDrawOffset": true,
+  "blockmaterial": "Plant",
+  "textures": {
+    "plant1a": {
+      "base": "game:block/plant/flower/petal/lupine/{color}1-a"
+    },
+    "plant1b": {
+      "base": "game:block/plant/flower/petal/lupine/{color}1-b"
+    },
+    "plant1astem": {
+      "base": "game:block/plant/flower/stem/lupine/normal1-a"
+    },
+    "plant1bstem": {
+      "base": "game:block/plant/flower/stem/lupine/normal1-b"
+    },
+    "plant2a": {
+      "base": "game:block/plant/flower/petal/lupine/{color}2-a"
+    },
+    "plant2b": {
+      "base": "game:block/plant/flower/petal/lupine/{color}2-b"
+    },
+    "plant2astem": {
+      "base": "game:block/plant/flower/stem/lupine/normal2-a"
+    },
+    "plant2bstem": {
+      "base": "game:block/plant/flower/stem/lupine/normal2-b"
+    },
+    "plant3a": {
+      "base": "game:block/plant/flower/petal/lupine/{color}3-a"
+    },
+    "plant3b": {
+      "base": "game:block/plant/flower/petal/lupine/{color}3-b"
+    },
+    "plant3astem": {
+      "base": "game:block/plant/flower/stem/lupine/normal3-a"
+    },
+    "plant3bstem": {
+      "base": "game:block/plant/flower/stem/lupine/normal3-b"
+    },
+    "plant4a": {
+      "base": "game:block/plant/flower/petal/lupine/{color}4-a"
+    },
+    "plant4b": {
+      "base": "game:block/plant/flower/petal/lupine/{color}4-b"
+    },
+    "plant4astem": {
+      "base": "game:block/plant/flower/stem/lupine/normal4-a"
+    },
+    "plant4bstem": {
+      "base": "game:block/plant/flower/stem/lupine/normal4-b"
+    },
+    "plant5a": {
+      "base": "game:block/plant/flower/petal/lupine/{color}5-a"
+    },
+    "plant5b": {
+      "base": "game:block/plant/flower/petal/lupine/{color}5-b"
+    },
+    "plant5astem": {
+      "base": "game:block/plant/flower/stem/lupine/normal5-a"
+    },
+    "plant5bstem": {
+      "base": "game:block/plant/flower/stem/lupine/normal5-b"
+    }
+  },
+  "sideopaqueByType": {
+    "*-snow": {
+      "all": false,
+      "down": true
+    },
+    "*": {
+      "all": false
+    }
+  },
+  "sidesolid": {
+    "all": false
+  },
+  "lightAbsorption": 0,
+  "resistance": 0.5,
+  "collisionbox": null,
+  "selectionbox": {
+    "x1": 0.125,
+    "y1": 0,
+    "z1": 0.125,
+    "x2": 0.875,
+    "y2": 0.25,
+    "z2": 0.875
+  }
+}

@@ -28,18 +28,7 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
     private static readonly string[] ArchiveFilters =
         { "All", "Dead", "Missing", "Invalid", "Restorable" };
 
-    private List<FoxPackMemberPacket> VisibleRoster(FoxPackStatePacket current) =>
-        (current?.Members ?? new List<FoxPackMemberPacket>()).Where(member => rosterFilter switch
-        {
-            "Healthy" => IsRosterHealthy(member),
-            "Injured" => IsRosterInjured(member),
-            "Pregnant" => member.PregnancyActive,
-            "Has backpack" => member.BackpackEquipped,
-            "Needs points" => member.Points > 0,
-            "Has requests" => !string.IsNullOrWhiteSpace(member.ActiveRequest),
-            "At cart" => member.AtCart,
-            _ => true
-        }).ToList();
+    private List<FoxPackMemberPacket> VisibleRoster(FoxPackStatePacket current) => JournalRoster(current);
 
     private static bool HasRosterHealthStatus(FoxPackMemberPacket member) =>
         IsOrdinaryRosterStatus(member.Status)
@@ -85,36 +74,7 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
 
     private void DrawRosterOverview(Context ctx, FoxPackStatePacket current, int width)
     {
-        List<FoxPackMemberPacket> all = current.Members ?? new List<FoxPackMemberPacket>();
-        List<FoxPackMemberPacket> visible = VisibleRoster(current);
-        FoxPackMemberPacket selected = ResolveOverviewSelection(visible, ref selectedRosterFoxId);
-        DrawChoiceButton(ctx, $"Cart radius notices: {(current.CartRadiusNotificationsEnabled ? "On" : "Off")}",
-            OverviewDetailX, ContentY + 14, OverviewDetailWidth, 32, true, current.CartRadiusNotificationsEnabled);
-        DrawText(ctx, "Pack/Work Cart enter/leave; only you.", OverviewDetailX, ContentY + 59, 12, TextMuted);
-        DrawText(ctx, "Active roster", 26, ContentY + 22, 29, TextWhite);
-        DrawText(ctx, "Check health, mood, requests, and readiness at a glance.", 26, ContentY + 49, 15, TextMuted);
-        DrawRect(ctx, 18, OverviewTop, 260, 556, TextPanel);
-        DrawRect(ctx, OverviewListX, OverviewTop, OverviewListWidth, 556, TextPanel);
-        DrawRect(ctx, OverviewDetailX, OverviewTop, OverviewDetailWidth, 556, TextPanel);
-        DrawText(ctx, "Roster summary", 30, OverviewTop + 28, 20, TextGold);
-        DrawText(ctx, $"Total companions: {all.Count}", 30, OverviewTop + 64, 15, TextWhite);
-        DrawText(ctx, $"Healthy: {all.Count(IsRosterHealthy)}", 30, OverviewTop + 88, 15, TextWhite);
-        DrawText(ctx, $"Injured: {all.Count(IsRosterInjured)}", 30, OverviewTop + 112, 15, TextWhite);
-        DrawText(ctx, $"Pregnant: {all.Count(m => m.PregnancyActive)}", 30, OverviewTop + 136, 15, TextWhite);
-        DrawText(ctx, $"Backpacks: {all.Count(m => m.BackpackEquipped)}", 30, OverviewTop + 160, 15, TextWhite);
-        DrawText(ctx, $"Pending requests: {all.Count(m => !string.IsNullOrWhiteSpace(m.ActiveRequest))}", 30, OverviewTop + 184, 15, TextWhite);
-        FoxGuiTheme.DrawSectionRule(ctx, 30, OverviewTop + 202, 236);
-        DrawText(ctx, "Quick filters", 30, OverviewTop + 230, 18, TextGold);
-        for (int i = 0; i < RosterFilters.Length; i++)
-            DrawChoiceButton(ctx, RosterFilters[i], 30, OverviewTop + 242 + i * 35, 236, 30,
-                true, rosterFilter == RosterFilters[i]);
-        DrawText(ctx, "Companion roster", OverviewListX + 14, OverviewTop + 28, 20, TextGold);
-        DrawText(ctx, $"{visible.Count} of {all.Count} shown", OverviewListX + 412, OverviewTop + 28, 13, TextMuted);
-        FoxGuiTheme.DrawSectionRule(ctx, OverviewListX + 14, OverviewTop + 37, OverviewListWidth - 28);
-        DrawOverviewRows(ctx, visible, selectedRosterFoxId, rosterScrollOffset, false);
-        DrawText(ctx, "Companion details", OverviewDetailX + 14, OverviewTop + 28, 20, TextGold);
-        FoxGuiTheme.DrawSectionRule(ctx, OverviewDetailX + 14, OverviewTop + 37, OverviewDetailWidth - 28);
-        DrawMemberDetails(ctx, selected, false);
+        DrawJournalRoster(ctx, current);
     }
 
     private void DrawArchiveOverview(Context ctx, FoxPackStatePacket current, int width)
@@ -122,26 +82,26 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
         List<FoxPackMemberPacket> all = current.ArchivedMembers ?? new List<FoxPackMemberPacket>();
         List<FoxPackMemberPacket> visible = VisibleArchive(current);
         FoxPackMemberPacket selected = ResolveOverviewSelection(visible, ref selectedArchivedFoxId);
-        DrawText(ctx, "Archived companions", 26, ContentY + 22, 29, TextWhite);
-        DrawText(ctx, "Records of companions no longer on the active roster.", 26, ContentY + 49, 15, TextMuted);
+        DrawText(ctx, CompanionLang.Get("ui-archived-companions"), 26, ContentY + 22, 29, TextWhite);
+        DrawText(ctx, CompanionLang.Get("ui-records-of-companions-no-longer-on-the-active-roster"), 26, ContentY + 49, 15, TextMuted);
         DrawRect(ctx, 18, OverviewTop, 260, 556, TextPanel);
         DrawRect(ctx, OverviewListX, OverviewTop, OverviewListWidth, 556, TextPanel);
         DrawRect(ctx, OverviewDetailX, OverviewTop, OverviewDetailWidth, 556, TextPanel);
-        DrawText(ctx, "Archive summary", 30, OverviewTop + 28, 20, TextGold);
-        DrawText(ctx, $"Archived records: {all.Count}", 30, OverviewTop + 64, 15, TextWhite);
-        DrawText(ctx, $"Dead: {all.Count(m => m.Status.Contains("dead", StringComparison.OrdinalIgnoreCase))}", 30, OverviewTop + 88, 15, TextWhite);
-        DrawText(ctx, $"Missing: {all.Count(m => m.Status.Contains("missing", StringComparison.OrdinalIgnoreCase) || m.Status.Contains("MIA", StringComparison.OrdinalIgnoreCase))}", 30, OverviewTop + 112, 15, TextWhite);
-        DrawText(ctx, $"Records restorable: {all.Count}", 30, OverviewTop + 136, 15, TextWhite);
+        DrawText(ctx, CompanionLang.Get("ui-archive-summary"), 30, OverviewTop + 28, 20, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-archived-records-2", all.Count), 30, OverviewTop + 64, 15, TextWhite);
+        DrawText(ctx, CompanionLang.Get("ui-dead", all.Count(m => m.Status.Contains("dead", StringComparison.OrdinalIgnoreCase))), 30, OverviewTop + 88, 15, TextWhite);
+        DrawText(ctx, CompanionLang.Get("ui-missing", all.Count(m => m.Status.Contains("missing", StringComparison.OrdinalIgnoreCase) || m.Status.Contains("MIA", StringComparison.OrdinalIgnoreCase))), 30, OverviewTop + 112, 15, TextWhite);
+        DrawText(ctx, CompanionLang.Get("ui-records-restorable", all.Count), 30, OverviewTop + 136, 15, TextWhite);
         FoxGuiTheme.DrawSectionRule(ctx, 30, OverviewTop + 160, 236);
-        DrawText(ctx, "Filter records", 30, OverviewTop + 188, 18, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-filter-records"), 30, OverviewTop + 188, 18, TextGold);
         for (int i = 0; i < ArchiveFilters.Length; i++)
-            DrawChoiceButton(ctx, ArchiveFilters[i], 30, OverviewTop + 200 + i * 39, 236, 34,
+            DrawChoiceButton(ctx, CompanionLang.Get("roster-filter-" + ArchiveFilters[i].ToLowerInvariant()), 30, OverviewTop + 200 + i * 39, 236, 34,
                 true, archivedFilter == ArchiveFilters[i]);
-        DrawText(ctx, "Archived records", OverviewListX + 14, OverviewTop + 28, 20, TextGold);
-        DrawText(ctx, $"{visible.Count} shown", OverviewListX + 435, OverviewTop + 28, 13, TextMuted);
+        DrawText(ctx, CompanionLang.Get("ui-archived-records"), OverviewListX + 14, OverviewTop + 28, 20, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-shown", visible.Count), OverviewListX + 435, OverviewTop + 28, 13, TextMuted);
         FoxGuiTheme.DrawSectionRule(ctx, OverviewListX + 14, OverviewTop + 37, OverviewListWidth - 28);
         DrawOverviewRows(ctx, visible, selectedArchivedFoxId, archivedScrollOffset, true);
-        DrawText(ctx, "Companion details", OverviewDetailX + 14, OverviewTop + 28, 20, TextGold);
+        DrawText(ctx, CompanionLang.Get("ui-companion-details"), OverviewDetailX + 14, OverviewTop + 28, 20, TextGold);
         FoxGuiTheme.DrawSectionRule(ctx, OverviewDetailX + 14, OverviewTop + 37, OverviewDetailWidth - 28);
         DrawMemberDetails(ctx, selected, true);
     }
@@ -151,7 +111,7 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
     {
         if (members.Count == 0)
         {
-            DrawWrapped(ctx, archived ? "No archived records match this filter." : "No active companions match this filter.",
+            DrawWrapped(ctx, archived ? CompanionLang.Get("ui-no-archived-records-match-this-filter") : CompanionLang.Get("ui-no-active-companions-match-this-filter"),
                 OverviewListX + 22, OverviewTop + 79, OverviewListWidth - 44, 20, TextMuted, 3, 16);
             return;
         }
@@ -171,9 +131,9 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
             DrawText(ctx, Trim(labels[member.FoxId], 27), OverviewListX + 96, y + 22, 17, TextWhite);
             DrawText(ctx, Trim(member.SpeciesDisplayName, 28), OverviewListX + 96, y + 42, 13, TextMuted);
             DrawText(ctx, archived ? FriendlyStatus(member.Status)
-                    : $"Health {member.CurrentHealth:0.#}/{member.MaxHealth:0.#}  ·  {Trim(member.Mood, 14)}",
+                    : CompanionLang.Get("ui-health", member.CurrentHealth, member.MaxHealth, Trim(member.Mood, 14)),
                 OverviewListX + 96, y + 61, 13, archived ? TextGold : TextWhite);
-            DrawText(ctx, archived ? "Historical record" : RosterConditionText(member),
+            DrawText(ctx, archived ? CompanionLang.Get("ui-historical-record") : RosterConditionText(member),
                 OverviewListX + 96, y + 78, 12, TextMuted);
         }
         ctx.Restore();
@@ -186,8 +146,8 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
         double x = OverviewDetailX + 15;
         if (member == null)
         {
-            DrawWrapped(ctx, archived ? "Select a record to inspect its history."
-                : "Select a companion to inspect their status.", x, OverviewTop + 80,
+            DrawWrapped(ctx, archived ? CompanionLang.Get("ui-select-a-record-to-inspect-its-history")
+                : CompanionLang.Get("ui-select-a-companion-to-inspect-their-status"), x, OverviewTop + 80,
                 OverviewDetailWidth - 30, 18, TextMuted, 3, 15);
             return;
         }
@@ -198,29 +158,29 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
         DrawText(ctx, Trim(FriendlyStatus(member.Status), 35), x, OverviewTop + 165, 15, TextGold);
         FoxGuiTheme.DrawSectionRule(ctx, x, OverviewTop + 178, OverviewDetailWidth - 30);
         if (!archived)
-            DrawButton(ctx, "Mood details", x, OverviewTop + 112,
+            DrawButton(ctx, CompanionLang.Get("ui-mood-details"), x, OverviewTop + 112,
                 OverviewDetailWidth - 30, 30, true);
         if (!archived)
         {
-            DrawText(ctx, $"Health: {member.CurrentHealth:0.#}/{member.MaxHealth:0.#}",
+            DrawText(ctx, CompanionLang.Get("ui-health-2", member.CurrentHealth, member.MaxHealth),
                 x, OverviewTop + 207, 13, TextWhite);
-            DrawText(ctx, "Mood: " + member.Mood, x, OverviewTop + 230, 13, TextWhite);
-            DrawText(ctx, "Needs attention", x, OverviewTop + 270, 16, TextGold);
+            DrawText(ctx, CompanionLang.Get("ui-mood", member.Mood), x, OverviewTop + 230, 13, TextWhite);
+            DrawText(ctx, CompanionLang.Get("ui-needs-attention"), x, OverviewTop + 270, 16, TextGold);
             var issues = CompanionWellbeingPresentation.Problems(member.Wellbeing);
             if(member.Status.Contains("dead",StringComparison.OrdinalIgnoreCase)||member.ManualRecordRestored&&!member.EntityLoaded)
                 DrawWrapped(ctx,member.AnimalRestoreMessage,x,OverviewTop+300,OverviewDetailWidth-30,17,TextMuted,5,11);
             else if (member.Wellbeing?.HasObservation != true)
-                DrawText(ctx, "Needs have not been checked yet", x, OverviewTop + 300, 12, TextMuted);
+                DrawText(ctx, CompanionLang.Get("ui-needs-have-not-been-checked-yet"), x, OverviewTop + 300, 12, TextMuted);
             else
             {
                 for (int i = 0; i < Math.Min(3, issues.Count); i++)
                     DrawText(ctx, Trim(issues[i], 40), x, OverviewTop + 300 + i * 23, 13, TextWhite);
                 if (issues.Count == 0)
-                    DrawText(ctx, "No problems in the current checks", x, OverviewTop + 300, 12, TextMuted);
+                    DrawText(ctx, CompanionLang.Get("ui-no-problems-in-the-current-checks"), x, OverviewTop + 300, 12, TextMuted);
                 if (!member.EntityLoaded)
-                    DrawText(ctx, "Saved observations; companion unloaded", x, OverviewTop + 375, 11, TextMuted);
+                    DrawText(ctx, CompanionLang.Get("ui-saved-observations-companion-unloaded"), x, OverviewTop + 375, 11, TextMuted);
                 else
-                    DrawText(ctx, "See Mood details for all needs", x, OverviewTop + 375, 11, TextMuted);
+                    DrawText(ctx, CompanionLang.Get("ui-see-mood-details-for-all-needs"), x, OverviewTop + 375, 11, TextMuted);
             }
         }
         else
@@ -247,82 +207,22 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
         }
         if(archived){
             DrawWrapped(ctx,member.AnimalRestoreMessage,x,OverviewTop+322,OverviewDetailWidth-30,17,TextMuted,4,11);
-            DrawButton(ctx,member.AnimalRestoreConfirmationPending?"Confirm animal restore":"Restore animal",x,OverviewTop+401,OverviewDetailWidth-30,38,member.AnimalRestorePossible);
+            DrawButton(ctx,member.AnimalRestoreConfirmationPending?CompanionLang.Get("ui-confirm-animal-restore"):CompanionLang.Get("ui-restore-animal"),x,OverviewTop+401,OverviewDetailWidth-30,38,member.AnimalRestorePossible);
         }
         if (!archived)
-            DrawButton(ctx, CanArchiveMember(member) ? "Archive companion" : member.AtCart ? "Already at cart" : "Call to cart", x,
+            DrawButton(ctx, CanArchiveMember(member) ? CompanionLang.Get("ui-archive-companion") : member.AtCart ? CompanionLang.Get("ui-already-at-cart") : CompanionLang.Get("ui-call-to-cart"), x,
                 OverviewTop + 401, OverviewDetailWidth - 30, 38,
                 CanArchiveMember(member) || member.EntityLoaded && !member.AtCart);
-        DrawButton(ctx, archived ? "Restore record" : member.Status.Contains("dead",StringComparison.OrdinalIgnoreCase)||member.ManualRecordRestored&&!member.EntityLoaded ? member.AnimalRestoreConfirmationPending?"Confirm animal restore":"Restore animal" : "Open full profile", x,
+        DrawButton(ctx, archived ? CompanionLang.Get("ui-restore-record") : member.Status.Contains("dead",StringComparison.OrdinalIgnoreCase)||member.ManualRecordRestored&&!member.EntityLoaded ? member.AnimalRestoreConfirmationPending?CompanionLang.Get("ui-confirm-animal-restore"):CompanionLang.Get("ui-restore-animal") : CompanionLang.Get("ui-open-full-profile"), x,
             OverviewTop + 446, OverviewDetailWidth - 30, 38,
             archived || (member.Status.Contains("dead",StringComparison.OrdinalIgnoreCase)||member.ManualRecordRestored&&!member.EntityLoaded ? member.AnimalRestorePossible : member.EntityLoaded && member.EntityId > 0));
-        DrawButton(ctx, archived ? "Locate record" : "Locate companion", x,
+        DrawButton(ctx, archived ? CompanionLang.Get("ui-locate-record") : CompanionLang.Get("ui-locate-companion"), x,
             OverviewTop + 491, OverviewDetailWidth - 30, 34, member.HasLastKnownPosition);
     }
 
     private void HandleRosterOverviewClick(FoxPackStatePacket current, double x, double y)
     {
-        if (x >= OverviewDetailX && x <= OverviewDetailX + OverviewDetailWidth
-            && y >= ContentY + 14 && y <= ContentY + 46)
-        {
-            FoxGuiTheme.PlayChoice(api);
-            system.SendFoxSocialAction(sourceEntityId, FoxSocialRequestAction.SetCartRadiusNotifications,
-                (!current.CartRadiusNotificationsEnabled).ToString());
-            return;
-        }
-        if (x >= 30 && x <= 266 && y >= OverviewTop + 242 && y < OverviewTop + 242 + RosterFilters.Length * 35)
-        {
-            int index = (int)((y - OverviewTop - 242) / 35);
-            rosterFilter = RosterFilters[Math.Clamp(index, 0, RosterFilters.Length - 1)];
-            rosterScrollOffset = 0;
-            ResolveOverviewSelection(VisibleRoster(current), ref selectedRosterFoxId);
-            FoxGuiTheme.PlayChoice(api); Redraw(); return;
-        }
-        List<FoxPackMemberPacket> visible = VisibleRoster(current);
-        if (x >= OverviewListX + 8 && x <= OverviewListX + OverviewListWidth - 8
-            && y >= OverviewTop + 50 && y < OverviewTop + 50 + OverviewListHeight)
-        {
-            int index = (int)((y - OverviewTop - 50 + rosterScrollOffset) / OverviewRowHeight);
-            if (index >= 0 && index < visible.Count)
-            {
-                selectedRosterFoxId = visible[index].FoxId;
-                FoxGuiTheme.PlayChoice(api); Redraw();
-            }
-            return;
-        }
-        FoxPackMemberPacket member = ResolveOverviewSelection(visible, ref selectedRosterFoxId);
-        if(member!=null && x>=OverviewDetailX+15 && x<=OverviewDetailX+OverviewDetailWidth-15 && y>=OverviewTop+446 && y<=OverviewTop+484
-            && (member.Status.Contains("dead",StringComparison.OrdinalIgnoreCase)||member.ManualRecordRestored&&!member.EntityLoaded)){
-            if(member.AnimalRestorePossible){FoxGuiTheme.PlayAction(api);system.SendFoxSocialAction(sourceEntityId,FoxSocialRequestAction.RestoreArchivedAnimal,member.FoxId);}return;
-        }
-
-        if (member == null || x < OverviewDetailX + 15 || x > OverviewDetailX + OverviewDetailWidth - 15) return;
-        if (y >= OverviewTop + 112 && y <= OverviewTop + 142)
-        {
-            CloseMoodDetails();
-            moodDetails = new GuiDialogFeralKinshipMoodDetails(api, system, member, Redraw);
-            moodDetails.TryOpen();
-            FoxGuiTheme.PlayChoice(api); return;
-        }
-        if (y >= OverviewTop + 401 && y <= OverviewTop + 439 && CanArchiveMember(member))
-        {
-            FoxGuiTheme.PlayAction(api);
-            system.SendFoxSocialAction(sourceEntityId, FoxSocialRequestAction.ArchivePackFox, member.FoxId);
-        }
-        else if (y >= OverviewTop + 401 && y <= OverviewTop + 439 && member.EntityLoaded && !member.AtCart)
-        {
-            FoxGuiTheme.PlayAction(api);
-            system.SendFoxSocialAction(sourceEntityId, FoxSocialRequestAction.CallPackFoxToCart, member.FoxId);
-        }
-        else if (y >= OverviewTop + 446 && y <= OverviewTop + 484 && member.EntityLoaded && member.EntityId > 0)
-        {
-            FoxGuiTheme.PlayAction(api); system.TryOpenFoxSocialGui(member.EntityId);
-        }
-        else if (y >= OverviewTop + 491 && y <= OverviewTop + 525 && member.HasLastKnownPosition)
-        {
-            FoxGuiTheme.PlayAction(api);
-            system.SendFoxSocialAction(sourceEntityId, FoxSocialRequestAction.LocatePackFox, member.FoxId);
-        }
+        HandleJournalRoster(current, x, y);
     }
 
     private void HandleArchiveOverviewClick(FoxPackStatePacket current, double x, double y)

@@ -34,7 +34,7 @@ public sealed class GuiDialogFeralKinshipRecoveryConfirmation : GuiDialog
     {
         var content = ElementBounds.Fixed(0, 0, 800, 630).WithFixedPadding(14);
         var composer = capi.Gui.CreateCompo("feralkinship-recovery-confirmation", ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.CenterMiddle))
-            .AddShadedDialogBG(content).AddDialogTitleBar(string.IsNullOrEmpty(preview.PreviewTitle) ? "Review companion recovery" : preview.PreviewTitle, () => OnCancel()).BeginChildElements(content);
+            .AddCompanionDialogBG(content).AddDialogTitleBar(string.IsNullOrEmpty(preview.PreviewTitle) ? CompanionLang.Get("ui-review-companion-recovery") : preview.PreviewTitle, () => OnCancel()).BeginChildElements(content);
         var font = CairoFont.WhiteSmallText();
         double scale = RuntimeEnv.GUIScale;
         var textUtil = new TextDrawUtil();
@@ -46,12 +46,12 @@ public sealed class GuiDialogFeralKinshipRecoveryConfirmation : GuiDialog
         }
         page = Math.Clamp(page, 0, pages.Count - 1);
         composer.AddStaticText(pages[page], font, ElementBounds.Fixed(0, 12, 770, 450));
-        composer.AddStaticText($"Page {page + 1} / {pages.Count}. Cancel or close to decline this confirmation.",
+        composer.AddStaticText(CompanionLang.Get("ui-page-cancel-or-close-to-decline-this-confirmation", page + 1, pages.Count),
             CairoFont.WhiteSmallText(), ElementBounds.Fixed(0, 492, 770, 28));
-        composer.AddButton("Previous", OnPrevious, ElementBounds.Fixed(0, 532, 130, 32), EnumButtonStyle.Normal, "previous")
-            .AddButton("Next", OnNext, ElementBounds.Fixed(140, 532, 130, 32), EnumButtonStyle.Normal, "next")
-            .AddButton("CONFIRM recovery", OnConfirm, ElementBounds.Fixed(310, 532, 250, 32), EnumButtonStyle.Normal, "confirm")
-            .AddButton("Cancel", OnCancel, ElementBounds.Fixed(580, 532, 190, 32), EnumButtonStyle.Normal, "cancel");
+        composer.AddButton(CompanionLang.Get("ui-previous"), OnPrevious, ElementBounds.Fixed(0, 532, 130, 32), EnumButtonStyle.Normal, "previous")
+            .AddButton(CompanionLang.Get("ui-next"), OnNext, ElementBounds.Fixed(140, 532, 130, 32), EnumButtonStyle.Normal, "next")
+            .AddButton(CompanionLang.Get("ui-confirm-recovery"), OnConfirm, ElementBounds.Fixed(310, 532, 250, 32), EnumButtonStyle.Normal, "confirm")
+            .AddButton(CompanionLang.Get("ui-cancel"), OnCancel, ElementBounds.Fixed(580, 532, 190, 32), EnumButtonStyle.Normal, "cancel");
         SingleComposer = composer.EndChildElements().Compose();
         SingleComposer.GetButton("previous").SetActive(page > 0);
         SingleComposer.GetButton("next").SetActive(page + 1 < pages.Count);
