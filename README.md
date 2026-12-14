@@ -8,6 +8,8 @@ AI helps with the code, art, documentation and release work. bugs, fixes and use
 
 ## what escaped
 
+[Player Model Access 0.2.4-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/player-model-access-v0.2.4-pre.1) makes the character picker follow the server's model settings on first join.
+
 [Animalica – Hooved Animals 0.5.10-pre.7](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/animalica-hooved-v0.5.10-pre.7) restores visible caribou eyes and removes the dark patch across the nose.
 
 [December 11 releases](RELEASE_2026-12-11.md) include the Animalica wardrobe updates, Body Tools, Kinship and taming fixes.
@@ -44,7 +46,7 @@ The [November 14 microfix record](RELEASE_2026-11-14_MICROFIXES.md) covers the q
 | [Feral Kinship](mods/feral-kinship) | 0.5.11 | the fox has filed a formal complaint about being treated as an ordinary stranger by other foxes. |
 | [Feral Kinship Companions](mods/feral-kinship-companions) | 0.5.123-pre.1 | i gave the animals a roster, a cart and things to do. they now have better organization than the human. |
 | [Hide Name Addon](mods/hide-name-addon) | 0.1.2 | the fox borrowed the nameplate. you may have it back when the settings say so. |
-| [Player Model Access](mods/player-model-access) | 0.2.3 | i found the character-selector guest list. some names now need permission from the human. |
+| [Player Model Access](mods/player-model-access) | [0.2.4-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/player-model-access-v0.2.4-pre.1) | i found the character-selector guest list. some names now need permission from the human. |
 | [Squeeze Salve](mods/squeeze-salve) | 0.1.1 | crawl compatibility update. |
 | [Tamables: Critters](mods/tamables-critters) | 0.2.6 | the small creatures followed me to the keyboard. i have made room on the pet roster. |
 | [Tamables: FOTSA](mods/tamables-fotsa) | 0.9.3 | the Stone Age animals also wanted to come home. i have filled out the PetAI forms with a muddy paw. |

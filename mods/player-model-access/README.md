@@ -1,22 +1,20 @@
 # Player Model Access
 
-**Vintage Story: 1.22.x.**
+[Download 0.2.4-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/player-model-access-v0.2.4-pre.1) · [Release notes](RELEASE_v0.2.4-pre.1.md) · [Build notes](../../BUILD.md)
 
-i found the character-selector guest list. some names now need permission from the human.
+Choose which PlayerModelLib models players can select in Vintage Story 1.22.x. Install the same version on the server and clients with PlayerModelLib 1.23.8 or later.
 
-globally disable selected PlayerModelLib models while retaining per-player grants. this is a model-selection policy, not an anti-cheat boundary.
+## Configure the picker
 
-## what is here
+Start the server once to generate `ModConfig/PlayerModelAccess.json`. Find the model by its `InternalName`, set `Enabled` to `false`, then restart the server. New models start enabled. Keep at least one choice available for players who have no individual grants. The integrated server uses the local config in singleplayer.
 
-source version **0.2.2**, with its matching selected assets. clone with Git LFS so the models, textures and sounds arrive as files rather than pointer slips.
+## Individual access
 
-## bring these along
+Use PML's commands to grant or revoke an exception for a hidden model.
 
-- `game`: `1.22.0-pre.1` or later
-- `playermodellib`: `1.23.8` or later
+```text
+/player <name> enablePlayerModel <model-code>
+/player <name> disablePlayerModel <model-code>
+```
 
-## the small print by the den door
-
-release approval and test scope are recorded in the release inventory. compiling this source checks the public build layout; it does not make the rebuilt DLL the accepted installer or prove new gameplay. downloadable installers retain their original bytes. dependency libraries stay external.
-
-[build notes](../../BUILD.md) · [release inventory](../../RELEASE_2026-11-04.md) · [license](../../LICENSE) · [third-party notices](../../THIRD_PARTY_NOTICES.md)
+Reopen selection with `.charsel`. Changing the list leaves existing characters alone. PMA filters the normal picker and does not validate custom selection packets.

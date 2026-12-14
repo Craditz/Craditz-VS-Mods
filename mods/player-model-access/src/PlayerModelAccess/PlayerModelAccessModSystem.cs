@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using PlayerModelLib;
 using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
+using Vintagestory.API.Server;
 
 namespace PlayerModelAccess;
 
@@ -10,6 +12,7 @@ public sealed class PlayerModelAccessModSystem : ModSystem
 {
     private const string ConfigFileName = "PlayerModelAccess.json";
     private const string DefaultModelCode = "seraph";
+    private const string EnabledModelsKey = "playermodelaccess:enabledModels";
 
     private ICoreAPI? api;
     private CustomModelsSystem? modelSystem;
@@ -20,12 +23,9 @@ public sealed class PlayerModelAccessModSystem : ModSystem
     public override void Start(ICoreAPI api)
     {
         this.api = api;
-        PlayerModelAccessConfig? loadedConfig = api.LoadModConfig<PlayerModelAccessConfig>(ConfigFileName);
-        config = loadedConfig ?? new PlayerModelAccessConfig();
-
-        if (loadedConfig is null)
+        if (api.Side == EnumAppSide.Server)
         {
-            api.StoreModConfig(config, ConfigFileName);
+            config = api.LoadModConfig<PlayerModelAccessConfig>(ConfigFileName) ?? new();
         }
 
         modelSystem = api.ModLoader.GetModSystem<CustomModelsSystem>(true);
@@ -35,6 +35,21 @@ public sealed class PlayerModelAccessModSystem : ModSystem
         {
             ApplyModelAccess();
         }
+    }
+
+    public override void StartServerSide(ICoreServerAPI server)
+    {
+        // The world configuration travels with server identification, before the
+        // client builds its first character picker. Refresh it on every world load.
+        server.Event.ServerRunPhase(EnumServerRunPhase.GameReady, () =>
+        {
+            if (modelSystem is null || !modelSystem.ModelsLoaded) return;
+            string[] enabled = modelSystem.CustomModels
+                .Where(pair => pair.Value.Enabled)
+                .Select(pair => pair.Key)
+                .ToArray();
+            server.World.Config[EnabledModelsKey] = new StringArrayAttribute(enabled);
+        });
     }
 
     public override void Dispose()
@@ -52,6 +67,25 @@ public sealed class PlayerModelAccessModSystem : ModSystem
     {
         if (api is null || modelSystem is null)
         {
+            return;
+        }
+
+        if (api.Side == EnumAppSide.Client)
+        {
+            // Never rewrite a player's singleplayer configuration on remote joins.
+            if (api.World.Config?[EnabledModelsKey] is not StringArrayAttribute roster)
+            {
+                api.Logger.Warning("[playermodelaccess] No server model list received. Keeping PML defaults.");
+                return;
+            }
+
+            var allowed = new HashSet<string>(roster.value, StringComparer.OrdinalIgnoreCase);
+            foreach ((string code, CustomModelData model) in modelSystem.CustomModels)
+            {
+                model.Enabled = allowed.Contains(code);
+            }
+
+            api.Logger.Notification("[playermodelaccess] Applied server model list ({0} enabled).", allowed.Count);
             return;
         }
 

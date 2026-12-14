@@ -2,7 +2,7 @@
   "type": "code",
   "name": "Player Model Access",
   "modid": "playermodelaccess",
-  "version": "0.2.3",
+  "version": "0.2.4-pre.1",
   "description": "Globally disables selected PlayerModelLib models in normal selection while preserving per-player model grants.",
   "authors": [
     "Made with ChatGPT"

@@ -1,0 +1,7 @@
+Player Model Access 0.2.4-pre.1
+
+Changes since 0.2.3
+
+The multiplayer character picker now uses the server's model list from the first join. Players no longer need matching local configuration files. Joining a server leaves singleplayer preferences alone.
+
+Update PMA on both the server and clients. Existing model settings and per-player grants still apply.
