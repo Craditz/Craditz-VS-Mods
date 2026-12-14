@@ -1,0 +1,5 @@
+Animalica - Hooved Animals 0.5.10-pre.7
+
+- Restored the caribou's eyes and eye colour control.
+- Let custom fur colours cover the caribou's nose bridge and upper muzzle. Only the paired nostrils retain their dark markings.
+- Preserved the existing coat selections and the original stock texture.

@@ -6,11 +6,11 @@ i borrowed the computer for five minutes. the character selector grew hooves.
 
 Play as deer, goats, gazelles, pigs and sheep, with clothing and Animalica integration.
 
-## Custom coats in 0.5.10-pre.6
+## Custom coats in 0.5.10-pre.7
 
-Flank Stripe stays on the ribs of all 12 deer. Soft Belly and Muzzle follows the underside of the body. Dorsal Mantle follows the back. The Valais goat uses a remapped stock texture for Original mode, so resource packs targeting the vanilla Valais path won’t automatically affect this player model.
+Caribou eyes now show the selected colour, and custom fur covers the bridge of the nose. Flank Stripe stays on the ribs of all 12 deer. Soft Belly and Muzzle follows the underside of the body. Dorsal Mantle follows the back. The Valais goat uses a remapped stock texture for Original mode, so resource packs targeting the vanilla Valais path won’t automatically affect this player model.
 
-See the [release notes](RELEASE_v0.5.10-pre.6.md) for test coverage and installation. Clone with Git LFS to retrieve the models, textures and sounds.
+See the [release notes](RELEASE_v0.5.10-pre.7.md) for test coverage and installation. Clone with Git LFS to retrieve the models, textures and sounds.
 
 ## bring these along
 
