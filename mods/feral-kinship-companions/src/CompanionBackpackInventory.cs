@@ -54,16 +54,19 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial
     private long companionBackpackRefreshGeneration;
 
     internal InventoryGeneric? CompanionBackpackEquipment => companionBackpackEquipment;
-    internal InventoryGeneric? CompanionBackpackContents => companionBackpackContents;
+    internal InventoryGeneric? CompanionBackpackContents => FeverstoneCompanions.HasNativeBagSlots(entity)
+        ? FeverstoneCompanions.GetCargo(entity) : companionBackpackContents;
     internal ItemStack? CompanionBackpackStack => companionBackpackEquipment?[0].Itemstack;
-    internal bool HasCompanionBackpack =>
-        CompanionBackpackStack?.Collectible?.GetCollectibleInterface<IHeldBag>() != null;
+    internal bool HasCompanionBackpack => FeverstoneCompanions.HasNativeBagSlots(entity)
+        ? FeverstoneCompanions.HasBag(entity)
+        : CompanionBackpackStack?.Collectible?.GetCollectibleInterface<IHeldBag>() != null;
 
     internal bool CanManageBackpackEquipment(IPlayer viewer) =>
         FeralKinshipCompanionSystem.GetCompanionOwnerUid(entity) == viewer.PlayerUID;
 
     private void InitializeCompanionBackpack()
     {
+        if (FeverstoneCompanions.HasNativeBagSlots(entity)) return;
         if (companionBackpackEquipment != null) return;
 
         companionBackpackEquipment = new InventoryGeneric(

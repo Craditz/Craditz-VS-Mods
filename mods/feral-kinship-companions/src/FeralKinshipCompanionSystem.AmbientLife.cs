@@ -190,6 +190,7 @@ public sealed partial class FeralKinshipCompanionSystem
 
     private void BeginMenuAttention(Entity companion, Entity owner)
     {
+        if (FeverstoneCompanions.Supports(companion.Code)) return;
         if (serverApi == null)
         {
             return;

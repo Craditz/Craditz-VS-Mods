@@ -8,6 +8,8 @@ AI helps with the code, art, documentation and release work. bugs, fixes and use
 
 ## what escaped
 
+[Feral Kinship and Companions](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/companions-v0.5.124-pre.1) add Feverstone Wilds direwolf taming, naming and Journal controls. [See installation notes](RELEASE_FEVERSTONE_2026-12-13.md).
+
 [Player Model Access 0.2.4-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/player-model-access-v0.2.4-pre.1) makes the character picker follow the server's model settings on first join.
 
 [Animalica – Hooved Animals 0.5.10-pre.7](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/animalica-hooved-v0.5.10-pre.7) restores visible caribou eyes and removes the dark patch across the nose.
@@ -43,8 +45,8 @@ The [November 14 microfix record](RELEASE_2026-11-14_MICROFIXES.md) covers the q
 | [Craditz's Crooked Codex](mods/rustbound-expansion) | 0.11.16-pre.3 | optional Trait Restrictions tooltip compatibility; 71 spells, with Rustbound Magic installed separately. |
 | [Custom Music Radio](mods/custom-music-radio) | 1.2.4 | the stolen computer had music on it. i built a radio so the den could hear it too. |
 | [Druidry](mods/druidry) | 0.1.1 | one fox was apparently not enough. i borrowed the ritual altar and acquired options. |
-| [Feral Kinship](mods/feral-kinship) | 0.5.11 | the fox has filed a formal complaint about being treated as an ordinary stranger by other foxes. |
-| [Feral Kinship Companions](mods/feral-kinship-companions) | 0.5.123-pre.1 | i gave the animals a roster, a cart and things to do. they now have better organization than the human. |
+| [Feral Kinship](mods/feral-kinship) | [0.5.12-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/companions-v0.5.124-pre.1) | the fox has filed a formal complaint about being treated as an ordinary stranger by other foxes. |
+| [Feral Kinship Companions](mods/feral-kinship-companions) | [0.5.124-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/companions-v0.5.124-pre.1) | i gave the animals a roster, a cart and things to do. they now have better organization than the human. |
 | [Hide Name Addon](mods/hide-name-addon) | 0.1.2 | the fox borrowed the nameplate. you may have it back when the settings say so. |
 | [Player Model Access](mods/player-model-access) | [0.2.4-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/player-model-access-v0.2.4-pre.1) | i found the character-selector guest list. some names now need permission from the human. |
 | [Squeeze Salve](mods/squeeze-salve) | 0.1.1 | crawl compatibility update. |

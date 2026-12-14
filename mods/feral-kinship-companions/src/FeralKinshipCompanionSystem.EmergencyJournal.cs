@@ -111,6 +111,7 @@ public sealed partial class FeralKinshipCompanionSystem
     }
     private string EmergencyAdminBlocker(IServerPlayer actor, FoxPackRecordV2 r, bool undo)
     {
+        if (FeverstoneCompanions.IsNativeRecord(r)) return FeverstoneCompanions.NativeRecoveryMessage;
         if (actor.ConnectionState != EnumClientState.Playing || !MayRepairCompletedHold(actor) || !DeveloperMayControlOwner(actor, r.OwnerUid))
             return "Emergency rebuild and Undo require a connected server admin authorized for the selected owner";
         string blocked = EmergencyAuthorityBlocker(r); if (blocked.Length > 0) return blocked;

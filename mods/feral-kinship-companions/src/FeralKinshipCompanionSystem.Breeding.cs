@@ -553,10 +553,21 @@ public sealed partial class FeralKinshipCompanionSystem
         return true;
     }
 
-    internal void TryPrepareCompanionAdult(Entity child, ref Entity adult)
+    internal void TryPrepareCompanionAdult(Entity child, ref Entity adult, bool feverstoneGrowth = false)
     {
         ITreeAttribute? childStatus = GetDomesticationStatus(child);
         bool nativeTransition = TryResolveOwnedNativeGrowth(child, adult, childStatus, out bool intermediate);
+        if (child.Code?.Domain == FeverstoneCompanions.Domain)
+        {
+            if (!feverstoneGrowth || childStatus?.GetString(FoxIdKey) is not { Length: > 0 }
+                || adult.Code?.Domain != FeverstoneCompanions.Domain
+                || !CompanionSpeciesCatalog.TryGetByTameEntityCode(child.Code, out var sourceProfile)
+                || !CompanionSpeciesCatalog.TryGetByTameEntityCode(adult.Code, out var nextProfile)
+                || sourceProfile.Id != nextProfile.Id
+                || GetCompanionOwnerUid(child) != GetCompanionOwnerUid(adult)) return;
+            nativeTransition = true;
+            intermediate = FeverstoneCompanions.IsJuvenile(adult.Code);
+        }
         if (serverApi == null || childStatus == null
             || !nativeTransition && (childStatus.GetBool(JuvenileKey, false) != true
                 || childStatus.GetBool(JuvenilePointsTransferredKey, false))) return;
@@ -575,7 +586,7 @@ public sealed partial class FeralKinshipCompanionSystem
 
         replacement.Pos.SetFrom(adult.Pos);
         replacement.PositionBeforeFalling.Set(replacement.Pos.X, replacement.Pos.Y, replacement.Pos.Z);
-        replacement.WatchedAttributes[DomesticationStatusPath] = childStatus.Clone();
+        replacement.WatchedAttributes[CompanionStatusPath(replacement)] = childStatus.Clone();
         ITreeAttribute replacementStatus = GetDomesticationStatus(replacement, true)!;
         int banked = Math.Max(0, replacementStatus.GetInt(BankedTalentPointsKey, 0));
         if (!intermediate)
@@ -614,8 +625,8 @@ public sealed partial class FeralKinshipCompanionSystem
             || !ReferenceEquals(source, child)) return;
         ITreeAttribute? shared = GetDomesticationStatus(adult);
         if (shared == null || !ReferenceEquals(shared, GetDomesticationStatus(child))) return;
-        adult.WatchedAttributes.SetAttribute(DomesticationStatusPath, shared.Clone());
-        adult.WatchedAttributes.MarkPathDirty(DomesticationStatusPath);
+        adult.WatchedAttributes.SetAttribute(CompanionStatusPath(adult), shared.Clone());
+        MarkSocialStateDirty(adult);
     }
 
     internal void FinalizeCompanionAdultGrowth(Entity adult)

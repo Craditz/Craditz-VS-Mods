@@ -1,4 +1,12 @@
-# Feral Kinship 0.5.8
+# Feral Kinship
+
+## [Preview 0.5.12-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/companions-v0.5.124-pre.1)
+
+Adds kin recognition and targeting support for the supported Feverstone Wilds animals. Pair with Companions 0.5.124-pre.1 for direwolf taming and Pack Ledger support.
+
+[Installation and testing](../../RELEASE_FEVERSTONE_2026-12-13.md)
+
+## Earlier releases
 
 Adult bears accept vanilla raw fish fillets with 25% taming progress and the
 normal three-hour care cooldown. Accepted held-fish taming synchronizes inventory

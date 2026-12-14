@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Vintagestory.API.Common;
 
 namespace FeralKinshipCompanions;
@@ -554,7 +555,7 @@ internal static class CompanionSpeciesCatalog
     {
         Bear, Cat, Chicken, Deer, Dog, Fox, Gazelle, Goat, Hare, Hyena, Pig, Raccoon, Sheep, Wolf,
         TamablesFotsa, TamablesCritters
-    };
+    }.Concat(FeverstoneCompanions.Profiles).ToArray();
 
     private static readonly Dictionary<string, CompanionSpeciesProfile> ById = BuildById();
     private static readonly Dictionary<string, CompanionSpeciesProfile> ByWildRecruitmentCode = BuildByWildRecruitmentCode();

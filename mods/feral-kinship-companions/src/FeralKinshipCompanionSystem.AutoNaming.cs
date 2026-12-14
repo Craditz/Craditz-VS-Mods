@@ -12,7 +12,7 @@ public sealed partial class FeralKinshipCompanionSystem
 {
     private const string AutoNameHandledKey = "feralKinshipAutoNameHandled";
 
-    private bool EnsureCompanionAutoName(Entity entity, out string assignedName)
+    private bool EnsureCompanionAutoName(Entity entity, out string assignedName, bool replaceDefaultName = false)
     {
         assignedName = string.Empty;
         if (!IsTamedFox(entity))
@@ -21,13 +21,13 @@ public sealed partial class FeralKinshipCompanionSystem
         }
 
         ITreeAttribute status = GetDomesticationStatus(entity, true)!;
-        if (status.GetBool(AutoNameHandledKey, false))
+        if (status.GetBool(AutoNameHandledKey, false) && !replaceDefaultName)
         {
             return false;
         }
 
         ITreeAttribute? nameTag = entity.WatchedAttributes.GetTreeAttribute("nametag");
-        if (!string.IsNullOrWhiteSpace(nameTag?.GetString("name")))
+        if (!replaceDefaultName && !string.IsNullOrWhiteSpace(nameTag?.GetString("name")))
         {
             status.SetBool(AutoNameHandledKey, true);
             MarkSocialStateDirty(entity);
@@ -150,6 +150,8 @@ public sealed partial class FeralKinshipCompanionSystem
 
     private static void SetCompanionName(Entity entity, string name)
     {
+        if (FeverstoneCompanions.Supports(entity.Code))
+            FeverstoneCompanions.WriteNativeName(entity, name);
         EntityBehaviorNameTag? behavior = entity.GetBehavior<EntityBehaviorNameTag>();
         if (behavior != null)
         {

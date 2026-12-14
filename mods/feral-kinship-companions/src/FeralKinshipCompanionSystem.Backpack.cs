@@ -89,6 +89,14 @@ public sealed partial class FeralKinshipCompanionSystem
 
     internal void RequestOpenCompanionBackpack(long entityId)
     {
+        if (clientApi?.World.GetEntityById(entityId) is Entity mount && FeverstoneCompanions.HasNativeBagSlots(mount))
+        {
+            if (!IsOwner(mount, clientApi.World.Player.PlayerUID) || IsBackpackDeliveryActive(mount)
+                || FeverstoneCompanions.MovementUnavailable(mount)) return;
+            if (!FeverstoneCompanions.OpenNativeBag(mount, clientApi.World.Player.Entity))
+                clientApi.ShowChatMessage("Equip this animal’s saddlebags using its Feverstone equipment controls.");
+            return;
+        }
         SendCompanionBackpackAction(entityId, CompanionBackpackAction.Open);
     }
 
@@ -132,6 +140,11 @@ public sealed partial class FeralKinshipCompanionSystem
 
         if (!CanPlayerUseCompanionBackpack(fromPlayer, entity)
             || !HasSharedCompanionMenu(entity, fromPlayer, opening: false)) return;
+
+        if (FeverstoneCompanions.Supports(entity.Code)
+            && (FeverstoneCompanions.MovementUnavailable(entity) || FeverstoneCompanions.BagOpen(entity)
+                || packet.Action == CompanionBackpackAction.UnloadAndReturn
+                || packet.Action == CompanionBackpackAction.Open && FeverstoneCompanions.HasNativeBagSlots(entity))) return;
 
         if (packet.Action == CompanionBackpackAction.Open)
         {

@@ -129,6 +129,7 @@ public sealed partial class FeralKinshipSystem : ModSystem
     }
 
     private ICoreServerAPI? serverApi;
+    private FeverstoneKinshipTargeting? feverstoneKinship;
 
     public override bool ShouldLoad(EnumAppSide forSide)
     {
@@ -166,6 +167,11 @@ public sealed partial class FeralKinshipSystem : ModSystem
     public override void StartServerSide(ICoreServerAPI api)
     {
         serverApi = api;
+        if (api.ModLoader.IsModEnabled("feverstonewilds"))
+        {
+            feverstoneKinship = new FeverstoneKinshipTargeting();
+            feverstoneKinship.Install(api);
+        }
         RegisterKinshipCommands(api);
         // Keep the null-safe growth handoff for legacy owned juveniles and PetAI.
         PetAiGrowthCompatibility.Install(api);
@@ -191,6 +197,8 @@ public sealed partial class FeralKinshipSystem : ModSystem
 
     public override void Dispose()
     {
+        feverstoneKinship?.Dispose();
+        feverstoneKinship = null;
         if (serverApi != null)
         {
             serverApi.Event.OnPlayerInteractEntity -= OnPlayerInteractEntity;

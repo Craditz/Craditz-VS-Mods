@@ -26,6 +26,7 @@ internal sealed partial class GuiElementFeralKinshipFoxSocialSurface
     private static readonly JournalRect PortraitButton = new(30, 663, 188, 35);
     private static readonly JournalRect RenameButton = new(229, 663, 188, 35);
     private static readonly JournalRect SurveyButton = new(428, 663, 204, 35);
+    private static readonly JournalRect MountButton = new(888, 758, 114, 40);
     private static readonly JournalRect FamilyRefreshButton = new(642, 159, 134, 36);
     private static readonly JournalRect FamilyBreedingButton = new(788, 159, 200, 36);
     private static readonly JournalRect FamilyTransferButton = new(32, 492, 216, 35);
@@ -247,10 +248,17 @@ internal sealed partial class GuiElementFeralKinshipFoxSocialSurface
             CompanionJournalUi.Tab(ctx, journalArt, QuickOrderBox(i), "commands/" + order.Icon,
                 CompanionLang.Get(order.Label), order.Activity == current.ActivityMode);
         }
+        if (!current.IsJuvenile && system.ShowsJournalMount(targetEntityId))
+            DrawJournalButton(ctx, MountButton, "journal-mount", system.HasJournalMountSaddle(targetEntityId));
     }
 
     private bool HandleJournalOrders(FoxSocialStatePacket current, double x, double y)
     {
+        if (!current.IsJuvenile && MountButton.Contains(x, y) && system.ShowsJournalMount(targetEntityId))
+        {
+            system.RequestJournalMount(targetEntityId);
+            return true;
+        }
         for (int i = 0; i < QuickOrders.Length; i++)
         {
             if (!QuickOrderBox(i).Contains(x, y) || (i == 4 && current.IsJuvenile)) continue;

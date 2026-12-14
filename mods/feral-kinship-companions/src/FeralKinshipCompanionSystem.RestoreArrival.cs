@@ -29,6 +29,7 @@ public sealed partial class FeralKinshipCompanionSystem
             && ReferenceEquals(current, r) && r.OwnerUid == owner.PlayerUID
             && GetCompanionOwnerUid(original) == owner.PlayerUID;
 
+        if (FeverstoneCompanions.Supports(original.Code)) { Finish(FeverstoneCompanions.NativeRecoveryMessage); return; }
         if (!Authorized()) { Finish("Animal restoration stopped: owner or player availability changed. Original and cargo preserved."); return; }
         if (original.Pos.Dimension != owner.Entity.Pos.Dimension) { Finish("Animal restoration refused: the original is in another dimension. Visit that dimension before restoring it."); return; }
         string blocker = EmergencyBodyBlocker(original);

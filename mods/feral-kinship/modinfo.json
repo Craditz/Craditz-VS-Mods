@@ -2,7 +2,7 @@
   "type": "code",
   "name": "Feral Kinship",
   "modid": "feralkinship",
-  "version": "0.5.11",
+  "version": "0.5.12-pre.1",
   "description": "Animal-aware kinship and taming with administrative race overrides that preserve appearance.",
   "authors": [
     "Craditz"

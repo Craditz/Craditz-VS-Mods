@@ -968,6 +968,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         int externalPetAiPatched = 0;
         foreach (EntityProperties properties in api.World.EntityTypes)
         {
+            FeverstoneCompanions.AddAdultDirewolfTaming(api, properties);
             if (!CompanionSpeciesCatalog.TryGetByTameEntityCode(
                     properties.Code,
                     out CompanionSpeciesProfile profile))
@@ -988,7 +989,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             {
                 properties.Server.BehaviorsAsJsonObj = AppendEntityBehavior(
                     properties.Server.BehaviorsAsJsonObj,
-                    DamageGuardBehaviorCode
+                    DamageGuardBehaviorCode,
+                    beforeHealth: FeverstoneCompanions.Supports(properties.Code)
                 );
                 properties.Server.BehaviorsAsJsonObj = AppendEntityBehavior(
                     properties.Server.BehaviorsAsJsonObj,
@@ -1023,7 +1025,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         }
     }
 
-    private static JsonObject[] AppendEntityBehavior(JsonObject[]? existing, string code)
+    private static JsonObject[] AppendEntityBehavior(JsonObject[]? existing, string code, bool beforeHealth = false)
     {
         existing ??= Array.Empty<JsonObject>();
         if (existing.Any(behavior =>
@@ -1033,8 +1035,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         }
 
         JsonObject[] result = new JsonObject[existing.Length + 1];
-        Array.Copy(existing, result, existing.Length);
-        result[^1] = JsonObject.FromJson($$"""{ "code": "{{code}}" }""");
+        Array.Copy(existing, 0, result, beforeHealth ? 1 : 0, existing.Length);
+        result[beforeHealth ? 0 : existing.Length] = JsonObject.FromJson($$"""{ "code": "{{code}}" }""");
         return result;
     }
 
@@ -1072,6 +1074,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             RetainedNativeSuspension.Start();
             physicsSafetyHarmony = new Harmony("feralkinshipcompanions.physics-safety");
             physicsSafetyHarmony.PatchAll(typeof(FeralKinshipPhysicsSafetyPatch).Assembly);
+            FeverstoneCompanionHooks.Install(physicsSafetyHarmony, api);
             FeralKinshipMortalWoundRecoveryPatch.Install(physicsSafetyHarmony, api.Logger);
             CompanionFlapHooks.Acquire(); flapHookLeases++;
         }
@@ -1310,6 +1313,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             FeralKinshipNativeAmbientSoundPatch.Install(nativeAmbientSoundHarmony);
             FeralKinshipFoodInteractionPatch.Install(nativeAmbientSoundHarmony);
             CompanionEggCollectionInfoPatch.Install(nativeAmbientSoundHarmony);
+            FeverstoneCompanionHooks.InstallClient(nativeAmbientSoundHarmony, api);
         }
         catch (Exception exception)
         {
@@ -2550,6 +2554,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
     private void ApplyWhistleCommand(Entity companion, IServerPlayer owner, string command)
     {
+        if (FeverstoneCompanions.Supports(companion.Code) && FeverstoneCompanions.MovementUnavailable(companion)) return;
         string category = CompanionWhistleCommand.Category(command);
         string value = CompanionWhistleCommand.Value(command);
         switch (category)
@@ -2996,7 +3001,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
     internal bool TryOpenFoxSocialGui(Entity entity, string initialTab = "overview") =>
         TryOpenFoxSocialGui(entity, initialTab, preserveJournalOrigin: false);
 
-    private bool TryOpenFoxSocialGui(Entity entity, string initialTab, bool preserveJournalOrigin)
+    internal bool CanOpenFoxSocialGui(Entity entity)
     {
         if (clientApi?.World.Player.Entity == null || !entity.Alive || !IsTamedFox(entity))
         {
@@ -3004,12 +3009,13 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         }
 
         string ownerId = GetDomesticationStatus(entity)?.GetString("owner") ?? string.Empty;
-        if (!string.Equals(ownerId, string.IsNullOrEmpty(developerClientTargetOwner) ? clientApi.World.Player.PlayerUID : developerClientTargetOwner, StringComparison.Ordinal)
-            && !clientPackOwners.Contains(ownerId))
-        {
-            return false;
-        }
+        return string.Equals(ownerId, string.IsNullOrEmpty(developerClientTargetOwner) ? clientApi.World.Player.PlayerUID : developerClientTargetOwner, StringComparison.Ordinal)
+            || clientPackOwners.Contains(ownerId);
+    }
 
+    private bool TryOpenFoxSocialGui(Entity entity, string initialTab, bool preserveJournalOrigin)
+    {
+        if (!CanOpenFoxSocialGui(entity) || clientApi == null) return false;
         long targetEntityId = entity.EntityId;
         if (!preserveJournalOrigin) JournalRoster = null;
         socialDialog?.TryClose();
@@ -3614,6 +3620,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
     internal static bool IsTamedFox(Entity entity)
     {
+        if (entity.Code?.Domain == FeverstoneCompanions.Domain)
+            return !string.IsNullOrEmpty(FeverstoneCompanions.GetOwner(entity));
         return !IsGuideFox(entity)
             && TryGetCompanionSpecies(entity, out _)
             && string.Equals(
@@ -3625,6 +3633,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
     internal static string GetCompanionOwnerUid(Entity entity)
     {
+        if (entity.Code?.Domain == FeverstoneCompanions.Domain) return FeverstoneCompanions.GetOwner(entity);
         return GetDomesticationStatus(entity)?.GetString("owner", string.Empty) ?? string.Empty;
     }
 
@@ -3633,6 +3642,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         ITreeAttribute? status = GetDomesticationStatus(entity);
         string stored = status?.GetString(ActivityModeKey, string.Empty) ?? string.Empty;
         if (CompanionActivityMode.IsValid(stored)) return CompanionActivityMode.Normalize(stored);
+        if (FeverstoneCompanions.Supports(entity.Code)) return FeverstoneCompanions.NativeActivity(entity);
 
         // One-time compatibility with animals saved under the old PetAI menu.
         string legacy = entity.WatchedAttributes.GetString("activeCommand", string.Empty);
@@ -3793,6 +3803,8 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         return (IsTamedFox(entity) || IsGuideFox(entity))
             && entity.Alive
             && entity.State == EnumEntityState.Active
+            && (!FeverstoneCompanions.Supports(entity.Code)
+                || (!FeverstoneCompanions.MovementUnavailable(entity) && !FeverstoneCompanions.BagOpen(entity)))
             && !IsFoxAwayFromWorld(entity)
             && !IsFoxIncapacitated(entity)
             && (system?.IsCompanionFoodRestricted(entity) != true || system.HasPendingWellbeingFoodTrip(entity));
@@ -8520,6 +8532,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
     private static void SetCompanionActivityState(Entity entity, string mode)
     {
+        if (FeverstoneCompanions.Supports(entity.Code) && FeverstoneCompanions.MovementUnavailable(entity)) return;
         ITreeAttribute status = GetDomesticationStatus(entity, true)!;
         mode = CompanionActivityMode.Normalize(mode);
         status.SetString(ActivityModeKey, mode);
@@ -8975,6 +8988,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
     private void TryTeleportCompanionToOwner(Entity companion, Entity owner)
     {
+        if (FeverstoneCompanions.Supports(companion.Code)) return;
         if (serverApi == null || owner.Pos.Dimension != companion.Pos.Dimension)
         {
             return;
@@ -10198,6 +10212,15 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
     private void OnFoxSocialRequest(IServerPlayer fromPlayer, FoxSocialRequestPacket packet)
     {
+        if (serverApi?.World.GetEntityById(packet.TargetEntityId) is Entity mount
+            && FeverstoneCompanions.Supports(mount.Code) && FeverstoneCompanions.MovementUnavailable(mount)
+            && packet.Action is not (FoxSocialRequestAction.Open or FoxSocialRequestAction.OpenPack
+                or FoxSocialRequestAction.CloseView or FoxSocialRequestAction.ClosePack or FoxSocialRequestAction.ClosePerks))
+        {
+            if (IsOwner(mount, fromPlayer.PlayerUID))
+                SendState(mount, fromPlayer, "Dismount and land before changing Companion orders.");
+            return;
+        }
         if (packet.Action == FoxSocialRequestAction.SetCartRadiusNotifications)
         {
             // This roster setting belongs to the viewer regardless of which
@@ -11873,6 +11896,16 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
     internal void RegisterLoadedFox(Entity entity)
     {
+        FeverstoneCompanions.AdoptPetAiDirewolfOwner(entity);
+        if (FeverstoneCompanions.GetStatus(entity, create: true) is { } feverstoneStatus)
+        {
+            if (!CompanionActivityMode.IsValid(feverstoneStatus.GetString(ActivityModeKey, "")))
+            {
+                feverstoneStatus.SetString(ActivityModeKey, FeverstoneCompanions.NativeActivity(entity));
+                entity.WatchedAttributes.MarkPathDirty(FeverstoneCompanions.StatusPath);
+            }
+            FeverstoneCompanions.DisableNativeFollow(entity);
+        }
         PrepareVerifiedGrowthAdmission(entity);
         RegisterLoadedFoxCore(entity);
         FinishVerifiedGrowthAdmission(entity);
@@ -11932,8 +11965,10 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
         EnsureFoxNumberIfNeeded(entity);
         EnsureFoxPersonality(entity);
-        if (EnsureCompanionAutoName(entity, out string suggestedName)
-            && !hadEstablishedCompanionIdentity
+        bool feverstoneDefaultName = FeverstoneCompanions.Supports(entity.Code)
+            && FeverstoneCompanions.IsDefaultNameTag(entity, entity.WatchedAttributes.GetTreeAttribute("nametag")?.GetString("name"));
+        if (EnsureCompanionAutoName(entity, out string suggestedName, feverstoneDefaultName)
+            && (!hadEstablishedCompanionIdentity || feverstoneDefaultName)
             && serverApi.World.PlayerByUid(GetCompanionOwnerUid(entity)) is IServerPlayer owner)
         {
             serverChannel?.SendPacket(new CompanionNameSuggestionPacket
@@ -13013,6 +13048,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
     private void PermanentlyDeleteLoadedCompanionEntity(Entity entity)
     {
+        if (FeverstoneCompanions.Supports(entity.Code)) return;
         if (serverApi == null || !permanentlyDeletingEntityIds.Add(entity.EntityId))
         {
             return;
@@ -15380,6 +15416,11 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             if (!IsExpeditionSelectableStatus(record.Status))
             {
                 refusal = $"{GetFoxRecordLabel(record)} cannot join an expedition right now.";
+                return false;
+            }
+            if (FeverstoneCompanions.IsNativeRecord(record))
+            {
+                refusal = $"{GetFoxRecordLabel(record)} keeps its native Feverstone body and equipment in the world.";
                 return false;
             }
             if (record.IsJuvenile)
@@ -20389,6 +20430,12 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         int mode,
         ref EnumHandling handling)
     {
+        if (FeverstoneCompanions.Supports(entity.Code))
+        {
+            if (mode == (int)EnumInteractMode.Attack && FeverstoneCompanions.GetOwner(entity) == byPlayer.PlayerUID)
+                handling = EnumHandling.PreventSubsequent;
+            return;
+        }
         if (mode == (int)EnumInteractMode.Interact
             && entity is EntityAgent
             && IsGuideFox(entity)
@@ -20996,6 +21043,7 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
     internal static ITreeAttribute? GetDomesticationStatus(Entity entity, bool create = false)
     {
+        if (FeverstoneCompanions.Supports(entity.Code)) return FeverstoneCompanions.GetStatus(entity, create);
         ITreeAttribute? status = entity.WatchedAttributes.GetTreeAttribute(DomesticationStatusPath);
         if (status == null && create)
         {
@@ -21008,8 +21056,11 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
 
     private static void MarkSocialStateDirty(Entity entity)
     {
-        entity.WatchedAttributes.MarkPathDirty(DomesticationStatusPath);
+        entity.WatchedAttributes.MarkPathDirty(CompanionStatusPath(entity));
     }
+
+    private static string CompanionStatusPath(Entity entity) =>
+        FeverstoneCompanions.Supports(entity.Code) ? FeverstoneCompanions.StatusPath : DomesticationStatusPath;
 
     private static string GetPersonalityLabel(string personality)
     {

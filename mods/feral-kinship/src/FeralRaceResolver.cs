@@ -50,6 +50,14 @@ public static class FeralRaceResolver
         new("deer", "deer"),
         new("deer_antler", "deer"),
         new("feralfish", "fish"),
+        new("feverstone-bison", "bison"),
+        new("feverstone-cockatrice", "cockatrice"),
+        new("feverstone-direwolf", "wolf"),
+        new("feverstone-donkey", "donkey"),
+        new("feverstone-griffon", "griffon"),
+        new("feverstone-ostrich", "ostrich"),
+        new("feverstone-quarter", "horse"),
+        new("feverstone-shire", "horse"),
         new("feralfox", "fox", allowJoinedSuffix: true),
         new("fox", "fox"),
         new("foxxo", "fox"),
@@ -98,10 +106,14 @@ public static class FeralRaceResolver
         "wolf"
     };
 
-    internal static bool IsSupportedRace(string race)
-        => Array.Exists(AnimalRacePrefixes, value => string.Equals(value, race, StringComparison.Ordinal));
+    private static readonly string[] FeverstoneRaces =
+        { "bison", "cockatrice", "donkey", "griffon", "horse", "ostrich" };
 
-    internal static string SupportedRaceNames => string.Join(", ", AnimalRacePrefixes);
+    internal static bool IsSupportedRace(string race)
+        => Array.IndexOf(AnimalRacePrefixes, race) >= 0 || Array.IndexOf(FeverstoneRaces, race) >= 0;
+
+    internal static string SupportedRaceNames =>
+        string.Join(", ", AnimalRacePrefixes) + ", " + string.Join(", ", FeverstoneRaces);
 
     public static string? GetRace(EntityPlayer player)
     {
@@ -153,6 +165,10 @@ public static class FeralRaceResolver
 
     public static string? GetAnimalRace(EntityAgent animal)
     {
+        if (animal.Code?.Domain == "feverstonewilds")
+        {
+            return GetFeverstoneRace(animal.Code.Path);
+        }
         string entityCode = animal.Code == null ? string.Empty : animal.Code.Path;
         foreach (string prefix in OptionalCatAnimalPrefixes)
         {
@@ -173,6 +189,21 @@ public static class FeralRaceResolver
         }
 
         return null;
+    }
+
+    private static string? GetFeverstoneRace(string code)
+    {
+        string animal = code.StartsWith("tame-", StringComparison.Ordinal) ? code.Substring(5) : code;
+        string species = animal.Split('-')[0];
+        return species switch
+        {
+            "bison" or "cockatrice" or "ostrich" => species,
+            "griffon" when !animal.Contains("-egg") => "griffon",
+            "direwolf" => "wolf",
+            "horse" or "foal" or "taminghorse" when animal.EndsWith("-donkey") => "donkey",
+            "horse" or "foal" or "taminghorse" when animal.EndsWith("-shire") || animal.EndsWith("-quarter") => "horse",
+            _ => null
+        };
     }
 }
 }

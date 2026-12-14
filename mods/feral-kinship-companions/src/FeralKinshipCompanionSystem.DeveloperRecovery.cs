@@ -31,6 +31,7 @@ public sealed partial class FeralKinshipCompanionSystem
     }
     private string FullRecoveryBlockerUsingAuthority(FoxPackRecordV2 r, Entity? original, ExpeditionPresentationAuthority? authority)
     {
+        if (FeverstoneCompanions.IsNativeRecord(r)) return FeverstoneCompanions.NativeRecoveryMessage;
         if (authority == null) return "Unknown server authority: " + presentationAuthorityReason;
         if (NativeLinkPending(r)) return "Native-ID relink/Undo is pending; inspect /companionlink status id:" + r.FoxId;
         if (EmergencyPending(LastEmergency(r))) return "Emergency rebuild/Undo journal is pending; normal Rebuild cannot overwrite it";

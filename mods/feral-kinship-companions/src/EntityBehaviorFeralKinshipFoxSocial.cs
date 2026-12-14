@@ -78,6 +78,7 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial : EntityBehavior
             initializedNativeHealthDepth = 0;
             initializedHealthInvalid = false;
         }
+        if (FeverstoneCompanions.Supports(entity.Code)) return;
         EnsureJuvenileSafety();
         // A full snow layer on the upper side of a one-block rise adds 1/8
         // block to the effective step. Keep the companion's physics step
@@ -321,6 +322,11 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial : EntityBehavior
 
     private void InstallCompanionTasks()
     {
+        if (FeverstoneCompanions.Supports(entity.Code))
+        {
+            InstallFeverstoneTasks();
+            return;
+        }
         if (adultCompanionTasksInstalled)
         {
             return;
@@ -638,6 +644,17 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial : EntityBehavior
             return;
         }
 
+        if (FeverstoneCompanions.Supports(entity.Code))
+        {
+            if (handled == EnumHandling.PassThrough
+                && (itemslot == null || itemslot.Empty)
+                && !player.Controls.CtrlKey && TryOpenFeverstoneJournal(player))
+            {
+                handled = EnumHandling.PreventSubsequent;
+            }
+            return;
+        }
+
         if (FeralKinshipCompanionSystem.IsGuideFox(entity))
         {
             handled = EnumHandling.PreventSubsequent;
@@ -800,6 +817,11 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial : EntityBehavior
     public override void OnGameTick(float deltaTime)
     {
         base.OnGameTick(deltaTime);
+        if (FeverstoneCompanions.Supports(entity.Code))
+        {
+            if (entity.Api.Side == EnumAppSide.Server) TickFeverstoneCompanion(deltaTime);
+            return;
+        }
         RefreshExpeditionSuspension();
         ApplyFoxfireLight();
         if (entity.Api.Side != EnumAppSide.Server)
@@ -1046,6 +1068,7 @@ public sealed partial class EntityBehaviorFeralKinshipFoxSocial : EntityBehavior
 
     public override void OnEntityDespawn(EntityDespawnData despawn)
     {
+        if (feverstoneTaskManager != null) feverstoneTaskManager.OnShouldExecuteTask -= AllowFeverstoneTask;
         if(entity.Api.Side==EnumAppSide.Server)GetSystem().CheckpointAnimalCourierUnload(entity);
         ForgetExpeditionPresentationUpdates();
         DisposeCompanionBackpack();

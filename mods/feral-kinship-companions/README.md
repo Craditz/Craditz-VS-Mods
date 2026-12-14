@@ -1,5 +1,15 @@
 # Feral Kinship Companions
 
+## [Preview 0.5.124-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/companions-v0.5.124-pre.1)
+
+Adds Feverstone Wilds companion enrollment, ground orders and Journal mounting. Wild adult direwolves can be tamed with PetAI's Magic Bone. A newly tamed direwolf receives its owner, Pack Ledger entry and naming prompt together. Owner hits are blocked while environmental damage remains active. Includes the recent juvenile behavior, dialogue and Optimum fixes.
+
+Install with Feral Kinship 0.5.12-pre.1. Back up the world and matching mods before updating.
+
+[Installation and testing](../../RELEASE_FEVERSTONE_2026-12-13.md)
+
+## Earlier releases
+
 **Vintage Story: 1.22.x.**
 
 i gave the animals a roster, a cart and things to do. they now have better organization than the human.
@@ -8,7 +18,7 @@ companion work, care, training, expeditions and persistent identity for supporte
 
 ## what is here
 
-source version **0.5.101**, with its matching selected assets. clone with Git LFS so the models, textures and sounds arrive as files rather than pointer slips.
+source version **0.5.124-pre.1**, with its matching selected assets. clone with Git LFS so the models, textures and sounds arrive as files rather than pointer slips.
 
 ## bring these along
 
@@ -25,4 +35,4 @@ release approval and test scope are recorded in the release inventory. compiling
 
 ## the patch-number gate
 
-the fox lowered the patch-number gate. the companions keep the same bodies, jobs, saves and native-engine checks. Stable **0.5.101** is approved for release; game minimum **1.22.0**. See [the release record](../../RELEASE_2026-11-06.md).
+the fox lowered the patch-number gate. the companions keep the same bodies, jobs, saves and native-engine checks. Stable **0.5.101** was approved for release; game minimum **1.22.0**. See [the release record](../../RELEASE_2026-11-06.md).

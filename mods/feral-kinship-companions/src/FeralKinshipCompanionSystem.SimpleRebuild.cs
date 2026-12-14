@@ -38,12 +38,14 @@ public sealed partial class FeralKinshipCompanionSystem
 
     private string SimpleRebuildPermission(IServerPlayer actor, RecoveryUiTarget target, FoxPackRecordV2 r)
     {
+        if (FeverstoneCompanions.IsNativeRecord(r)) return FeverstoneCompanions.NativeRecoveryMessage;
         if (target.Mode == SimpleEmergencyMode && !MayRepairCompletedHold(actor)) return "Emergency rebuild requires server admin privilege";
         return (r.EntityCode ?? string.Empty) == target.Fingerprint ? string.Empty : "Animal type changed; select Rebuild again";
     }
 
     private EmergencyCompanionJournal? StartSimpleRebuild(IServerPlayer actor, FoxPackRecordV2 r, bool emergency)
     {
+        if (FeverstoneCompanions.IsNativeRecord(r)) throw new InvalidOperationException(FeverstoneCompanions.NativeRecoveryMessage);
         if (!CanUseDeveloperTools(actor) || actor.ConnectionState != EnumClientState.Playing || !DeveloperMayControlOwner(actor, r.OwnerUid)
             || emergency && !MayRepairCompletedHold(actor)) throw new InvalidOperationException("Selected-owner rebuild authorization expired");
         if (!emergency && !r.DurableStateInitialized) throw new InvalidOperationException("Companion record is incomplete; use Emergency rebuild");

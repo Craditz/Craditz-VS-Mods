@@ -1,0 +1,506 @@
+[
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/bison.json",
+    "path": "/client/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "bison-tamed-male": true,
+        "bison-tamed-female": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/bison.json",
+    "path": "/server/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "bison-tamed-male": true,
+        "bison-tamed-female": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/bison-calf.json",
+    "path": "/client/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "bison-calf-tamed": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/bison-calf.json",
+    "path": "/server/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "bison-calf-tamed": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/horse.json",
+    "path": "/client/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "horse-tamed-male-donkey": true,
+        "horse-tamed-male-shire": true,
+        "horse-tamed-male-quarter": true,
+        "horse-tamed-female-donkey": true,
+        "horse-tamed-female-shire": true,
+        "horse-tamed-female-quarter": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/horse.json",
+    "path": "/server/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "horse-tamed-male-donkey": true,
+        "horse-tamed-male-shire": true,
+        "horse-tamed-male-quarter": true,
+        "horse-tamed-female-donkey": true,
+        "horse-tamed-female-shire": true,
+        "horse-tamed-female-quarter": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/foal.json",
+    "path": "/client/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "foal-tamed-donkey": true,
+        "foal-tamed-shire": true,
+        "foal-tamed-quarter": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/foal.json",
+    "path": "/server/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "foal-tamed-donkey": true,
+        "foal-tamed-shire": true,
+        "foal-tamed-quarter": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/griffon.json",
+    "path": "/client/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "griffon-tamed-male": true,
+        "griffon-tamed-female": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/griffon.json",
+    "path": "/server/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "griffon-tamed-male": true,
+        "griffon-tamed-female": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/griffon-cub.json",
+    "path": "/client/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "griffon-cub-tamed": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/griffon-cub.json",
+    "path": "/server/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "griffon-cub-tamed": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/griffon-juvenile.json",
+    "path": "/client/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "griffon-juvenile-tamed-male": true,
+        "griffon-juvenile-tamed-female": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/griffon-juvenile.json",
+    "path": "/server/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "griffon-juvenile-tamed-male": true,
+        "griffon-juvenile-tamed-female": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/griffon-adolescent.json",
+    "path": "/client/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "griffon-adolescent-tamed-male": true,
+        "griffon-adolescent-tamed-female": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/griffon-adolescent.json",
+    "path": "/server/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "griffon-adolescent-tamed-male": true,
+        "griffon-adolescent-tamed-female": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/tame-cockatrice.json",
+    "path": "/client/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "tame-cockatrice-male": true,
+        "tame-cockatrice-female": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/tame-cockatrice.json",
+    "path": "/server/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "tame-cockatrice-male": true,
+        "tame-cockatrice-female": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/tame-cockatrice-chick.json",
+    "path": "/client/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "tame-cockatrice-chick": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/tame-cockatrice-chick.json",
+    "path": "/server/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "tame-cockatrice-chick": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/tame-direwolf.json",
+    "path": "/client/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "tame-direwolf-male": true,
+        "tame-direwolf-female": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/tame-direwolf.json",
+    "path": "/server/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "tame-direwolf-male": true,
+        "tame-direwolf-female": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/tame-direwolf-pup.json",
+    "path": "/client/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "tame-direwolf-pup": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/tame-direwolf-pup.json",
+    "path": "/server/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "tame-direwolf-pup": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/tame-ostrich.json",
+    "path": "/client/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "tame-ostrich-male": true,
+        "tame-ostrich-female": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/tame-ostrich.json",
+    "path": "/server/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "tame-ostrich-male": true,
+        "tame-ostrich-female": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/tame-ostrich-chick.json",
+    "path": "/client/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "tame-ostrich-chick": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  },
+  {
+    "op": "add",
+    "file": "feverstonewilds:entities/land/tame-ostrich-chick.json",
+    "path": "/server/behaviors/-",
+    "value": {
+      "code": "feralkinshipfoxsocial",
+      "enabledByType": {
+        "tame-ostrich-chick": true,
+        "*": false
+      }
+    },
+    "dependsOn": [
+      {
+        "modid": "feverstonewilds"
+      }
+    ]
+  }
+]

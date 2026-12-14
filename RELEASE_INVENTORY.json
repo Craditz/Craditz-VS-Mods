@@ -272,33 +272,33 @@
     {
       "modid": "feralkinship",
       "name": "Feral Kinship",
-      "version": "0.5.11",
-      "file": "FeralKinship_v0.5.11.zip",
-      "sha256": "51112fc32ef7db7762d8763065e89f3828a492a9737852e2fa6d0a8f2fec4fd3",
-      "bytes": 118411,
+      "version": "0.5.12-pre.1",
+      "file": "FeralKinship_v0.5.12-pre.1.zip",
+      "sha256": "832c20e78cefb14b6bf82a4bdc3374229a2db866b6f384aea2922d4d596e101e",
+      "bytes": 119876,
       "dependencies": {
         "game": "1.22.0",
         "petai": "5.1.1"
       },
       "source": "Release installer and corresponding project",
       "sourcePath": "mods/feral-kinship",
-      "tag": "release-2026-12-11",
-      "channel": "stable"
+      "tag": "companions-v0.5.124-pre.1",
+      "channel": "preview"
     },
     {
       "modid": "feralkinshipcompanions",
       "name": "Feral Kinship Companions",
-      "version": "0.5.123-pre.1",
-      "file": "FeralKinshipCompanions_v0.5.123-pre.1.zip",
-      "sha256": "b47de574251a1b0e5d80b6ae79425b1c303e77811fe9262517d5b1b0058f68e9",
-      "bytes": 7643133,
+      "version": "0.5.124-pre.1",
+      "file": "FeralKinshipCompanions_v0.5.124-pre.1.zip",
+      "sha256": "7d002214293d6f2982359ed68f070de3e960c3cc2322a07b09785718765884ab",
+      "bytes": 7655901,
       "dependencies": {
         "game": "1.22.3",
         "feralkinship": "0.5.5"
       },
       "source": "Release installer and corresponding project",
       "sourcePath": "mods/feral-kinship-companions",
-      "tag": "companions-v0.5.123-pre.1",
+      "tag": "companions-v0.5.124-pre.1",
       "channel": "preview"
     },
     {
