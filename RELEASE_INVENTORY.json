@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-12",
+  "date": "2026-12-13",
   "note": "Released installers and source locations. Preview entries are marked separately.",
   "packages": [
     {
@@ -171,10 +171,10 @@
     {
       "modid": "animalicahooved",
       "name": "Animalica - Hooved Animals",
-      "version": "0.5.9",
-      "file": "Animalica_Hooved_Animals_v0.5.9.zip",
-      "sha256": "7e571fab7cef73d894834fb479c3cf0298e90c842e17a42e2b00b9f485caade0",
-      "bytes": 8671445,
+      "version": "0.5.10-pre.5",
+      "file": "Animalica_Hooved_Animals_v0.5.10-pre.5.zip",
+      "sha256": "add4b9fc634c9c8a1be07e1574e5ebc973e4975db1c31275a5e629bb87ecd929",
+      "bytes": 8693932,
       "dependencies": {
         "game": "1.22.0-pre.1",
         "playermodellib": "1.22.4",
@@ -182,8 +182,8 @@
       },
       "source": "Release installer and corresponding project",
       "sourcePath": "mods/animalica/hooved",
-      "tag": "release-2026-12-11",
-      "channel": "stable"
+      "tag": "animalica-hooved-v0.5.10-pre.5",
+      "channel": "preview"
     },
     {
       "modid": "animalicarequests",

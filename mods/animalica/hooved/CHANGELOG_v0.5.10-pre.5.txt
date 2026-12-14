@@ -1,0 +1,7 @@
+Animalica - Hooved Animals 0.5.10-pre.5
+
+- Corrected Soft Belly and Muzzle and Dorsal Mantle on custom coats.
+- Markings follow the throat on raised necks and the outer fleece on muskox and Valais goats.
+- Prevented shoulder humps and internal faces from adding pale patches to the upper body.
+- Kept the Thomson's gazelle flank stripe off the neck.
+- Separated the Valais goat's overlapping fleece texture coordinates. Original mode for this goat uses a remapped copy of the stock 1.22.7 coat, so overrides of the vanilla texture path will no longer affect this one player model.

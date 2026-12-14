@@ -4,11 +4,13 @@
 
 i borrowed the computer for five minutes. the character selector grew hooves.
 
-playable deer, goats, gazelles, pigs and sheep, with clothing and Animalica integration. version 0.5.4 brings the accepted original-texture and bleat integration changes.
+Play as deer, goats, gazelles, pigs and sheep, with clothing and Animalica integration.
 
-## what is here
+## Custom coats in 0.5.10-pre.5
 
-source version **0.5.4**, with its matching selected assets. clone with Git LFS so the models, textures and sounds arrive as files rather than pointer slips.
+Soft Belly and Muzzle follows the underside of the body. Dorsal Mantle follows the back. The Valais goat uses a remapped stock texture for Original mode, so resource packs targeting the vanilla Valais path won’t automatically affect this player model.
+
+See the [release notes](RELEASE_v0.5.10-pre.5.md) for test coverage and installation. Clone with Git LFS to retrieve the models, textures and sounds.
 
 ## bring these along
 
@@ -16,8 +18,8 @@ source version **0.5.4**, with its matching selected assets. clone with Git LFS 
 - `playermodellib`: `1.22.4` or later
 - `animalicacore`: `1.1.43` or later
 
-## the small print by the den door
+## Build and licensing
 
-release approval and test scope are recorded in the release inventory. compiling this source checks the public build layout; it does not make the rebuilt DLL the accepted installer or prove new gameplay. downloadable installers retain their original bytes. dependency libraries stay external.
+The wardrobe code is unchanged from 0.5.9. Use the release installer for the tested binary.
 
-[build notes](../../../BUILD.md) · [release inventory](../../../RELEASE_2026-11-04.md) · [license](../../../LICENSE) · [third-party notices](../../../THIRD_PARTY_NOTICES.md)
+[Build notes](../../../BUILD.md) · [Release inventory](../../../RELEASE_INVENTORY.json) · [License](../../../LICENSE) · [Third-party notices](../../../THIRD_PARTY_NOTICES.md)

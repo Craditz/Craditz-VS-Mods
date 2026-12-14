@@ -15921,7 +15921,7 @@
           },
           {
             "code": "original",
-            "texture": "game:entity/animal/mammal/hooved/goat/valais-adult",
+            "texture": "feralpack:entity/animal/mammal/hooved/editable/goat-valais/original-fleece",
             "category": null
           }
         ]

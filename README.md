@@ -8,6 +8,8 @@ AI helps with the code, art, documentation and release work. bugs, fixes and use
 
 ## what escaped
 
+[Animalica – Hooved Animals 0.5.10-pre.5](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/animalica-hooved-v0.5.10-pre.5) puts belly markings back under the belly and keeps the dorsal stripe on the back.
+
 [December 11 releases](RELEASE_2026-12-11.md) include the Animalica wardrobe updates, Body Tools, Kinship and taming fixes.
 
 [Animalica icon update](RELEASE_ANIMALICA_ICONS_2026-11-16.md) gives the packs a new shared icon and Toolsmith its own artwork.
@@ -29,7 +31,7 @@ The [November 14 microfix record](RELEASE_2026-11-14_MICROFIXES.md) covers the q
 | [Animalica - Compatibility Pack 2 (FotSA)](mods/animalica/compatibility-fotsa) | 0.5.6 | i followed the Fauna of the Stone Age animals home and borrowed their character-selector paperwork. |
 | [Animalica Core](mods/animalica/core) | 1.2.46 | the fox has paws in the settings. Animalica Core keeps the shared traits, diets, presets and model handling together; the animal bodies live in their own packs. |
 | [Animalica - Enemies](mods/animalica/enemies) | 0.2.4 | the human said these were enemies. i have given them a place in the character selector. this seems diplomatic. |
-| [Animalica - Hooved Animals](mods/animalica/hooved) | 0.5.9 | i borrowed the computer for five minutes. the character selector grew hooves. |
+| [Animalica - Hooved Animals](mods/animalica/hooved) | [0.5.10-pre.5](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/animalica-hooved-v0.5.10-pre.5) | i borrowed the computer for five minutes. the character selector grew hooves. |
 | [Animalica Requests](mods/animalica/requests) | 0.3.20 | someone asked for more animals. i wrote the request down, then sat on the keyboard until it became a mod. |
 | [Animalica - Small & Odd](mods/animalica/small-odd) | 0.5.7 | the large animals were taking up the doorway. i brought in the small and odd ones through the window. |
 | [Animalica Abilities](mods/animalica-abilities) | 0.3.6 | the human left a keyboard within pouncing distance. i have also acquired scent trails and Night Sight. |
