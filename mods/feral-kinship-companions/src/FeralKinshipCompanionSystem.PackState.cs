@@ -228,7 +228,10 @@ public sealed partial class FeralKinshipCompanionSystem
             Number = record.Number,
             Name = record.Name,
             Status = record.Courier is {Active:true} courier ? CourierRosterStatus(courier) : record.Status,
-            ReturnInfo = string.IsNullOrEmpty(record.PendingReturnStatus) || record.ReturnTransit == null ? string.Empty
+            ReturnInfo = string.IsNullOrEmpty(record.PendingReturnStatus) ? string.Empty
+                : entity != null && RetainedNativeSuspension.Marker(entity)?.GetString("phase") == "Hold"
+                    ? "Return paused. " + RetainedNativeSuspension.Marker(entity)?.GetString("reason")
+                : record.ReturnTransit == null ? string.Empty
                 : record.ReturnTransit.Stage + ": " + record.ReturnTransit.Failure,
             CurrentHealth = record.CurrentHealth,
             MaxHealth = record.MaxHealth,

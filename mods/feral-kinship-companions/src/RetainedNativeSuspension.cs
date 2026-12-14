@@ -278,9 +278,9 @@ internal static partial class RetainedNativeSuspension
         if(Box(2) is Cuboidf c)e.SelectionBox=c; if(Box(3) is Cuboidf d)e.OriginSelectionBox=d;
         e.State=(EnumEntityState)m.GetInt("state");
     }
-    internal static bool SafeSnapshot(Entity e)
+    internal static bool SafeSnapshot(Entity e) => ValidSnapshot(Marker(e));
+    private static bool ValidSnapshot(ITreeAttribute? m)
     {
-        ITreeAttribute? m=Marker(e);
         if(m?.GetBool("captured")!=true || !double.IsFinite(m.GetDouble("capturedHours")) || m.GetTreeAttribute("clocks")==null
             || (EnumEntityState)m.GetInt("state") is not (EnumEntityState.Active or EnumEntityState.Inactive))return false;
         for(int i=0;i<4;i++) {

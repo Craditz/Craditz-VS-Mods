@@ -229,7 +229,8 @@ internal sealed partial class GuiElementFeralKinshipFoxPackSurface
         FoxGuiTheme.DrawSectionRule(ctx, x, y + 229, 640);
         CompanionJournalUi.Text(ctx, CompanionLang.Get("ui-needs-attention"), x, y + 261, 630, 20, TextGold, true);
         var issues = CompanionWellbeingPresentation.Problems(m.Wellbeing);
-        string issue = CanRestoreFromRoster(m) ? m.AnimalRestoreMessage :
+        string issue = !string.IsNullOrWhiteSpace(m.ReturnInfo) ? m.ReturnInfo :
+            CanRestoreFromRoster(m) ? m.AnimalRestoreMessage :
             !observed ? CompanionLang.Get("ui-needs-have-not-been-checked-yet") :
             issues.Count == 0 ? CompanionLang.Get("ui-no-problems-in-the-current-checks") : string.Join(" · ", issues);
         DrawWrapped(ctx, issue, x, y + 290, 630, 17, TextWhite, 3, 14);

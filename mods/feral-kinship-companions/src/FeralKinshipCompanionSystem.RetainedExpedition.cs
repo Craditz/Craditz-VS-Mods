@@ -192,7 +192,15 @@ public partial class FeralKinshipCompanionSystem
             }
             return true;
         }
-        if(!RetainedNativeSuspension.Matches(e,r)) { RetainedNativeSuspension.Hold(e,"Expedition status authority mismatch");return true; }
+        if (!RetainedNativeSuspension.Matches(e,r) && !TryResumeMissingHealthyReturn(e,r,label))
+        {
+            // Preserve conflicting receipts and specific existing Hold reasons.
+            if (RetainedNativeSuspension.Marker(e)?.GetString("phase") != "Hold")
+                RetainedNativeSuspension.Hold(e, RetainedNativeSuspension.TripMismatch);
+            if (!string.IsNullOrWhiteSpace(r.PendingReturnStatus))
+                r.PendingReturnAtUtcMs = UtcNowMs() + ReturnRetryDelayMs;
+            return true;
+        }
         // Baseline Start/Queue emits U+2014. An ASCII '-' check misroutes an
         // ordinary departure into the return-only PendingReturnStatus guard.
         if(label.StartsWith("Away \u2014",StringComparison.OrdinalIgnoreCase)) {
@@ -200,7 +208,7 @@ public partial class FeralKinshipCompanionSystem
             RecordWellbeingDeparture(r);r.Status=label;r.StatusExpiresDay=0;
             r.PendingDepartureStatus=string.Empty;r.PendingDepartureAtUtcMs=0;r.PendingDepartureDeadlineUtcMs=0;r.PendingDepartureMoment=false;
             ITreeAttribute s=GetDomesticationStatus(e,true)!;s.SetString(ExpeditionStatusKey,label);
-            SetFoxAwayFromWorld(e,true);packRepository?.Save();return true;
+            SetFoxAwayFromWorld(e,true);CheckpointTripChunk(e);packRepository?.Save();return true;
         }
         if(label is "MIA" or "Running late") { r.Status=label;SetFoxAwayFromWorld(e,true);return true; }
         // Return must have been authorized by QueueExpeditionReturns; arbitrary
@@ -214,6 +222,7 @@ public partial class FeralKinshipCompanionSystem
         if(r.RetainedPhase=="Leaving" && RetainedNativeSuspension.Marker(e)?.GetString("phase")=="Leaving") {
             if(!RetainedNativeSuspension.Suspend(e,r))return true;
             SetFoxAwayFromWorld(e,true);
+            CheckpointTripChunk(e);
         }
         // A priority-loaded original may enter the world index before ordinary
         // companion registration. Restore authoritative offline progress/health
@@ -373,6 +382,10 @@ public partial class FeralKinshipCompanionSystem
                 r.StatusExpiresDay=serverApi.World.Calendar.TotalDays+TransientExpeditionStatusDisplayDays;
                 GetDomesticationStatus(e,true)!.SetBool(ExpeditionAwayKey,false);
                 GetDomesticationStatus(e,true)!.SetString(ExpeditionStatusKey,label=="Mortally wounded"?string.Empty:label);
+                // Persist the transit state with the completion proof, including
+                // the last member of a party when no later save follows.
+                journal.Stage="Complete";
+                journal.Failure=string.Empty;
                 packRepository.Save();
             },()=> {
                 if(CheckRetainedPlacementAuthority(e,safe)==RetainedPlacementAuthority.Ready
@@ -387,7 +400,14 @@ public partial class FeralKinshipCompanionSystem
                     && IsSafeEntityPosition(e.Pos.AsBlockPos,safe,e.Properties,e))return true;
                 return false;
             });
-            if(completed) { journal.Stage="Complete";journal.Failure=string.Empty;dispatch.Expired=true;returnAttempts.Remove(r.FoxId);MarkSocialStateDirty(e);RetainedNativeSuspension.RestoreBoxes(e);RegisterFoxInPack(e); }
+            if(completed) {
+                dispatch.Expired=true;
+                returnAttempts.Remove(r.FoxId);
+                CheckpointTripChunk(e);
+                MarkSocialStateDirty(e);
+                RetainedNativeSuspension.RestoreBoxes(e);
+                RegisterFoxInPack(e);
+            }
             else { r.PendingReturnStatus=label;FailReturnAttempt(r,dispatch,"Completion interrupted; original and outcome receipt retained"); }
         } catch(Exception ex) {
             r.PendingReturnStatus=label;

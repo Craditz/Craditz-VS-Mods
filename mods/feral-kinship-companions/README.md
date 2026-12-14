@@ -1,5 +1,11 @@
 # Feral Kinship Companions
 
+## [Preview 0.5.125-pre.3](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/companions-v0.5.125-pre.3)
+
+Healthy companions stuck on “Awaiting safe return” can now come home automatically when the server can match the original animal to its owner and pending expedition. The animal keeps its identity and recorded experience. Conflicting records stay on hold to prevent duplicates.
+
+[Installation and tests](../../RELEASE_COMPANIONS_0.5.125-pre.3.md)
+
 ## [Preview 0.5.124-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/companions-v0.5.124-pre.1)
 
 Adds Feverstone Wilds companion enrollment, ground orders and Journal mounting. Wild adult direwolves can be tamed with PetAI's Magic Bone. A newly tamed direwolf receives its owner, Pack Ledger entry and naming prompt together. Owner hits are blocked while environmental damage remains active. Includes the recent juvenile behavior, dialogue and Optimum fixes.
@@ -18,7 +24,7 @@ companion work, care, training, expeditions and persistent identity for supporte
 
 ## what is here
 
-source version **0.5.124-pre.1**, with its matching selected assets. clone with Git LFS so the models, textures and sounds arrive as files rather than pointer slips.
+source version **0.5.125-pre.3**, with its matching selected assets. clone with Git LFS so the models, textures and sounds arrive as files rather than pointer slips.
 
 ## bring these along
 

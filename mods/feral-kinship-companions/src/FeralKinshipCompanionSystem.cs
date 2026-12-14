@@ -16618,7 +16618,11 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             if (entity != null && IsTamedFox(entity) && IsOwner(entity, ownerUid))
             {
                 // Native cargo stays on its original body; no departure drop/replay.
-                if (RetainedNativeSuspension.Enabled && !RetainedNativeSuspension.Bind(entity, record)) continue;
+                if (RetainedNativeSuspension.Enabled)
+                {
+                    if (!RetainedNativeSuspension.Bind(entity, record)) continue;
+                    CheckpointTripChunk(entity);
+                }
                 ITreeAttribute entityStatus = GetDomesticationStatus(entity, true)!;
                 entityStatus.SetString(ExpeditionStatusKey, leavingStatus);
                 entityStatus.SetDouble(ExpeditionStatusExpiresDayKey, 0d);

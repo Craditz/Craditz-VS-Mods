@@ -94,6 +94,11 @@ public sealed partial class FeralKinshipCompanionSystem
         return dx * dx + dz * dz <= radius * radius;
     }
 
+    // Reload can make the entire party due on one tick. Until the callback
+    // finishes, the other animals are hidden from ordinary collision queries.
+    private Vec3d[]? ReservedReturnSpots() => returnAttempts.Count == 0 ? null
+        : returnAttempts.Values.Where(a => !a.Expired).Select(a => a.Safe).ToArray();
+
     private bool TrySelectReturnDestination(Entity e, FoxPackRecordV2 r, out BlockPos anchor, out Vec3d safe, out string kind)
     {
         anchor = null!; safe = null!; kind = string.Empty;
@@ -112,7 +117,7 @@ public sealed partial class FeralKinshipCompanionSystem
         if (cart != null) { journal.MissingCartChoice = string.Empty; journal.ChoiceToken = string.Empty; }
         if (cart != null && journal.FallbackStart == 0)
         {
-            Vec3d? spot = FindSafeEntityPosition(cart, e.Properties, e, 8, 4);
+            Vec3d? spot = FindSafeEntityPosition(cart, e.Properties, e, 8, 4, ReservedReturnSpots());
             if (spot != null) { anchor = cart; safe = spot; kind = "Cart"; return true; }
         }
         if (journal.FallbackStart <= 1 && r.HasHome && !string.Equals(r.HomeType, "workcart", StringComparison.OrdinalIgnoreCase))
@@ -127,7 +132,7 @@ public sealed partial class FeralKinshipCompanionSystem
                     var assignment = packRepository!.GetBed(bed);
                     if (code != null && IsFoxBedCode(code) && assignment?.OwnerUid == r.OwnerUid && assignment.FoxId == r.FoxId)
                     {
-                        Vec3d? spot = FindSafeEntityPosition(bed, e.Properties, e, 4, 4);
+                        Vec3d? spot = FindSafeEntityPosition(bed, e.Properties, e, 4, 4, ReservedReturnSpots());
                         if (spot != null) { anchor = bed; safe = spot; kind = "Bed"; return true; }
                     }
                 }
@@ -147,7 +152,7 @@ public sealed partial class FeralKinshipCompanionSystem
         if (player == null || !player.Alive || player.Pos.Dimension != 0)
         { WaitForReturn(r, e, "Waiting for player", "Owner is offline, dead or in an unsupported dimension"); return false; }
         anchor = player.Pos.AsBlockPos.Copy();
-        Vec3d? spot = FindSafeEntityPosition(anchor, e.Properties, e, 6, 4);
+        Vec3d? spot = FindSafeEntityPosition(anchor, e.Properties, e, 6, 4, ReservedReturnSpots());
         if (spot == null) { WaitForReturn(r, e, "No safe ground", "No safe placement beside the owner"); return false; }
         safe = spot; kind = cart == null ? "Consented player" : "Player"; return true;
     }
