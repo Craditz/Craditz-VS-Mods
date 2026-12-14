@@ -1,0 +1,4 @@
+Animalica - Hooved Animals 0.5.10-pre.6
+
+- Kept Flank Stripe on the sides of all 12 deer. Removed stray bars from the neck, throat fringe and shoulder humps, including the caribou.
+- Preserved all other coat patterns and existing colour selections.

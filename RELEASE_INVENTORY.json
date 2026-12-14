@@ -171,10 +171,10 @@
     {
       "modid": "animalicahooved",
       "name": "Animalica - Hooved Animals",
-      "version": "0.5.10-pre.5",
-      "file": "Animalica_Hooved_Animals_v0.5.10-pre.5.zip",
-      "sha256": "add4b9fc634c9c8a1be07e1574e5ebc973e4975db1c31275a5e629bb87ecd929",
-      "bytes": 8693932,
+      "version": "0.5.10-pre.6",
+      "file": "Animalica_Hooved_Animals_v0.5.10-pre.6.zip",
+      "sha256": "be14d8cec26ba93dd60c3832e0142d0375d9fcc16a27b643a06c1157326ea8fd",
+      "bytes": 8689792,
       "dependencies": {
         "game": "1.22.0-pre.1",
         "playermodellib": "1.22.4",
@@ -182,7 +182,7 @@
       },
       "source": "Release installer and corresponding project",
       "sourcePath": "mods/animalica/hooved",
-      "tag": "animalica-hooved-v0.5.10-pre.5",
+      "tag": "animalica-hooved-v0.5.10-pre.6",
       "channel": "preview"
     },
     {
