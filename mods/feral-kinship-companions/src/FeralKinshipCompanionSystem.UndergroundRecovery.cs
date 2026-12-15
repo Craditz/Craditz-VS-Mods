@@ -57,17 +57,24 @@ public sealed partial class FeralKinshipCompanionSystem
             }
 
             // Active cart travel uses the paid, guarded cart rescue instead.
-            if (cartRescueWatches.ContainsKey(fox.EntityId)) continue;
+            if (cartRescueWatches.ContainsKey(fox.EntityId))
+            {
+                ClearUndergroundRecoveryState(fox.EntityId);
+                continue;
+            }
             // Match Essentials' floatupwhenstuck detector: ignore touching faces,
             // shrink the entity box slightly, and only consider actual terrain overlap.
-            bool intersectsTerrain = !fox.Swimming
-                && serverApi.World.CollisionTester.GetCollidingCollisionBox(
-                    blocks,
-                    fox.CollisionBox.Clone().ShrinkBy(0.01f),
-                    fox.Pos.XYZ,
-                    false
-                ) != null;
-            bool mounted = fox is EntityAgent mountedAgent && mountedAgent.MountedOn != null;
+            bool intersectsTerrain;
+            using (CompanionFlapAccess.Enter(fox))
+            {
+                // A flap is sealed for anonymous queries. Use exactly the same
+                // frame as movement so a permitted crossing is not a rescue.
+                intersectsTerrain = !fox.Swimming
+                    && serverApi.World.CollisionTester.GetCollidingCollisionBox(
+                        blocks, fox.CollisionBox.Clone().ShrinkBy(0.01f), fox.Pos.XYZ, false) != null;
+            }
+            bool mounted = (fox is EntityAgent mountedAgent && mountedAgent.MountedOn != null)
+                || FeverstoneCompanions.IsRiddenOrCarried(fox);
 
             if (!UndergroundCompanionRecoveryPolicy.ShouldRecover(
                     fox.Pos.Dimension,
@@ -102,14 +109,14 @@ public sealed partial class FeralKinshipCompanionSystem
                 continue;
             }
 
-            double originalY = fox.Pos.Y;
+            Vec3d original = fox.Pos.XYZ;
             int surfaceY = blocks.GetRainMapHeightAt(new BlockPos(
                 (int)Math.Floor(fox.Pos.X),
                 0,
                 (int)Math.Floor(fox.Pos.Z),
                 0
             ));
-            double belowSurface = surfaceY - originalY;
+            double belowSurface = surfaceY - original.Y;
             fox.GetBehavior<EntityBehaviorTaskAI>()?.TaskManager.StopTasks();
             if (fox is EntityAgent agent)
             {
@@ -120,11 +127,13 @@ public sealed partial class FeralKinshipCompanionSystem
             fox.PositionBeforeFalling.Set(safePosition.X, safePosition.Y, safePosition.Z);
             ClearUndergroundRecoveryState(fox.EntityId);
             serverApi.Logger.Notification(
-                "[FeralKinshipCompanions] Recovered underground Companion entity {0} from {1:0.0} blocks below the surface to its {2} at {3}.",
+                "[FeralKinshipCompanions] Recovered underground Companion entity {0} ({4}) from {5} to its {2} at {3}. Rain map Y minus starting Y: {1:0.0}.",
                 fox.EntityId,
                 belowSurface,
                 anchorName,
-                safePosition
+                safePosition,
+                fox.Code,
+                original
             );
         }
     }
@@ -247,34 +256,23 @@ public sealed partial class FeralKinshipCompanionSystem
         }
 
         bool encounteredUnloadedChunk = false;
-        for (int radius = 0; radius <= UndergroundRecoverySearchRadius; radius++)
+        foreach (var (x, y, z) in UndergroundCompanionRecoveryPolicy.Landings(
+                     anchor, 0, UndergroundRecoverySearchRadius, UndergroundRecoveryVerticalRange))
         {
-            for (int dz = -radius; dz <= radius; dz++)
-            for (int dx = -radius; dx <= radius; dx++)
+            if (y <= 0 || y >= blocks.MapSizeY - 3) continue;
+
+            BlockPos feet = new(x, y, z, 0);
+            if (blocks.GetChunkAtBlockPos(feet) == null)
             {
-                if (Math.Max(Math.Abs(dx), Math.Abs(dz)) != radius) continue;
-
-                int x = anchor.X + dx;
-                int z = anchor.Z + dz;
-                foreach (int dy in UndergroundCompanionRecoveryPolicy.EnumerateVerticalOffsets(
-                             UndergroundRecoveryVerticalRange))
-                {
-                    int y = anchor.Y + dy;
-                    if (y <= 0 || y >= blocks.MapSizeY - 3) continue;
-
-                    BlockPos feet = new(x, y, z, 0);
-                    if (blocks.GetChunkAtBlockPos(feet) == null)
-                    {
-                        encounteredUnloadedChunk = true;
-                        continue;
-                    }
-
-                    Vec3d candidate = new(x + 0.5, y, z + 0.5);
-                    if (!IsSafeUndergroundRecoveryPosition(feet, candidate, fox, nearbyOwner)) continue;
-                    safePosition = candidate;
-                    return UndergroundRecoveryAnchorResult.Found;
-                }
+                encounteredUnloadedChunk = true;
+                continue;
             }
+
+            Vec3d candidate = new(x + 0.5, y, z + 0.5);
+            if (!IsSafeUndergroundRecoveryPosition(feet, candidate, fox, nearbyOwner)
+                || !UndergroundCompanionRecoveryPolicy.SharesLevel(blocks, anchor, feet)) continue;
+            safePosition = candidate;
+            return UndergroundRecoveryAnchorResult.Found;
         }
 
         if (encounteredUnloadedChunk)

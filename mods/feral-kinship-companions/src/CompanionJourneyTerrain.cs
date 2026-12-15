@@ -65,7 +65,14 @@ internal sealed class CompanionJourneyTerrain : ICompanionJourneyGraph
     public bool TouchedUnloaded { get; private set; }
     public void BeginSlice() { loadedChunks.Clear(); probe.Begin(creatureType); }
     internal BlockPos Position(JourneyCell cell) => new(cell.X, cell.Y, cell.Z, dimension);
-    internal Vec3d Waypoint(JourneyCell cell) => new(cell.X + 0.5, Position(cell).InternalY, cell.Z + 0.5);
+    internal Vec3d Waypoint(JourneyCell cell)
+    {
+        BlockPos pos = Position(cell);
+        if (CompanionFlapAccess.Allows(entity)
+            && CompanionFlapRoute.TryCenter(api.World.BlockAccessor, pos, box, out double x, out double z))
+            return new Vec3d(cell.X + x, pos.InternalY, cell.Z + z);
+        return new Vec3d(cell.X + .5, pos.InternalY, cell.Z + .5);
+    }
     internal static JourneyCell Cell(BlockPos position) => new(position.X, position.Y, position.Z);
 
     private bool Loaded(JourneyCell cell)

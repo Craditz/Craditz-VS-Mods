@@ -17991,46 +17991,33 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
             return null;
         }
 
-        for (int radius = 1; radius <= maximumRadius; radius++)
+        IBlockAccessor blocks = serverApi.World.BlockAccessor;
+        foreach (var (x, y, z) in UndergroundCompanionRecoveryPolicy.Landings(
+                     origin, 1, maximumRadius, verticalRange))
         {
-            for (int dz = -radius; dz <= radius; dz++)
+            if (y <= 0 || y >= blocks.MapSizeY) continue;
+            Vec3d candidate = new Vec3d(
+                x + 0.5,
+                y + origin.dimension * BlockPos.DimensionBoundary,
+                z + 0.5
+            );
+            BlockPos feet = new BlockPos(x, y, z, origin.dimension);
+            if (reservedPositions != null
+                && reservedPositions.Any(reserved =>
+                    Math.Abs(reserved.X - candidate.X) < 0.9d
+                    && Math.Abs(reserved.Y - candidate.Y) < 1.5d
+                    && Math.Abs(reserved.Z - candidate.Z) < 0.9d))
             {
-                for (int dx = -radius; dx <= radius; dx++)
-                {
-                    if (Math.Max(Math.Abs(dx), Math.Abs(dz)) != radius)
-                    {
-                        continue;
-                    }
-
-                    for (int dy = verticalRange; dy >= -verticalRange; dy--)
-                    {
-                        int x = origin.X + dx;
-                        int y = origin.Y + dy;
-                        int z = origin.Z + dz;
-                        Vec3d candidate = new Vec3d(
-                            x + 0.5,
-                            y + origin.dimension * BlockPos.DimensionBoundary,
-                            z + 0.5
-                        );
-                        BlockPos feet = new BlockPos(x, y, z, origin.dimension);
-                        if (reservedPositions != null
-                            && reservedPositions.Any(reserved =>
-                                Math.Abs(reserved.X - candidate.X) < 0.9d
-                                && Math.Abs(reserved.Y - candidate.Y) < 1.5d
-                                && Math.Abs(reserved.Z - candidate.Z) < 0.9d))
-                        {
-                            continue;
-                        }
-
-                        if (!IsSafeEntityPosition(feet, candidate, type, excludedEntity))
-                        {
-                            continue;
-                        }
-
-                        return candidate;
-                    }
-                }
+                continue;
             }
+
+            if (!IsSafeEntityPosition(feet, candidate, type, excludedEntity)
+                || !UndergroundCompanionRecoveryPolicy.SharesLevel(blocks, origin, feet))
+            {
+                continue;
+            }
+
+            return candidate;
         }
 
         return null;

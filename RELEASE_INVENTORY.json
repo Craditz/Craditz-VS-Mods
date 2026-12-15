@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-13",
+  "date": "2026-12-15",
   "note": "Released installers and source locations. Preview entries are marked separately.",
   "packages": [
     {
@@ -288,17 +288,17 @@
     {
       "modid": "feralkinshipcompanions",
       "name": "Feral Kinship Companions",
-      "version": "0.5.125-pre.3",
-      "file": "FeralKinshipCompanions_v0.5.125-pre.3.zip",
-      "sha256": "fd5b0d6923cf264952baa28162b4eeb9318885276db70075cb6b48931a2c80e5",
-      "bytes": 8878294,
+      "version": "0.5.126-pre.3",
+      "file": "FeralKinshipCompanions_v0.5.126-pre.3.zip",
+      "sha256": "23d15f2727b0fa7489615f44aeda2ba96ce62ed904ebb9d7c541a6e9744b243b",
+      "bytes": 8883133,
       "dependencies": {
         "game": "1.22.3",
         "feralkinship": "0.5.5"
       },
       "source": "Release installer and corresponding project",
       "sourcePath": "mods/feral-kinship-companions",
-      "tag": "companions-v0.5.125-pre.3",
+      "tag": "companions-v0.5.126-pre.3",
       "channel": "preview"
     },
     {

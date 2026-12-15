@@ -34,6 +34,8 @@ internal static class CompanionFlapHooks
                 Add(harmony, typeof(WaypointsTraverser), "FindPath", typeof(CompanionFlapSyncSearchPatch));
                 Add(harmony, typeof(WaypointsTraverser), "FindEscapePath", typeof(CompanionFlapSyncSearchPatch));
                 Add(harmony, typeof(AStar), nameof(AStar.FindPathOrEscapePath), typeof(CompanionFlapSearchPatch));
+                Add(harmony, typeof(AStar), "traversable", typeof(CompanionFlapNodePatch));
+                Add(harmony, typeof(AStar), nameof(AStar.ToWaypoints), typeof(CompanionFlapWaypointPatch), true);
                 hooks = harmony; leases = 1;
             }
             catch { harmony.UnpatchAll(Owner); throw; }

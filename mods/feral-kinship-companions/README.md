@@ -1,5 +1,11 @@
 # Feral Kinship Companions
 
+## [Preview 0.5.126-pre.3](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/companions-v0.5.126-pre.3)
+
+Companions look for safe footing on the same floor first during recovery. Wide companions aim for the center of a two-block flap. Full-grown Shires need a clear 3×3 opening.
+
+[Installation and tests](../../RELEASE_COMPANIONS_0.5.126-pre.3.md)
+
 ## [Preview 0.5.125-pre.3](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/companions-v0.5.125-pre.3)
 
 Healthy companions stuck on “Awaiting safe return” can now come home automatically when the server can match the original animal to its owner and pending expedition. The animal keeps its identity and recorded experience. Conflicting records stay on hold to prevent duplicates.
@@ -24,7 +30,7 @@ companion work, care, training, expeditions and persistent identity for supporte
 
 ## what is here
 
-source version **0.5.125-pre.3**, with its matching selected assets. clone with Git LFS so the models, textures and sounds arrive as files rather than pointer slips.
+source version **0.5.126-pre.3**, with its matching selected assets. clone with Git LFS so the models, textures and sounds arrive as files rather than pointer slips.
 
 ## bring these along
 
