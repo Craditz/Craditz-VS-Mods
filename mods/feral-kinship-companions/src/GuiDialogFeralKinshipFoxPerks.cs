@@ -29,6 +29,7 @@ public sealed class GuiDialogFeralKinshipFoxPerks : GuiDialog
 
     public override string ToggleKeyCombinationCode => null;
     public override bool PrefersUngrabbedMouse => true;
+    internal long TargetEntityId => targetEntityId;
 
     public override bool ShouldReceiveMouseEvents() =>
         !system.CompanionNamingDialogOpen && base.ShouldReceiveMouseEvents();

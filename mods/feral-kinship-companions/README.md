@@ -1,5 +1,11 @@
 # Feral Kinship Companions
 
+## [Optional preview 0.5.127-pre.5](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/companions-v0.5.127-pre.5)
+
+Switching between Family and Talents keeps the mouse free until the journal closes. An owner can open the journal by interacting empty-handed with the back of an unsaddled adult Eurasian aurochs from Tamables FotSA. With a saddle the back interaction still mounts the animal. This preview uses the Field Journal build, while stable uses Warm Journal. To build the preview from source, pass `-p:FeralKinshipUiVariant=field-journal` to dotnet build.
+
+Back up your world and matching mods together before updating. Replace the old ZIP. Use the same Companions version on client and server, with Feral Kinship and PetAI. Install only one Companions ZIP.
+
 ## [Stable 0.5.126](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-16)
 
 This includes the changes through 0.5.126-pre.3. Feverstone Wilds direwolves can join the pack. Eligible companions stranded after a completed expedition can return when their original body is found. Keep the cart and original area loaded during the retry. Stuck companions look for space on the same floor before changing height. Wide companions aim for the middle of a two-block flap. Give adult Shires a clear 3×3 opening.

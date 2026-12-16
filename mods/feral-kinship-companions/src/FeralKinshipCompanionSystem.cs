@@ -3018,12 +3018,17 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         if (!CanOpenFoxSocialGui(entity) || clientApi == null) return false;
         long targetEntityId = entity.EntityId;
         if (!preserveJournalOrigin) JournalRoster = null;
+        var previousTalents = perkDialog;
+        bool fromTalents = preserveJournalOrigin && previousTalents?.IsOpened() == true
+            && previousTalents.TargetEntityId == targetEntityId;
         socialDialog?.TryClose();
         developerDialog?.TryClose();
         packDialog?.TryClose();
-        perkDialog?.TryClose();
+        if (!fromTalents) previousTalents?.TryClose();
         socialDialog = new GuiDialogFeralKinshipFoxSocial(clientApi, this, targetEntityId, initialTab);
         socialDialog.TryOpen();
+        // Keep a journal open during a tab change so closing the old one cannot grab the mouse.
+        if (fromTalents) previousTalents!.TryClose();
         clientChannel?.SendPacket(new FoxSocialRequestPacket
         {
             Action = FoxSocialRequestAction.Open,
@@ -3145,12 +3150,15 @@ public sealed partial class FeralKinshipCompanionSystem : ModSystem
         }
 
         long targetEntityId = entity.EntityId;
-        socialDialog?.TryClose();
+        var previousProfile = socialDialog;
+        bool fromProfile = previousProfile?.IsOpened() == true && previousProfile.TargetEntityId == targetEntityId;
+        if (!fromProfile) previousProfile?.TryClose();
         developerDialog?.TryClose();
         packDialog?.TryClose();
         perkDialog?.TryClose();
         perkDialog = new GuiDialogFeralKinshipFoxPerks(clientApi, this, targetEntityId);
         perkDialog.TryOpen();
+        if (fromProfile) previousProfile!.TryClose();
         clientChannel?.SendPacket(new FoxSocialRequestPacket
         {
             Action = FoxSocialRequestAction.OpenPerks,

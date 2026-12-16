@@ -288,18 +288,18 @@
     {
       "modid": "feralkinshipcompanions",
       "name": "Feral Kinship Companions",
-      "version": "0.5.126",
-      "file": "FeralKinshipCompanions_v0.5.126.zip",
-      "sha256": "6cd142bed1f14c79e8f237546c3a7861b1faa384bece2190dbce4f0e1df7888c",
-      "bytes": 7660260,
+      "version": "0.5.127-pre.5",
+      "file": "FeralKinshipCompanions_v0.5.127-pre.5.zip",
+      "sha256": "b316d98a34ccc67811a1539b8e88c912242cfef51b629b7cc1098d4dc5fe0734",
+      "bytes": 7660820,
       "dependencies": {
         "game": "1.22.3",
         "feralkinship": "0.5.5"
       },
       "source": "Release installer and corresponding project",
       "sourcePath": "mods/feral-kinship-companions",
-      "tag": "release-2026-12-16",
-      "channel": "stable"
+      "tag": "companions-v0.5.127-pre.5",
+      "channel": "preview"
     },
     {
       "modid": "playermodelaccess",
