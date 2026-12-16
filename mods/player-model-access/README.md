@@ -1,6 +1,6 @@
 # Player Model Access
 
-[Download 0.2.4-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/player-model-access-v0.2.4-pre.1) · [Release notes](RELEASE_v0.2.4-pre.1.md) · [Build notes](../../BUILD.md)
+[Download 0.2.4](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-16) · [Release notes](CHANGELOG_v0.2.4.md) · [Build notes](../../BUILD.md)
 
 Choose which PlayerModelLib models players can select in Vintage Story 1.22.x. Install the same version on the server and clients with PlayerModelLib 1.23.8 or later.
 

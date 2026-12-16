@@ -1,6 +1,6 @@
 # Wildlife Statues · The Sacred Grove
 
-Install the Wildlife Statues ZIP alongside [Statue Shaper 1.5.0](https://mods.vintagestory.at/statueshaper). In a statue controller's **Build** tab, choose **Wildlife Statues** in the Source filter.
+Install the Wildlife Statues ZIP alongside [Statue Shaper 1.5.1](https://mods.vintagestory.at/statueshaper). In a statue controller's **Build** tab, choose **Wildlife Statues** in the Source filter.
 
 The Sacred Grove collects 1,111 carving blueprints including the original Stone Garden. Pick a chiselable material for each piece. See `CATALOGUE.md` for X × Y × Z dimensions and occupied stone blocks. Allow an extra space for the controller.
 

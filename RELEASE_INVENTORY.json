@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-15",
+  "date": "2026-12-16",
   "note": "Released installers and source locations. Preview entries are marked separately.",
   "packages": [
     {
@@ -171,10 +171,10 @@
     {
       "modid": "animalicahooved",
       "name": "Animalica - Hooved Animals",
-      "version": "0.5.10-pre.7",
-      "file": "Animalica_Hooved_Animals_v0.5.10-pre.7.zip",
-      "sha256": "f015a2b34219925bb31caf5ccc52a5078fd2e8709f341984979e6026a357137a",
-      "bytes": 8689883,
+      "version": "0.5.10",
+      "file": "Animalica_Hooved_Animals_v0.5.10.zip",
+      "sha256": "e2e1b6f4e20c06e6dd302978a83ce8625a367aecce0ab6012e21a010f15cfd20",
+      "bytes": 8689879,
       "dependencies": {
         "game": "1.22.0-pre.1",
         "playermodellib": "1.22.4",
@@ -182,8 +182,8 @@
       },
       "source": "Release installer and corresponding project",
       "sourcePath": "mods/animalica/hooved",
-      "tag": "animalica-hooved-v0.5.10-pre.7",
-      "channel": "preview"
+      "tag": "release-2026-12-16",
+      "channel": "stable"
     },
     {
       "modid": "animalicarequests",
@@ -288,33 +288,33 @@
     {
       "modid": "feralkinshipcompanions",
       "name": "Feral Kinship Companions",
-      "version": "0.5.126-pre.3",
-      "file": "FeralKinshipCompanions_v0.5.126-pre.3.zip",
-      "sha256": "23d15f2727b0fa7489615f44aeda2ba96ce62ed904ebb9d7c541a6e9744b243b",
-      "bytes": 8883133,
+      "version": "0.5.126",
+      "file": "FeralKinshipCompanions_v0.5.126.zip",
+      "sha256": "6cd142bed1f14c79e8f237546c3a7861b1faa384bece2190dbce4f0e1df7888c",
+      "bytes": 7660260,
       "dependencies": {
         "game": "1.22.3",
         "feralkinship": "0.5.5"
       },
       "source": "Release installer and corresponding project",
       "sourcePath": "mods/feral-kinship-companions",
-      "tag": "companions-v0.5.126-pre.3",
-      "channel": "preview"
+      "tag": "release-2026-12-16",
+      "channel": "stable"
     },
     {
       "modid": "playermodelaccess",
       "name": "Player Model Access",
-      "version": "0.2.3",
-      "file": "PlayerModelAccess_v0.2.3.zip",
-      "sha256": "f7f51a9074c413e8203dfbd0c34c25216ce8440397bf6f71949e0638d19ada0e",
-      "bytes": 6182,
+      "version": "0.2.4",
+      "file": "PlayerModelAccess_v0.2.4.zip",
+      "sha256": "6bedf3aa0f77fc5aaf7d53bb1e83b70a47073dc60707d80348ebede725c8d9da",
+      "bytes": 5845,
       "dependencies": {
         "game": "1.22.0-pre.1",
         "playermodellib": "1.23.8"
       },
       "source": "Release installer and corresponding project",
       "sourcePath": "mods/player-model-access",
-      "tag": "release-2026-12-11",
+      "tag": "release-2026-12-16",
       "channel": "stable"
     },
     {
@@ -383,18 +383,18 @@
     {
       "modid": "wildlifestatues",
       "name": "Wildlife Statues",
-      "version": "0.3.0-pre.1",
-      "file": "WildlifeStatues_v0.3.0-pre.1.zip",
-      "sha256": "569f27d4951b45b58805d67d89654d893d6da3fb7c80cf858550ba5307ba26aa",
-      "bytes": 9523625,
+      "version": "0.3.0",
+      "file": "WildlifeStatues_v0.3.0.zip",
+      "sha256": "9a20dc0a76c168562c1b1f348492e1dfa087c9e3e475c669e12cbb0732df9bc7",
+      "bytes": 9523619,
       "dependencies": {
         "game": "1.22.2",
         "statueshaper": "1.5.0"
       },
       "source": "Release installer and corresponding project",
       "sourcePath": "mods/wildlife-statues",
-      "tag": "wildlife-statues-v0.3.0-pre.1",
-      "channel": "preview"
+      "tag": "release-2026-12-16",
+      "channel": "stable"
     }
   ],
   "sourceOnly": [

@@ -8,6 +8,8 @@ AI helps with the code, art, documentation and release work. bugs, fixes and use
 
 ## what escaped
 
+[Vintage Story · December 16, 2026](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-16) includes stable Hooved Animals, Player Model Access, Wildlife Statues and Companions. [Update instructions](RELEASE_2026-12-16.md).
+
 [Feral Kinship Companions 0.5.126-pre.3](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/companions-v0.5.126-pre.3) keeps stuck companions off barn roofs during bed recovery and helps wide companions through flaps. [Update instructions](RELEASE_COMPANIONS_0.5.126-pre.3.md).
 
 [Feral Kinship Companions 0.5.125-pre.3](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/companions-v0.5.125-pre.3) helps stranded expedition parties return to the cart. [Update instructions](RELEASE_COMPANIONS_0.5.125-pre.3.md).
@@ -39,7 +41,7 @@ The [November 14 microfix record](RELEASE_2026-11-14_MICROFIXES.md) covers the q
 | [Animalica - Compatibility Pack 2 (FotSA)](mods/animalica/compatibility-fotsa) | 0.5.6 | i followed the Fauna of the Stone Age animals home and borrowed their character-selector paperwork. |
 | [Animalica Core](mods/animalica/core) | 1.2.46 | the fox has paws in the settings. Animalica Core keeps the shared traits, diets, presets and model handling together; the animal bodies live in their own packs. |
 | [Animalica - Enemies](mods/animalica/enemies) | 0.2.4 | the human said these were enemies. i have given them a place in the character selector. this seems diplomatic. |
-| [Animalica - Hooved Animals](mods/animalica/hooved) | [0.5.10-pre.7](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/animalica-hooved-v0.5.10-pre.7) | i borrowed the computer for five minutes. the character selector grew hooves. |
+| [Animalica - Hooved Animals](mods/animalica/hooved) | [0.5.10](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-16) | i borrowed the computer for five minutes. the character selector grew hooves. |
 | [Animalica Requests](mods/animalica/requests) | 0.3.20 | someone asked for more animals. i wrote the request down, then sat on the keyboard until it became a mod. |
 | [Animalica - Small & Odd](mods/animalica/small-odd) | 0.5.7 | the large animals were taking up the doorway. i brought in the small and odd ones through the window. |
 | [Animalica Abilities](mods/animalica-abilities) | 0.3.6 | the human left a keyboard within pouncing distance. i have also acquired scent trails and Night Sight. |
@@ -50,13 +52,13 @@ The [November 14 microfix record](RELEASE_2026-11-14_MICROFIXES.md) covers the q
 | [Custom Music Radio](mods/custom-music-radio) | 1.2.4 | the stolen computer had music on it. i built a radio so the den could hear it too. |
 | [Druidry](mods/druidry) | 0.1.1 | one fox was apparently not enough. i borrowed the ritual altar and acquired options. |
 | [Feral Kinship](mods/feral-kinship) | [0.5.12-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/companions-v0.5.124-pre.1) | the fox has filed a formal complaint about being treated as an ordinary stranger by other foxes. |
-| [Feral Kinship Companions](mods/feral-kinship-companions) | [0.5.126-pre.3](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/companions-v0.5.126-pre.3) | i gave the animals a roster, a cart and things to do. they now have better organization than the human. |
+| [Feral Kinship Companions](mods/feral-kinship-companions) | [0.5.126](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-16) | i gave the animals a roster, a cart and things to do. they now have better organization than the human. |
 | [Hide Name Addon](mods/hide-name-addon) | 0.1.2 | the fox borrowed the nameplate. you may have it back when the settings say so. |
-| [Player Model Access](mods/player-model-access) | [0.2.4-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/player-model-access-v0.2.4-pre.1) | i found the character-selector guest list. some names now need permission from the human. |
+| [Player Model Access](mods/player-model-access) | [0.2.4](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-16) | i found the character-selector guest list. some names now need permission from the human. |
 | [Squeeze Salve](mods/squeeze-salve) | 0.1.1 | crawl compatibility update. |
 | [Tamables: Critters](mods/tamables-critters) | 0.2.6 | the small creatures followed me to the keyboard. i have made room on the pet roster. |
 | [Tamables: FOTSA](mods/tamables-fotsa) | 0.9.3 | the Stone Age animals also wanted to come home. i have filled out the PetAI forms with a muddy paw. |
-| [Wildlife Statues](mods/wildlife-statues) | [0.3.0-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/wildlife-statues-v0.3.0-pre.1) | 1,111 Statue Shaper blueprints. i carved a fox for the hearth and a jackalope for the temple. |
+| [Wildlife Statues](mods/wildlife-statues) | [0.3.0](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-16) | 1,111 Statue Shaper blueprints. i carved a fox for the hearth and a jackalope for the temple. |
 
 ## bring the right supplies
 
