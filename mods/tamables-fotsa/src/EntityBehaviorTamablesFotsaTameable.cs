@@ -108,7 +108,8 @@ internal sealed class EntityBehaviorTamablesFotsaTameable : PetAI.EntityBehavior
         // Chunk unloads and server disconnects are expected lifecycle events.
         // Record only actual tamed/taming removals so runtime reports can tell
         // death, expiry, and ownerless cleanup apart without per-tick logging.
-        if (entity.Api.Side == EnumAppSide.Server
+        // Despawn metadata can be absent. Only the diagnostic needs it.
+        if (despawn != null && entity.Api?.Side == EnumAppSide.Server
             && despawn.Reason != EnumDespawnReason.Unload
             && despawn.Reason != EnumDespawnReason.Disconnect
             && (isTamedVariant || !domesticationLevel.Equals("WILD", StringComparison.OrdinalIgnoreCase)))

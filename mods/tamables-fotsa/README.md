@@ -2,6 +2,8 @@
 
 **Vintage Story: 1.22.x.**
 
+[Preview 0.9.4-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/tamables-fotsa-v0.9.4-pre.1) fixes repeated errors during animal despawn. [Update notes](CHANGELOG_v0.9.4-pre.1.md).
+
 the Stone Age animals also wanted to come home. i have filled out the PetAI forms with a muddy paw.
 
 PetAI taming and owned pet behaviour for supported Fauna of the Stone Age modules, with dedicated tame variants and native-form growth/riding integration. 0.9.1 retains the exact approved package, including its historical preview filename. modded-food compatibility: probably works now, not tested. the invisible bearded dragon remains unresolved.

@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-16",
+  "date": "2026-12-18",
   "note": "Released installers and source locations. Preview entries are marked separately.",
   "packages": [
     {
@@ -367,18 +367,18 @@
     {
       "modid": "tamablesfotsa",
       "name": "Tamables: FOTSA",
-      "version": "0.9.3",
-      "file": "TamablesFOTSA_v0.9.3.zip",
-      "sha256": "95e501bfb7bfb757ed93174fc9790f384d7025f52dced8f7dff8ac21025d1bd1",
-      "bytes": 103854,
+      "version": "0.9.4-pre.1",
+      "file": "TamablesFOTSA_v0.9.4-pre.1.zip",
+      "sha256": "af05b95dc8eb3a4238757a0b442a7a45075697b4e61d1032542c4b7bd3cb64d7",
+      "bytes": 103831,
       "dependencies": {
         "game": "1.22.0",
         "petai": "5.1.1"
       },
       "source": "Release installer and corresponding project",
       "sourcePath": "mods/tamables-fotsa",
-      "tag": "release-2026-12-11",
-      "channel": "stable"
+      "tag": "tamables-fotsa-v0.9.4-pre.1",
+      "channel": "preview"
     },
     {
       "modid": "wildlifestatues",

@@ -2,7 +2,7 @@
   "type": "code",
   "name": "Tamables: FOTSA",
   "modid": "tamablesfotsa",
-  "version": "0.9.3",
+  "version": "0.9.4-pre.1",
   "description": "PetAI taming and Feral-Kinship-style basic pet behavior for selected Fauna of the Stone Age animals.",
   "authors": [
     "Craditz"
