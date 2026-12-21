@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Version>0.5.127-pre.5</Version>
-    <InformationalVersion>0.5.127-pre.5</InformationalVersion>
+    <Version>0.5.127-pre.7</Version>
+    <InformationalVersion>0.5.127-pre.7</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -109,6 +109,7 @@
     </Content>
   </ItemGroup>
   <ItemGroup><EmbeddedResource Include="NativeChunkContract1223.json" LogicalName="FeralKinshipCompanions.NativeChunkContract1223.json" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="NativeChunkContract1228.json" LogicalName="FeralKinshipCompanions.NativeChunkContract1228.json" /></ItemGroup>
   <ItemGroup><EmbeddedResource Include="NativeChunkContract1227.json" LogicalName="FeralKinshipCompanions.NativeChunkContract1227.json" /><EmbeddedResource Include="NativeOptimum1227.json" LogicalName="FeralKinshipCompanions.NativeOptimum1227.json" /><EmbeddedResource Include="NativeOptimumSupplement1227.json" LogicalName="FeralKinshipCompanions.NativeOptimumSupplement1227.json" /><EmbeddedResource Include="NativeStratum1227_2.json" LogicalName="FeralKinshipCompanions.NativeStratum1227_2.json" /><EmbeddedResource Include="NativeStratumSupplement1227_2.json" LogicalName="FeralKinshipCompanions.NativeStratumSupplement1227_2.json" /></ItemGroup>
   <ItemGroup><EmbeddedResource Include="NativeOptimum013Client1227.json" LogicalName="FeralKinshipCompanions.NativeOptimum013Client1227.json" /></ItemGroup>
   <ItemGroup>

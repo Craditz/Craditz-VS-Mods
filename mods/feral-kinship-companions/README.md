@@ -1,5 +1,17 @@
 # Feral Kinship Companions
 
+## [Testing build 0.5.127-pre.7](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/companions-v0.5.127-pre.7)
+
+**Testing build for Vintage Story 1.22.8**
+
+Companions starts again on 1.22.8. Packs can leave on expeditions without being placed on hold by the game version check. This preview keeps the Field Journal and aurochs interaction fixes from pre.5.
+
+Back up your world and mods before updating. Replace the old Companions ZIP on the server and each client. Keep Feral Kinship and PetAI installed and use only one Companions version at a time.
+
+Download `FeralKinshipCompanions_v0.5.127-pre.7.zip` to play.
+
+To build this preview from source, pass `-p:FeralKinshipUiVariant=field-journal` to dotnet build.
+
 ## [Optional preview 0.5.127-pre.5](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/companions-v0.5.127-pre.5)
 
 Switching between Family and Talents keeps the mouse free until the journal closes. An owner can open the journal by interacting empty-handed with the back of an unsaddled adult Eurasian aurochs from Tamables FotSA. With a saddle the back interaction still mounts the animal. This preview uses the Field Journal build, while stable uses Warm Journal. To build the preview from source, pass `-p:FeralKinshipUiVariant=field-journal` to dotnet build.

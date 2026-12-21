@@ -10,7 +10,7 @@ AI helps with the code, art, documentation and release work. bugs, fixes and use
 
 [Tamables: FOTSA 0.9.4-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/tamables-fotsa-v0.9.4-pre.1) fixes repeated despawn errors on servers. [Update notes](mods/tamables-fotsa/CHANGELOG_v0.9.4-pre.1.md).
 
-[Feral Kinship Companions 0.5.127-pre.5](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/companions-v0.5.127-pre.5) adds optional journal and aurochs fixes. [Update instructions](RELEASE_COMPANIONS_0.5.127-pre.5.md).
+[Feral Kinship Companions 0.5.127-pre.7](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/companions-v0.5.127-pre.7) restores startup and expeditions on Vintage Story 1.22.8. [Testing instructions](RELEASE_COMPANIONS_0.5.127-pre.7.md).
 
 [Vintage Story · December 16, 2026](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-16) includes stable Hooved Animals, Player Model Access, Wildlife Statues and Companions. [Update instructions](RELEASE_2026-12-16.md).
 
@@ -56,7 +56,7 @@ The [November 14 microfix record](RELEASE_2026-11-14_MICROFIXES.md) covers the q
 | [Custom Music Radio](mods/custom-music-radio) | 1.2.4 | the stolen computer had music on it. i built a radio so the den could hear it too. |
 | [Druidry](mods/druidry) | 0.1.1 | one fox was apparently not enough. i borrowed the ritual altar and acquired options. |
 | [Feral Kinship](mods/feral-kinship) | [0.5.12-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/companions-v0.5.124-pre.1) | the fox has filed a formal complaint about being treated as an ordinary stranger by other foxes. |
-| [Feral Kinship Companions](mods/feral-kinship-companions) | [0.5.126](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-16) · [Preview 0.5.127-pre.5](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/companions-v0.5.127-pre.5) | i gave the animals a roster, a cart and things to do. they now have better organization than the human. |
+| [Feral Kinship Companions](mods/feral-kinship-companions) | [0.5.126](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-16) · [Preview 0.5.127-pre.7](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/companions-v0.5.127-pre.7) | i gave the animals a roster, a cart and things to do. they now have better organization than the human. |
 | [Hide Name Addon](mods/hide-name-addon) | 0.1.2 | the fox borrowed the nameplate. you may have it back when the settings say so. |
 | [Player Model Access](mods/player-model-access) | [0.2.4](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-16) | i found the character-selector guest list. some names now need permission from the human. |
 | [Squeeze Salve](mods/squeeze-salve) | 0.1.1 | crawl compatibility update. |

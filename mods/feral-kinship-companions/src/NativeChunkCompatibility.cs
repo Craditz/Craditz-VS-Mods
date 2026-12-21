@@ -31,6 +31,12 @@ internal static class NativeChunkCompatibility
         return JsonSerializer.Deserialize<NativeChunkContractSnapshot>(stream) ?? throw new InvalidOperationException("Native 1.22.3 compatibility profile is invalid");
     });
 
+    private static readonly Lazy<NativeChunkContractSnapshot> Expected1228 = new(() =>
+    {
+        using Stream stream = typeof(NativeChunkCompatibility).Assembly.GetManifestResourceStream("FeralKinshipCompanions.NativeChunkContract1228.json") ?? throw new InvalidOperationException("Native 1.22.8 compatibility profile is missing");
+        return JsonSerializer.Deserialize<NativeChunkContractSnapshot>(stream) ?? throw new InvalidOperationException("Native 1.22.8 compatibility profile is invalid");
+    });
+
     internal static bool TryQualify(Assembly native, out string reason)
     {
         lock (Results)
@@ -39,7 +45,12 @@ internal static class NativeChunkCompatibility
             bool accepted;
             try {
                 var actual=NativeChunkContractReader.Capture(native);
-                var vanilla = actual.GameVersion == "1.22.3" ? Expected1223.Value : Expected;
+                var vanilla = actual.GameVersion switch
+                {
+                    "1.22.3" => Expected1223.Value,
+                    "1.22.8" => Expected1228.Value,
+                    _ => Expected // Compare also checks the exact version, including for 1.22.7.
+                };
                 accepted=NativeChunkContractReader.Compare(vanilla,actual,out reason);
                 if(!accepted && native.GetType("Vintagestory.Server.ServerSystemLoadAndSaveGame")?.GetField("optimumSaveBatch",BindingFlags.NonPublic|BindingFlags.Instance)!=null) {
                     accepted=NativeOptimumCompatibility.TryQualify(native,actual,out reason);

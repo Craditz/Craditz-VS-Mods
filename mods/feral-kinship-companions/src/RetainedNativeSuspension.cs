@@ -511,6 +511,18 @@ internal static partial class RetainedNativeSuspension
         if(NativeEngineAssembly(a.GetName().Name??"")&&NativeChunkCompatibility.UsesStratum(typeof(Vintagestory.Common.WorldChunk).Assembly))return NativeStratumCompatibility.QualifiesModule(a);
         lock(verified) {
             if(verified.TryGetValue(a,out bool result))return result;
+            // Read the running API version. The compiler would inline the build reference's constant.
+            if (NativeEngineAssembly(a.GetName().Name ?? "") &&
+                typeof(Vintagestory.API.Config.GameVersion).GetField("ShortGameVersion", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) is "1.22.8")
+            {
+                hash = a.GetName().Name switch
+                {
+                    "VintagestoryAPI" => "f10e87301791b75b8c7e245bea456dab248ab44dbb213d9c22f9b829f4526b8b",
+                    "VSEssentials" => "54ca916242ae50557fb9856144225769cc9932656a4bc77a1b79f4d630c2ae4b",
+                    "VSSurvivalMod" => "993d4b4d3e9dc3af58734e17687762889c84ae9908359ca998b57862637281f2",
+                    _ => hash
+                };
+            }
             try { result=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(a.Location))).Equals(hash,StringComparison.OrdinalIgnoreCase); }
             catch { result=false; } verified[a]=result;return result;
         }
