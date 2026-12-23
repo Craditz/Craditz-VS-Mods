@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-21",
+  "date": "2026-12-23",
   "note": "Released installers and source locations. Preview entries are marked separately.",
   "packages": [
     {
@@ -54,10 +54,10 @@
     {
       "modid": "animalicacompatibility",
       "name": "Animalica - Compatibility Pack 1",
-      "version": "0.6.12",
-      "file": "Animalica_Compatibility_Pack_1_v0.6.12.zip",
-      "sha256": "feffaea8d4d6d3eaeffa219af1dcf8cf34109c0231eaea0fc84b7c7e6b5a5c8a",
-      "bytes": 6594643,
+      "version": "0.6.13-pre.1",
+      "file": "Animalica_Compatibility_Pack_1_v0.6.13-pre.1.zip",
+      "sha256": "a9167e1bf3975615ccb6177c6ce73b9ff2f5d8f6e6ccf389859bdff96f63db44",
+      "bytes": 6594782,
       "dependencies": {
         "game": "1.22.0-pre.1",
         "playermodellib": "1.22.4",
@@ -65,8 +65,8 @@
       },
       "source": "Release installer and corresponding project",
       "sourcePath": "mods/animalica/compatibility",
-      "tag": "release-2026-12-11",
-      "channel": "stable"
+      "tag": "release-2026-12-23-coppertail-pre.1",
+      "channel": "preview"
     },
     {
       "modid": "animalicacompatibility2",
@@ -105,10 +105,10 @@
     {
       "modid": "animalicacore",
       "name": "Animalica Core",
-      "version": "1.2.46",
-      "file": "Animalica_Core_v1.2.46.zip",
-      "sha256": "8c489798cf9acc7ca36842ed829670c83e40146dd27e00984de7bf9dd42dd38f",
-      "bytes": 1875365,
+      "version": "1.2.47-pre.1",
+      "file": "Animalica_Core_v1.2.47-pre.1.zip",
+      "sha256": "7d09406af4a9e6af05c2e9e3feba60608bd19d57db5f5fdb6aeeadc7fdda2134",
+      "bytes": 1875382,
       "dependencies": {
         "game": "1.22.0-pre.1",
         "playermodellib": "*",
@@ -116,8 +116,8 @@
       },
       "source": "Release installer and corresponding project",
       "sourcePath": "mods/animalica/core",
-      "tag": "release-2026-12-11",
-      "channel": "stable"
+      "tag": "release-2026-12-23-coppertail-pre.1",
+      "channel": "preview"
     },
     {
       "modid": "animalicaemotes",

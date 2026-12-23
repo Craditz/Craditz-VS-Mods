@@ -2,7 +2,7 @@
   "type": "code",
   "name": "Animalica - Compatibility Pack 1",
   "modid": "animalicacompatibility",
-  "version": "0.6.12",
+  "version": "0.6.13-pre.1",
   "description": "Animalica Compatibility Pack 1 adds playable models for general companion mods. Requires Animalica Core and PlayerModelLib; companion mods remain optional and only unlock their matching models when installed.",
   "authors": [
     "Craditz"

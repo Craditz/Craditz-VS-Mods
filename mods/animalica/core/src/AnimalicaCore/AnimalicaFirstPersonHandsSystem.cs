@@ -35,7 +35,7 @@ public sealed class AnimalicaFirstPersonHandsSystem : ModSystem
         "dinornithidae-", "manidae-", "rhinocerotidae-", "viverridae-",
         "bovinae-", "chelonioidea-", "thylacinidae-", "iniidae-",
         "cervinae-", "meiolaniidae-", "sirenia-",
-        "dinosaur-", "hieronymus-", "feverstone-", "jimothy-", "equus-ferus",
+        "dinosaur-", "hieronymus-", "feverstone-", "jimothy-", "equus-ferus", "draconis-cuprocaudus-test",
         "feraldrifter", "feralshiver", "feralbowtorn", "ferallocust"
     };
     private static readonly string[] FotsaModelTokens =
