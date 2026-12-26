@@ -2,7 +2,7 @@
   "type": "code",
   "name": "Animalica Core",
   "modid": "animalicacore",
-  "version": "1.2.47-pre.1",
+  "version": "1.2.47-pre.2",
   "description": "Shared traits, animal diets, vocalizations, sizing and camera support for Animalica player models.",
   "authors": [
     "Craditz"

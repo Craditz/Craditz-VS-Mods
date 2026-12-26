@@ -8,6 +8,8 @@ AI helps with the code, art, documentation and release work. bugs, fixes and use
 
 ## what escaped
 
+[Animalica previews](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-26-animalica-preview) add the Flesh Eater loot bonus and refit clothing for playable foxes. [Installation notes](RELEASE_ANIMALICA_2026-12-26.md).
+
 [Coppertail Drake preview](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-23-coppertail-pre.1) hides first-person arms and expands the diet to raw meat, bones and raw eggs. [Installation notes](RELEASE_COPPERTAIL_2026-12-23.md).
 
 [Tamables: FOTSA 0.9.4-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/tamables-fotsa-v0.9.4-pre.1) fixes repeated despawn errors on servers. [Update notes](mods/tamables-fotsa/CHANGELOG_v0.9.4-pre.1.md).
@@ -41,11 +43,11 @@ The [November 14 microfix record](RELEASE_2026-11-14_MICROFIXES.md) covers the q
 | Mod | Source version | notes from the fox |
 | --- | --- | --- |
 | [Animalica - Bears](mods/animalica/bears) | 0.5.6 | the fox opened the door and five bears arrived. they are in the character selector now. please take this up with them. |
-| [Animalica - Foxes, Wolves & Hyenas](mods/animalica/canids) | 0.6.11 | i found the character selector. it has foxes now. also wolves and hyenas; they followed me in. |
+| [Animalica - Foxes, Wolves & Hyenas](mods/animalica/canids) | [0.6.11](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-11) · [Preview 0.6.12-pre.3](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-26-animalica-preview) | i found the character selector. it has foxes now. also wolves and hyenas; they followed me in. |
 | [Animalica - Compatibility Pack 1](mods/animalica/compatibility) | [0.6.12](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-11) · [Preview 0.6.13-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-23-coppertail-pre.1) | other mods had animals. i wanted to be those animals. the keyboard was unattended. |
 | [Animalica - Compatibility Pack 3 (Dinosaurs)](mods/animalica/compatibility-dinosaurs) | 0.4.6 | the fox found the dinosaur folder. the den is going to need a larger door. |
 | [Animalica - Compatibility Pack 2 (FotSA)](mods/animalica/compatibility-fotsa) | 0.5.6 | i followed the Fauna of the Stone Age animals home and borrowed their character-selector paperwork. |
-| [Animalica Core](mods/animalica/core) | [1.2.46](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-11) · [Preview 1.2.47-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-23-coppertail-pre.1) | the fox has paws in the settings. Animalica Core keeps the shared traits, diets, presets and model handling together; the animal bodies live in their own packs. |
+| [Animalica Core](mods/animalica/core) | [1.2.46](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-11) · [Preview 1.2.47-pre.2](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-26-animalica-preview) | the fox has paws in the settings. Animalica Core keeps the shared traits, diets, presets and model handling together; the animal bodies live in their own packs. |
 | [Animalica - Enemies](mods/animalica/enemies) | 0.2.4 | the human said these were enemies. i have given them a place in the character selector. this seems diplomatic. |
 | [Animalica - Hooved Animals](mods/animalica/hooved) | [0.5.10](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-16) | i borrowed the computer for five minutes. the character selector grew hooves. |
 | [Animalica Requests](mods/animalica/requests) | 0.3.20 | someone asked for more animals. i wrote the request down, then sat on the keyboard until it became a mod. |

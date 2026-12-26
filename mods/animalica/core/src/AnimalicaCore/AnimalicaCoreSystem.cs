@@ -793,6 +793,13 @@ public sealed class AnimalicaCoreSystem : ModSystem
                 string description = BuildTraitDescription(attributes);
                 if (!string.IsNullOrEmpty(description))
                 {
+                    // Preserve the foods listed by the diet description when adding a stat.
+                    if (AnimalicaTraitRestrictionsFoodBridge.IsFoodAccessTrait(code)
+                        && lang.Value<string>($"game:traitdesc-{code}") is { Length: > 0 } foodText)
+                    {
+                        description = foodText.EndsWith(description, StringComparison.Ordinal)
+                            ? foodText : $"{foodText} {description}";
+                    }
                     lang[$"game:traitdesc-{code}"] = description;
                     lang[$"traitdesc-{code}"] = description;
                 }

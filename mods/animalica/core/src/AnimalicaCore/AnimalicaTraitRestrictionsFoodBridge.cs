@@ -101,7 +101,13 @@ internal sealed class AnimalicaTraitRestrictionsFoodBridge
             }
         }
 
-        var codeByFoodRules = new Dictionary<string, string>(StringComparer.Ordinal);
+        // Combined traits replace their individual modules. Carry the configured
+        // Flesh Eater bonus exactly once, even for a model with several food traits.
+        const string fleshEater = FoodTraitPrefix + "flesh-eater";
+        const string lootStat = "animalLootDropRate";
+        JToken? loot = traits.OfType<JObject>()
+            .FirstOrDefault(t => t.Value<string>("code") == fleshEater)?["attributes"]?[lootStat];
+        var codeByFoodRules = new Dictionary<(string Rules, bool FleshEater), string>();
         foreach (string signature in signatures
             .OrderBy(value => value.Count(character => character == '\u001f'))
             .ThenBy(value => value, StringComparer.Ordinal))
@@ -113,7 +119,8 @@ internal sealed class AnimalicaTraitRestrictionsFoodBridge
                 continue;
             }
 
-            string foodRules = GetFoodRulesKey(modules);
+            bool eatsFlesh = modules.Contains(fleshEater, StringComparer.Ordinal);
+            var foodRules = (GetFoodRulesKey(modules), eatsFlesh);
             if (codeByFoodRules.TryGetValue(foodRules, out string? existingCode))
             {
                 combinedBySignature.Add(signature, existingCode);
@@ -128,7 +135,9 @@ internal sealed class AnimalicaTraitRestrictionsFoodBridge
             {
                 ["code"] = code,
                 ["type"] = "positive",
-                ["attributes"] = new JObject(),
+                ["attributes"] = eatsFlesh && loot != null
+                    ? new JObject { [lootStat] = loot.DeepClone() }
+                    : new JObject(),
                 ["AllowedFood"] = allowed
             });
         }

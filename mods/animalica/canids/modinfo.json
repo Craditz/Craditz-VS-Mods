@@ -2,7 +2,7 @@
   "type": "code",
   "name": "Animalica - Foxes, Wolves & Hyenas",
   "modid": "animalicafoxwolfhyena",
-  "version": "0.6.11",
+  "version": "0.6.12-pre.3",
   "description": "Modular Animalica pack adding playable and extensively customizable fox, wolf, and hyena models for PlayerModelLib. Requires Animalica Core for shared race trait definitions.",
   "authors": [
     "Craditz"

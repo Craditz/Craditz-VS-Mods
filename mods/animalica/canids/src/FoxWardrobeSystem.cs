@@ -5,7 +5,7 @@ using Vintagestory.API.MathTools;
 
 namespace Animalica.Canids;
 
-public sealed class FoxWardrobeSystem : ModSystem
+public sealed partial class FoxWardrobeSystem : ModSystem
 {
     private const string Clothing = "entity/humanoid/seraph/clothing/";
     private const string Armor = "entity/humanoid/seraph/armor/";
@@ -68,6 +68,7 @@ public sealed class FoxWardrobeSystem : ModSystem
                 FitLowerBody(garment, roots, item.Path);
                 break;
             case EnumCharacterDressType.Waist:
+                if (FitHipWrap(garment, roots, path, item.Path)) return;
                 if (item.Path.EndsWith("-sash"))
                     FitClothSash(garment, roots);
                 else if (item.Path.Contains("chain") || item.Path.EndsWith("-belt") &&
@@ -190,12 +191,13 @@ public sealed class FoxWardrobeSystem : ModSystem
         garment.Animations = [];
     }
 
-    internal static void FitNeck(Shape garment, ShapeElement[] roots, bool torc, bool scarf)
+    internal static void FitNeck(Shape garment, ShapeElement[] roots, bool torc, bool scarf,
+        ShapeElementFace? scarfFabric = null)
     {
         var pendant = Parts(roots).FirstOrDefault(r => HasName(r, "breasts") || HasName(r, "pendant"));
         if (!torc && !scarf && pendant == null) return;
         var bandPart = Parts(roots).FirstOrDefault(r => HasName(r, "chain") || HasName(r, "Cube19"));
-        var band = (bandPart == null ? null : Material([bandPart])) ?? Material(roots);
+        var band = scarfFabric ?? (bandPart == null ? null : Material([bandPart])) ?? Material(roots);
         if (band == null) return;
         double x = scarf ? 1.38 : 1.47;
         double width = scarf ? .82 : torc ? .27 : .20;
@@ -241,6 +243,24 @@ public sealed class FoxWardrobeSystem : ModSystem
 
     private static void FitTop(Shape garment, ShapeElement[] roots, EnumCharacterDressType slot, string path, string item)
     {
+        if (slot == EnumCharacterDressType.Shoulder && FitOuterwear(garment, roots, path, item)) return;
+        if ((slot, item, path) is
+            (EnumCharacterDressType.UpperBody, "clothes-upperbody-tailor-blouse", Clothing + "upperbody/longsleeve") or
+            (EnumCharacterDressType.UpperBodyOver, "clothes-upperbodyover-tailor-jacket", Clothing + "upperbodyover/shortsleeve"))
+            ShortenNeckline(roots);
+
+        // The woolen scarf shares its cape mesh with ponchos. Sample the opaque
+        // strip of its hanging end so the cape's cutouts don't puncture the wrap.
+        if (slot == EnumCharacterDressType.Shoulder && item == "clothes-shoulder-woolen-scarf" &&
+            path == Clothing + "shoulder/cape" &&
+            roots.Any(r => r.StepParentName == FrontTorso) &&
+            roots.FirstOrDefault(r => r.StepParentName == HindTorso && HasName(r, "UpperTorsoOrigin"))
+                ?.FacesResolved?[BlockFacing.NORTH.Index] is { Enabled: true, Texture.Length: > 0 } wool &&
+            wool.Texture.EndsWith("shouldertexture", StringComparison.OrdinalIgnoreCase))
+        {
+            FitNeck(garment, roots, false, true, CapeFabric(wool, [9, 8, 11, 13], 0));
+            return;
+        }
         if (FitScarfOrApron(garment, roots, slot, path)) return;
         TrimTops(roots, slot);
         if (slot == EnumCharacterDressType.Shoulder && (item.Contains("cape") || item.Contains("poncho")))
