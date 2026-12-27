@@ -370,4 +370,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import subprocess
+    import sys
+    raise SystemExit(subprocess.call([sys.executable, str(ROOT / "expansion/make.py"), "build"]))

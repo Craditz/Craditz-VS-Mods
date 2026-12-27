@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-26",
+  "date": "2026-12-27",
   "note": "Released installers and source locations. Preview entries are marked separately.",
   "packages": [
     {
@@ -383,18 +383,18 @@
     {
       "modid": "wildlifestatues",
       "name": "Wildlife Statues",
-      "version": "0.3.0",
-      "file": "WildlifeStatues_v0.3.0.zip",
-      "sha256": "9a20dc0a76c168562c1b1f348492e1dfa087c9e3e475c669e12cbb0732df9bc7",
-      "bytes": 9523619,
+      "version": "0.4.0-pre.1",
+      "file": "WildlifeStatues_v0.4.0-pre.1.zip",
+      "sha256": "2c76ec21c3d75d83b177a9354a90e45a41b56ef07541c3ec9fc64a1fab4262f8",
+      "bytes": 13177380,
       "dependencies": {
         "game": "1.22.2",
-        "statueshaper": "1.5.0"
+        "statueshaper": "1.5.1"
       },
       "source": "Release installer and corresponding project",
       "sourcePath": "mods/wildlife-statues",
-      "tag": "release-2026-12-16",
-      "channel": "stable"
+      "tag": "wildlife-statues-v0.4.0-pre.1",
+      "channel": "preview"
     }
   ],
   "sourceOnly": [

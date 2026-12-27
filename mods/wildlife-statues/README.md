@@ -1,32 +1,51 @@
-# Wildlife Statues · The Sacred Grove
+# Wildlife Statues
 
-Install the Wildlife Statues ZIP alongside [Statue Shaper 1.5.1](https://mods.vintagestory.at/statueshaper). In a statue controller's **Build** tab, choose **Wildlife Statues** in the Source filter.
+[Download Hearth and Hollow](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/wildlife-statues-v0.4.0-pre.1) · [Carving guide](expansion/GUIDE.md) · [Build from source](BUILD.md)
 
-The Sacred Grove collects 1,111 carving blueprints including the original Stone Garden. Pick a chiselable material for each piece. See `CATALOGUE.md` for X × Y × Z dimensions and occupied stone blocks. Allow an extra space for the controller.
+Carve a sleeping fox for the hearth, follow a trail of paw prints to a hillside burrow, or light the path to a ruined temple with the glowing tail of an Aurora Fox.
 
-Search for **Shrine** to find ten dedications. Each has Pristine, Ancient, Overgrown, Damaged, Ruined and Reclaimed versions. Small shrines are offering tables, Medium adds a bust, Large adds a colonnade and Colossal opens the forecourt. Look for **Temple** and **Ruins** for the eight additional sanctuaries. Their steps, animal ornaments, vines and loose masonry are carved from the same block material. Bowls, altars, birdbaths, lanterns and spouts are decorative sculptures.
+**Wildlife Statues** adds **1,528 blueprints** to [Statue Shaper](https://mods.vintagestory.at/statueshaper), counting each size and variant separately. Every design can be carved in the material you choose.
 
-For an animal trail use **Tracks** in one size. Line up the edges of consecutive pavers. The recessed paths run from the near edge toward the far edge. Left and Right turn a quarter circle. Seal is raised and Sunken is recessed. Friezes and laurels are for walls.
+## New in Hearth and Hollow
 
-| Size | Suggested frame and controller | Height limit | Maximum frames |
-| --- | --- | ---: | ---: |
-| Small | Plain | 2 | 4 |
-| Medium | Braced | 4 | 16 |
-| Large | Monument | 8 | 64 |
-| Colossal | Colossus | 32 | 1,024 |
+**417 new blueprints across 121 designs.** Give a corgi its own kennel, put a calico on the porch or send a purple pack llama over the mountain pass. There’s even a cat studying the stars through a telescope.
 
-Allow space for the controller against the outside edge. A full rectangle of frames measuring X by Z is sufficient. The first six designs retain their original names and sizes for compatibility.
+Build a fox burrow into a bank, run a rabbit tunnel under a wall or walk between the two fox sentries guarding your village. The low entrances fit an adult fox but are too short for a standing player. Keep the ground level with the opening. Shelters don’t spawn animals or change their behaviour.
 
-| Original carving | Tabletop | Monument |
-| --- | --- | --- |
-| Seated Fox | Plain | Braced |
-| Howling Wolf | Plain | Braced |
-| Alert Hare | Plain | Braced |
+## What else you can carve
 
-The blueprint defines the shape. The blocks you carve supply the stone or wood. For a quick creative test, select a blueprint, place a chiselable block in the frame footprint, and Shift-right-click that material with the **Statue Auto Chisel**. Use the ghost to check orientation and the needed columns first.
+- **Wildlife and mythical creatures.** A fox dives into snow, a wolf greets its pup and a heron waits by the water. Give a nine-tailed fox a place of honour or set a river dragon beside a bridge.
+- **Tracks, reliefs and totems.** Join straight paths, turns and crossings into a paw trail. Carve a wolf against the moon or mark a crossroads with a raven waystone.
+- **Garden carvings.** Tuck mushrooms under a tree, place a frog on a lotus or frame an entrance with the Fox Moon Gate.
+- **Shrines and ruins.** Choose from ten dedications in six conditions, from pristine to reclaimed. Carve a small offering table or a grand altar with columns and a forecourt. Eight temples also come with matching ruins.
 
-The sculptures were modeled for this pack. Statue Shaper and the blueprint format are by M0jo.
+## Getting started
 
-For the gate, face the fox carvings toward the approach. Its large and colossal sizes have an open passage. The Wolf Moon Relief has a flat back. Look down on Circling Koi to see the fish chasing each other. The full-size stag and eagle require especially large work sites.
+1. Install **Statue Shaper 1.5.1** or newer and **Wildlife Statues**. Keep both ZIPs intact and replace any older copies. For multiplayer, use matching versions on the server and each client.
+2. Open the controller’s **Build** tab, choose **Wildlife Statues** in the Source filter and search for **Sleeping Fox**. The Small version fits a 2 × 2 frame with a Plain controller.
+3. Check the ghost for orientation and space. Carve with your chosen material. In Creative, place a chiselable block inside the footprint and **Shift-right-click** it with the **Statue Auto Chisel**.
 
-To regenerate the add-on from source, use Python with NumPy and Pillow. Run `python qa/etch.py` for parallel sampling of the expansion, then `python build.py`. The ZIP goes under `output/`. The gallery fixture under `qa/` is only for making the test world.
+## Optional colours and lighting
+
+Want the purple llama? Search for **Amethyst Caravan**. For a fox whose tail lights up the ground around it, try **Sky Weaver**.
+
+In **Creative**, carve the whole shape in one material. Keep the same blueprint and orientation selected and aim at the attached controller.
+
+- `/wildfinish` applies the colours and any lighting for that design.
+- `/wildfinish stone` restores your original material, even if you used wood.
+
+**118 blueprints** have a colour finish, including **22 that cast light**. Apply the finish before adding your own details.
+
+## Planning a larger build
+
+Use **Plain** for Small, **Braced** for Compact or Medium, **Monument** for Large and **Colossus** for Colossal.
+
+The [size catalogue](https://github.com/Craditz/Craditz-VS-Mods/blob/wildlife-statues-v0.4.0-pre.1/mods/wildlife-statues/CATALOGUE.md) lists dimensions and occupied blocks. Look for **Color** or **Light and color** beside the supported sizes. You’ll also find the catalogue inside the ZIP.
+
+Thanks to **M0jo** for Statue Shaper and the blueprint format.
+
+## Statue requests
+
+Have a statue in mind? Leave a request in the [ModDB comments](https://mods.vintagestory.at/wildlifestatues)! If it fits the wildlife, nature or mythology theme of the pack, I’m happy to try making it. Let me know what pose and size you’d like. Reference pictures are welcome too.
+
+*Mod was made with AI assistance. pls no hate*

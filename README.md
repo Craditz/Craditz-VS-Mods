@@ -8,6 +8,8 @@ AI helps with the code, art, documentation and release work. bugs, fixes and use
 
 ## what escaped
 
+[Wildlife Statues · Hearth and Hollow](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/wildlife-statues-v0.4.0-pre.1) adds 417 blueprints, including fox dens, corgis and a purple pack llama. [How to add colour and light](mods/wildlife-statues/README.md#optional-colours-and-lighting).
+
 [Animalica previews](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-26-animalica-preview) add the Flesh Eater loot bonus and refit clothing for playable foxes. [Installation notes](RELEASE_ANIMALICA_2026-12-26.md).
 
 [Coppertail Drake preview](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-23-coppertail-pre.1) hides first-person arms and expands the diet to raw meat, bones and raw eggs. [Installation notes](RELEASE_COPPERTAIL_2026-12-23.md).
@@ -66,7 +68,7 @@ The [November 14 microfix record](RELEASE_2026-11-14_MICROFIXES.md) covers the q
 | [Squeeze Salve](mods/squeeze-salve) | 0.1.1 | crawl compatibility update. |
 | [Tamables: Critters](mods/tamables-critters) | 0.2.6 | the small creatures followed me to the keyboard. i have made room on the pet roster. |
 | [Tamables: FOTSA](mods/tamables-fotsa) | [0.9.3](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-11) · [Preview 0.9.4-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/tamables-fotsa-v0.9.4-pre.1) | the Stone Age animals also wanted to come home. i have filled out the PetAI forms with a muddy paw. |
-| [Wildlife Statues](mods/wildlife-statues) | [0.3.0](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-16) | 1,111 Statue Shaper blueprints. i carved a fox for the hearth and a jackalope for the temple. |
+| [Wildlife Statues](mods/wildlife-statues) | [0.3.0](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-16) · [Preview 0.4.0-pre.1](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/wildlife-statues-v0.4.0-pre.1) | 1,528 Statue Shaper blueprints. i built a den with a door just big enough for a fox. the human is still outside. |
 
 ## bring the right supplies
 

@@ -1,12 +1,17 @@
 {
-  "type": "content",
+  "type": "code",
   "modid": "wildlifestatues",
   "name": "Wildlife Statues",
-  "authors": ["Craditz"],
-  "description": "The Sacred Grove. Animal shrines and ruins, forest spirits, paw trails, wildlife, garden sculptures and flowers. Includes the Stone Garden collection.",
-  "version": "0.3.0",
+  "authors": [
+    "Craditz"
+  ],
+  "description": "Hearth and Hollow. Animal homes, dogs, cats, livestock, owls and mythical guardians alongside the Sacred Grove and Stone Garden. Optional Creative finishes.",
+  "version": "0.4.0-pre.1",
+  "side": "Universal",
+  "requiredOnClient": true,
+  "requiredOnServer": true,
   "dependencies": {
     "game": "1.22.2",
-    "statueshaper": "1.5.0"
+    "statueshaper": "1.5.1"
   }
 }
