@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-27",
+  "date": "2026-12-28",
   "note": "Released installers and source locations. Preview entries are marked separately.",
   "packages": [
     {
@@ -105,10 +105,10 @@
     {
       "modid": "animalicacore",
       "name": "Animalica Core",
-      "version": "1.2.47-pre.2",
-      "file": "Animalica_Core_v1.2.47-pre.2.zip",
-      "sha256": "dc0c7bf4f7ff733f3512a8a8675501a977cb6c7fbff3c345a219f69b24961435",
-      "bytes": 1875836,
+      "version": "1.2.47-pre.3",
+      "file": "Animalica_Core_v1.2.47-pre.3.zip",
+      "sha256": "e23c36aea150a6bb2c35646a6dc035426420f5fd14b8cf18ae8264a42073c441",
+      "bytes": 1877526,
       "dependencies": {
         "game": "1.22.0-pre.1",
         "playermodellib": "*",
@@ -116,7 +116,7 @@
       },
       "source": "Release installer and corresponding project",
       "sourcePath": "mods/animalica/core",
-      "tag": "release-2026-12-26-animalica-preview",
+      "tag": "release-2026-12-28-animalica-core-preview",
       "channel": "preview"
     },
     {

@@ -9,7 +9,7 @@ using Vintagestory.GameContent;
 
 namespace AnimalicaCore;
 
-/// <summary>Clamp PML's finished, scaled collider, never the model definition or render size.</summary>
+/// <summary>Synchronize PML's scaled hitboxes and apply optional Seraph collision limits.</summary>
 internal static class AnimalicaCollisionBoundsPatch
 {
     private static ConditionalWeakTable<Entity, object> adjusted = new();
@@ -79,9 +79,7 @@ internal static class AnimalicaCollisionBoundsPatch
         if (adjusted.TryGetValue(entity, out _)) return true;
         if (entity is not EntityPlayer) return false;
         var core = entity.Api.ModLoader.GetModSystem<AnimalicaCoreSystem>();
-        var config = core?.CollisionBoundsConfig;
-        return config != null && (config.CapCollisionToSeraph || config.RaiseCollisionToSeraph)
-            && core!.IsAnimalicaModelCode(entity.WatchedAttributes.GetString("skinModel", "seraph"));
+        return core?.IsAnimalicaModelCode(entity.WatchedAttributes.GetString("skinModel", "seraph")) == true;
     }
 
     private static void BeforeUpdate(EntityBehavior __instance, out float __state)
@@ -99,18 +97,25 @@ internal static class AnimalicaCollisionBoundsPatch
         if (entity is not EntityPlayer || !entity.Alive) return;
         var core = entity.Api.ModLoader.GetModSystem<AnimalicaCoreSystem>();
         var config = core?.CollisionBoundsConfig;
-        bool enabled = config != null && (config.CapCollisionToSeraph || config.RaiseCollisionToSeraph)
-            && core!.IsAnimalicaModelCode(entity.WatchedAttributes.GetString("skinModel", "seraph"));
-        if (!enabled && !adjusted.TryGetValue(entity, out _)) return;
+        // During character selection PML's model changes before the watched packet arrives.
+        string code = AccessTools.Property(__instance.GetType(), "CurrentModelCode")?.GetValue(__instance) as string
+            ?? entity.WatchedAttributes.GetString("skinModel", "seraph");
+        bool managed = core?.IsAnimalicaModelCode(code) == true;
+        if (!managed && !adjusted.TryGetValue(entity, out _)) return;
+        bool enabled = managed && config != null && (config.CapCollisionToSeraph || config.RaiseCollisionToSeraph);
 
         Vec2f natural = entity.Properties.CollisionBoxSize;
         // Registered entity types are engine-owned templates; each live entity has a clone.
-        Vec2f? baseline = entity.World.GetEntityType(new AssetLocation("game:player"))?.CollisionBoxSize;
+        Vec2f? baseline = enabled ? entity.World.GetEntityType(new AssetLocation("game:player"))?.CollisionBoxSize : null;
         Vec2f desired = enabled && baseline != null
             ? Clamp(natural, baseline, config!.CapCollisionToSeraph, config.RaiseCollisionToSeraph)
             : natural.Clone();
         entity.Properties.CollisionBoxSize = desired;
+        // PML updates the properties, but VS eases only Y on live boxes. Refresh both
+        // X/Z extents and their origin copies, including the first change back to Seraph.
         entity.SetCollisionBox(desired.X, desired.Y * __state);
+        Vec2f selection = entity.Properties.SelectionBoxSize ?? natural;
+        entity.SetSelectionBox(selection.X, selection.Y * __state);
 
         // PML's ledge/sneak probe must use the same effective dimensions as movement.
         var physics = entity.GetBehavior<EntityBehaviorPlayerPhysics>();
@@ -121,7 +126,7 @@ internal static class AnimalicaCollisionBoundsPatch
             probe.Y2 /= 2;
             AccessTools.Field(typeof(EntityBehaviorControlledPhysics), "sneakTestCollisionbox")?.SetValue(physics, probe);
         }
-        if (enabled) adjusted.GetValue(entity, _ => new object());
+        if (managed) adjusted.GetValue(entity, _ => new object());
         else adjusted.Remove(entity);
     }
 

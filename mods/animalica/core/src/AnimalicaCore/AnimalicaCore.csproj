@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Version>1.2.47-pre.2</Version>
-    <InformationalVersion>1.2.47-pre.2</InformationalVersion>
+    <Version>1.2.47-pre.3</Version>
+    <InformationalVersion>1.2.47-pre.3</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Deterministic>true</Deterministic>
     <DebugType>portable</DebugType>

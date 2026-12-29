@@ -114,6 +114,7 @@ public sealed class AnimalicaCoreSystem : ModSystem
     public override void StartClientSide(ICoreClientAPI api)
     {
         clientApi = api;
+        AnimalicaImmersiveCameraPatch.Start(collisionBoundsHarmony!, api);
         clientChannel = api.Network.RegisterChannel(NetworkChannelName)
             .RegisterMessageType<AnimalicaConfigPacket>()
             .RegisterMessageType<AnimalicaConfigRequestPacket>()

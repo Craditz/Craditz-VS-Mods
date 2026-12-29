@@ -10,9 +10,11 @@ fish get their underwater breathing, collision caps stay optional, and grazers c
 
 [Preview 1.2.47-pre.2](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-26-animalica-preview) · Flesh Eater adds 10% to animal loot in all three balance presets.
 
+[Preview 1.2.47-pre.3](https://github.com/Craditz/Craditz-VS-Mods/releases/tag/release-2026-12-28-animalica-core-preview) · Hitboxes now follow model and size changes. Immersive first person keeps the camera clear of walls and chests.
+
 ## what is here
 
-source version **1.2.47-pre.2**, with its matching selected assets. clone with Git LFS so the models, textures and sounds arrive as files rather than pointer slips.
+source version **1.2.47-pre.3**, with its matching selected assets. clone with Git LFS so the models, textures and sounds arrive as files rather than pointer slips.
 
 ## bring these along
 
